@@ -9,8 +9,7 @@ import { isDockedAircraftKey, isRosterItem } from '../factions';
 import { DebugEvents } from '../debug/events';
 
 /**
- * Requests and tooltips may queue against a stale slot in a loaded game.
- * Before spawning, reserve a pad for every living aircraft, including any
+ * Reserve a pad for every living aircraft, including any
  * waiting for the air unit phase to repair its dock record or find a new base.
  */
 export function getAirPads(
@@ -25,10 +24,6 @@ export function getAirPads(
         if (isAirBase(entity)) {
             total += entity.airBase.slots.length;
         } else if (isAirUnit(entity)) {
-            if (airQueue && entity.airUnit.state === 'docked' && entity.airUnit.homeBaseId) {
-                const home = entities[entity.airUnit.homeBaseId];
-                if (!home || home.dead || home.owner !== playerId || !isAirBase(home) || !home.airBase.slots.includes(id)) continue;
-            }
             used++;
         }
     }
