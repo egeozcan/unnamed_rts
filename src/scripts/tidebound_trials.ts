@@ -44,6 +44,7 @@ function trial(fleet: ArmySpec, opponent: Comp, separation: number) {
 const wing = { manta: 3, needle: 6, skipper: 6 };
 const screen = { manta: 3, needle: 2, censer: 3, chime: 1, tuner: 1 };
 const enemies: Record<string, Comp> = {
+    close: { rifle: 20, flamer: 9 },
     mobile: { light: 5, rifle: 5, rocket: 4 },
     siege: { artillery: 1, heavy: 3, jeep: 2 }
 };

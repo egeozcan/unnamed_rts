@@ -102,6 +102,7 @@ describe('Tidebound command', () => {
             createTestCombatUnit({ owner: 1, key: 'engineer', id: 'ally' }),
             createTestCombatUnit({ owner: 5, key: 'engineer', id: 'intruder', x: 640 }),
             createTestCombatUnit({ owner: 3, key: 'skipper', id: 'guard' }),
+            createTestBuilding({ owner: 3, key: 'refinery', id: 'working-dock' }),
             createTestBuilding({ owner: 3, key: 'power', id: 'hurt', hp: 450 }),
             createTestBuilding({ owner: 1, key: 'power', id: 'ally-power', hp: 100 })
         ];
@@ -162,6 +163,22 @@ describe('Tidebound command', () => {
                 state = update(orders.reduce(update, state), { type: 'TICK' });
             }
             expect(hasCollector()).toBe(true);
+        });
+    });
+
+    it('protects the full dock budget when the collector survives and the power plant is repairing', () => {
+        withSeededRandom(321, () => {
+            const power = createTestBuilding({ owner: 3, key: 'power', hp: 400 });
+            const start = game('high_tide', [{ ...power, building: { ...power.building, isRepairing: true } }]);
+            const player = { ...start.players[3], credits: RULES.buildings.refinery.cost };
+            let state: GameState = { ...start, players: { ...start.players, 3: player } };
+            const hasDock = () => Object.values(state.entities).some(e => e.owner === 3 && e.key === 'refinery');
+            while (!hasDock() && state.tick < 1500) {
+                const orders = computeAiActionsForPlayer(state, 3);
+                if (!state.tick) expect(orders).toContainEqual({ type: 'STOP_REPAIR', payload: { buildingId: power.id, playerId: 3 } });
+                state = update(orders.reduce(update, state), { type: 'TICK' });
+            }
+            expect(hasDock()).toBe(true);
         });
     });
 

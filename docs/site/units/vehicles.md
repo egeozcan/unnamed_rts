@@ -5,24 +5,24 @@ pageClass: rts-wide
 
 # Vehicles {#top}
 
-Vehicles are built at the **War Factory**. They range from fast raiders and transports through main battle tanks to long-range siege guns, plus the support vehicles (Harvester, MCV, Induction Rig) your economy and expansion depend on. Numbers on this page are read straight from the game's `rules.json`, so they're always current.
+Vehicles are built at the **War Factory**. They range from fast raiders and transports through main battle tanks to long-range siege guns, plus collectors for both factions. Vanguard can also build MCVs and Induction Rigs. Numbers on this page are read straight from the game's `rules.json`, so they're always current.
 
-<nav class="rts-index" aria-label="Vehicles index"><a class="rts-tile" href="#jeep"><img class="" src="/img/cameos/jeep.png" alt="jeep" loading="lazy"><b>Ranger</b><span>450</span></a><a class="rts-tile" href="#apc"><img class="" src="/img/cameos/apc.png" alt="apc" loading="lazy"><b>APC</b><span>600</span></a><a class="rts-tile" href="#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><b>Light Tank</b><span>800</span></a><a class="rts-tile" href="#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><b>Flame Tank</b><span>900</span></a><a class="rts-tile" href="#artillery"><img class="" src="/img/cameos/artillery.png" alt="artillery" loading="lazy"><b>Artillery</b><span>900</span></a><a class="rts-tile" href="#demo_truck"><img class="" src="/img/cameos/demo_truck.png" alt="demo_truck" loading="lazy"><b>Demo Truck</b><span>1000</span></a><a class="rts-tile" href="#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><b>Missile Tank</b><span>1200</span></a><a class="rts-tile" href="#harvester"><img class="" src="/img/cameos/harvester.png" alt="harvester" loading="lazy"><b>Harvester</b><span>1400</span></a><a class="rts-tile" href="#heavy"><img class="" src="/img/cameos/heavy.png" alt="heavy" loading="lazy"><b>Heavy Tank</b><span>1400</span></a><a class="rts-tile" href="#mlrs"><img class="" src="/img/cameos/mlrs.png" alt="mlrs" loading="lazy"><b>MLRS</b><span>1400</span></a><a class="rts-tile" href="#induction_rig"><img class="" src="/img/cameos/induction_rig.png" alt="induction_rig" loading="lazy"><b>Induction Rig</b><span>1800</span></a><a class="rts-tile" href="#mammoth"><img class="" src="/img/cameos/mammoth.png" alt="mammoth" loading="lazy"><b>Mammoth Tank</b><span>2200</span></a><a class="rts-tile" href="#mcv"><img class="" src="/img/cameos/mcv.png" alt="mcv" loading="lazy"><b>MCV</b><span>3000</span></a></nav>
+<nav class="rts-index" aria-label="Vehicles index"><a class="rts-tile" href="#jeep"><img class="" src="/img/cameos/jeep.png" alt="jeep" loading="lazy"><b>Ranger</b><span>Vanguard · 450</span></a><a class="rts-tile" href="#skipjack"><img class="" src="/img/cameos/skipjack.png" alt="skipjack" loading="lazy"><b>Skipjack</b><span>Tidebound · 525</span></a><a class="rts-tile" href="#apc"><img class="" src="/img/cameos/apc.png" alt="apc" loading="lazy"><b>APC</b><span>Vanguard · 600</span></a><a class="rts-tile" href="#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><b>Light Tank</b><span>Vanguard · 800</span></a><a class="rts-tile" href="#veil"><img class="" src="/img/cameos/veil.png" alt="veil" loading="lazy"><b>Veil</b><span>Tidebound · 870</span></a><a class="rts-tile" href="#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><b>Flame Tank</b><span>Vanguard · 900</span></a><a class="rts-tile" href="#artillery"><img class="" src="/img/cameos/artillery.png" alt="artillery" loading="lazy"><b>Artillery</b><span>Vanguard · 900</span></a><a class="rts-tile" href="#manta"><img class="" src="/img/cameos/manta.png" alt="manta" loading="lazy"><b>Manta</b><span>Tidebound · 920</span></a><a class="rts-tile" href="#demo_truck"><img class="" src="/img/cameos/demo_truck.png" alt="demo_truck" loading="lazy"><b>Demo Truck</b><span>Vanguard · 1000</span></a><a class="rts-tile" href="#chime"><img class="" src="/img/cameos/chime.png" alt="chime" loading="lazy"><b>Chime</b><span>Tidebound · 1080</span></a><a class="rts-tile" href="#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><b>Missile Tank</b><span>Vanguard · 1200</span></a><a class="rts-tile" href="#harvester"><img class="" src="/img/cameos/harvester.png" alt="harvester" loading="lazy"><b>Harvester</b><span>Vanguard · 1400</span></a><a class="rts-tile" href="#heavy"><img class="" src="/img/cameos/heavy.png" alt="heavy" loading="lazy"><b>Heavy Tank</b><span>Vanguard · 1400</span></a><a class="rts-tile" href="#mlrs"><img class="" src="/img/cameos/mlrs.png" alt="mlrs" loading="lazy"><b>MLRS</b><span>Vanguard · 1400</span></a><a class="rts-tile" href="#dredger"><img class="" src="/img/cameos/dredger.png" alt="dredger" loading="lazy"><b>Dredger</b><span>Tidebound · 1450</span></a><a class="rts-tile" href="#breaker"><img class="" src="/img/cameos/breaker.png" alt="breaker" loading="lazy"><b>Breaker</b><span>Tidebound · 1750</span></a><a class="rts-tile" href="#induction_rig"><img class="" src="/img/cameos/induction_rig.png" alt="induction_rig" loading="lazy"><b>Induction Rig</b><span>Vanguard · 1800</span></a><a class="rts-tile" href="#mammoth"><img class="" src="/img/cameos/mammoth.png" alt="mammoth" loading="lazy"><b>Mammoth Tank</b><span>Vanguard · 2200</span></a><a class="rts-tile" href="#mcv"><img class="" src="/img/cameos/mcv.png" alt="mcv" loading="lazy"><b>MCV</b><span>Vanguard · 3000</span></a></nav>
 
 <div class="rts-note">
-<b>How to read the charts.</b> <i>DPS</i> is damage per second at 60 ticks/s. The <i>damage vs armor</i> bars show the multiplier the unit's weapon gets against each armor class (×1 = full damage). Strengths and weaknesses are derived from those multipliers and from how each stat ranks among vehicles and aircraft.
+<b>How to read the charts.</b> <i>DPS</i> is sustained damage per second at 60 ticks/s, excluding charged shots. The <i>damage vs armor</i> bars show the multiplier the unit's weapon gets against each armor class (×1 = full damage). Strengths and weaknesses are derived from those multipliers and from how each stat ranks among vehicles and aircraft.
 </div>
 
 <div class="rts-table-wrap"><table class="rts-table">
-<thead><tr><th>Unit</th><th>Cost</th><th>HP</th><th>Speed</th><th>DPS</th><th>Range</th><th>Requires</th></tr></thead>
-<tbody><tr><td><a href="#jeep">Ranger</a></td><td>450</td><td>180</td><td>4.5</td><td>80</td><td>160</td><td>War Factory</td></tr><tr><td><a href="#apc">APC</a></td><td>600</td><td>300</td><td>3.5</td><td>60</td><td>120</td><td>War Factory</td></tr><tr><td><a href="#light">Light Tank</a></td><td>800</td><td>400</td><td>2.8</td><td>49</td><td>210</td><td>War Factory</td></tr><tr><td><a href="#flame_tank">Flame Tank</a></td><td>900</td><td>450</td><td>2.2</td><td>120</td><td>100</td><td>War Factory</td></tr><tr><td><a href="#artillery">Artillery</a></td><td>900</td><td>250</td><td>1.2</td><td>50</td><td>550</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#demo_truck">Demo Truck</a></td><td>1000</td><td>150</td><td>2.8</td><td>–</td><td>–</td><td>War Factory</td></tr><tr><td><a href="#stealth">Missile Tank</a></td><td>1200</td><td>400</td><td>3.2</td><td>66</td><td>230</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#harvester">Harvester</a></td><td>1400</td><td>1000</td><td>1.5</td><td>16</td><td>60</td><td>Refinery + War Factory</td></tr><tr><td><a href="#heavy">Heavy Tank</a></td><td>1400</td><td>700</td><td>2</td><td>72</td><td>230</td><td>War Factory</td></tr><tr><td><a href="#mlrs">MLRS</a></td><td>1400</td><td>250</td><td>1.5</td><td>48</td><td>500</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#induction_rig">Induction Rig</a></td><td>1800</td><td>600</td><td>0.8</td><td>–</td><td>–</td><td>War Factory + Refinery</td></tr><tr><td><a href="#mammoth">Mammoth Tank</a></td><td>2200</td><td>1500</td><td>1.4</td><td>80</td><td>250</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#mcv">MCV</a></td><td>3000</td><td>2000</td><td>1</td><td>–</td><td>–</td><td>War Factory</td></tr></tbody>
+<thead><tr><th>Unit</th><th>Faction</th><th>Cost</th><th>HP</th><th>Speed</th><th>DPS</th><th>Range</th><th>Requires</th></tr></thead>
+<tbody><tr><td><a href="#jeep">Ranger</a></td><td>Vanguard</td><td>450</td><td>180</td><td>4.5</td><td>80</td><td>160</td><td>War Factory</td></tr><tr><td><a href="#skipjack">Skipjack</a></td><td>Tidebound</td><td>525</td><td>180</td><td>4.5</td><td>47</td><td>155</td><td>War Factory</td></tr><tr><td><a href="#apc">APC</a></td><td>Vanguard</td><td>600</td><td>300</td><td>3.5</td><td>60</td><td>120</td><td>War Factory</td></tr><tr><td><a href="#light">Light Tank</a></td><td>Vanguard</td><td>800</td><td>400</td><td>2.8</td><td>49</td><td>210</td><td>War Factory</td></tr><tr><td><a href="#veil">Veil</a></td><td>Tidebound</td><td>870</td><td>310</td><td>2.8</td><td>68</td><td>312</td><td>War Factory</td></tr><tr><td><a href="#flame_tank">Flame Tank</a></td><td>Vanguard</td><td>900</td><td>450</td><td>2.2</td><td>120</td><td>100</td><td>War Factory</td></tr><tr><td><a href="#artillery">Artillery</a></td><td>Vanguard</td><td>900</td><td>250</td><td>1.2</td><td>50</td><td>550</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#manta">Manta</a></td><td>Tidebound</td><td>920</td><td>390</td><td>3.0</td><td>49</td><td>211</td><td>War Factory</td></tr><tr><td><a href="#demo_truck">Demo Truck</a></td><td>Vanguard</td><td>1000</td><td>150</td><td>2.8</td><td>–</td><td>–</td><td>War Factory</td></tr><tr><td><a href="#chime">Chime</a></td><td>Tidebound</td><td>1080</td><td>225</td><td>1.7</td><td>47</td><td>503</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#stealth">Missile Tank</a></td><td>Vanguard</td><td>1200</td><td>400</td><td>3.2</td><td>66</td><td>230</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#harvester">Harvester</a></td><td>Vanguard</td><td>1400</td><td>1000</td><td>1.5</td><td>16</td><td>60</td><td>Refinery + War Factory</td></tr><tr><td><a href="#heavy">Heavy Tank</a></td><td>Vanguard</td><td>1400</td><td>700</td><td>2</td><td>72</td><td>230</td><td>War Factory</td></tr><tr><td><a href="#mlrs">MLRS</a></td><td>Vanguard</td><td>1400</td><td>250</td><td>1.5</td><td>48</td><td>500</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#dredger">Dredger</a></td><td>Tidebound</td><td>1450</td><td>780</td><td>1.8</td><td>–</td><td>–</td><td>Refinery + War Factory</td></tr><tr><td><a href="#breaker">Breaker</a></td><td>Tidebound</td><td>1750</td><td>875</td><td>1.9</td><td>68</td><td>184</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#induction_rig">Induction Rig</a></td><td>Vanguard</td><td>1800</td><td>600</td><td>0.8</td><td>–</td><td>–</td><td>War Factory + Refinery</td></tr><tr><td><a href="#mammoth">Mammoth Tank</a></td><td>Vanguard</td><td>2200</td><td>1500</td><td>1.4</td><td>80</td><td>250</td><td>War Factory + Tech Center</td></tr><tr><td><a href="#mcv">MCV</a></td><td>Vanguard</td><td>3000</td><td>2000</td><td>1</td><td>–</td><td>–</td><td>War Factory</td></tr></tbody>
 </table></div>
 
 ## Ranger {#jeep}
 
 <section class="rts-card" aria-labelledby="jeep">
 <div class="rts-card-top">
-<p class="rts-tagline">Fast raider.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Fast raider.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/jeep.png" alt="3D jeep" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/jeep.png" alt="2D jeep" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/jeep.png" alt="jeep" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -30,19 +30,39 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-unlock"><span>Requires</span><a class="rts-chip" href="/unnamed_rts/buildings/#factory"><img class="" src="/img/cameos/factory.png" alt="factory" loading="lazy"><span>War Factory</span></a></div>
 <div class="rts-panel"><h4>Damage vs armor <small>(Bullets, 80 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 80 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="poor" style="width:12%"></i></span><span class="rts-bar-value poor">×0.3 · 24 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="bad" style="width:2.4%"></i></span><span class="rts-bar-value bad">×0.06 · 4.8 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="bad" style="width:1.6%"></i></span><span class="rts-bar-value bad">×0.04 · 3.2 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="bad" style="width:4%"></i></span><span class="rts-bar-value bad">×0.1 · 8 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="bad" style="width:6%"></i></span><span class="rts-bar-value bad">×0.15 · 12 dps</span></div></div>
 <div class="rts-two">
-<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Very high damage output (80 dps)</li><li>Fires while on the move</li><li>Fast (4.5)</li><li>Cheap (450)</li></ul></div>
+<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Very high damage output (80 dps)</li><li>Fires while on the move</li><li>Cheap (450)</li></ul></div>
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>light vehicles</b> (×0.3)</li><li>Barely scratches <b>medium vehicles</b> (×0.06)</li><li>Barely scratches <b>heavy vehicles</b> (×0.04)</li><li>Barely scratches <b>buildings</b> (×0.1)</li><li>Barely scratches <b>aircraft</b> (×0.15)</li><li>Fragile (180 HP)</li></ul></div>
 </div>
-<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery)</span></li></ul></div></div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Drive-by machine gun shreds infantry, artillery and harvesters, and can fire at aircraft. Loses to APCs and any tank.</p>
+</section>
+
+## Skipjack {#skipjack}
+
+<section class="rts-card" aria-labelledby="skipjack">
+<div class="rts-card-top">
+<p class="rts-tagline"><b>Tidebound</b> · Twin-hull outrider.</p>
+<a class="rts-back" href="#top">↑ Index</a>
+</div>
+<div class="rts-figs"><figure><img class="" src="/img/3d/skipjack.png" alt="3D skipjack" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/skipjack.png" alt="2D skipjack" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/skipjack.png" alt="skipjack" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
+<div class="rts-stats"><div class="rts-stat" title="Credits"><span>Cost</span><b>525</b></div><div class="rts-stat"><span>HP</span><b>180</b></div><div class="rts-stat"><span>Speed</span><b>4.5</b></div><div class="rts-stat"><span>Sight</span><b>220</b></div><div class="rts-stat" title="14 damage every 18 ticks"><span>DPS</span><b>46.7</b></div><div class="rts-stat"><span>Damage</span><b>14</b></div><div class="rts-stat"><span>Range</span><b>155</b></div><div class="rts-stat" title="18 ticks"><span>Reload</span><b>0.3s</b></div><div class="rts-stat"><span>Armor</span><b>Light vehicles</b></div></div>
+<div class="rts-unlock"><span>Requires</span><a class="rts-chip" href="/unnamed_rts/buildings/#factory"><img class="" src="/img/cameos/factory.png" alt="factory" loading="lazy"><span>War Factory</span></a></div>
+<div class="rts-panel"><h4>Damage vs armor <small>(AP rounds, 46.7 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="ok" style="width:32%"></i></span><span class="rts-bar-value ok">×0.8 · 37.3 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="good" style="width:50%"></i></span><span class="rts-bar-value good">×1.25 · 58.3 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="poor" style="width:20%"></i></span><span class="rts-bar-value poor">×0.5 · 23.3 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="bad" style="width:10%"></i></span><span class="rts-bar-value bad">×0.25 · 11.7 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="poor" style="width:16%"></i></span><span class="rts-bar-value poor">×0.4 · 18.7 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="poor" style="width:20%"></i></span><span class="rts-bar-value poor">×0.5 · 23.3 dps</span></div></div>
+<div class="rts-two">
+<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Good against <b>light vehicles</b> (×1.25)</li><li>A full Wake bar adds <b>35%</b> to the next shot. Travel 480 units to charge it, allowing at least two seconds.</li><li>Fires while on the move</li><li>Cheap (525)</li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Weak against <b>medium vehicles</b> (×0.5)</li><li>Barely scratches <b>heavy vehicles</b> (×0.25)</li><li>Weak against <b>buildings</b> (×0.4)</li><li>Weak against <b>aircraft</b> (×0.5)</li><li>Fragile (180 HP)</li></ul></div>
+</div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
+<p class="rts-brief"><b>Field notes:</b> Fires on the move at light armor and aircraft. Circle heavy lines.</p>
 </section>
 
 ## APC {#apc}
 
 <section class="rts-card" aria-labelledby="apc">
 <div class="rts-card-top">
-<p class="rts-tagline">Armored transport with an armor-piercing gun.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Armored transport with an armor-piercing gun.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/apc.png" alt="3D apc" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/apc.png" alt="2D apc" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/apc.png" alt="apc" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -53,7 +73,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Good against <b>light vehicles</b> (×1.25)</li><li>Very high damage output (60 dps)</li><li>Fires while on the move</li><li>Carries up to <b>5</b> infantry</li><li>Cheap (600)</li></ul></div>
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Weak against <b>medium vehicles</b> (×0.5)</li><li>Barely scratches <b>heavy vehicles</b> (×0.25)</li><li>Weak against <b>buildings</b> (×0.4)</li><li>Weak against <b>aircraft</b> (×0.5)</li></ul></div>
 </div>
-<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery)</span></li></ul></div></div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Hunts infantry, Rangers and siege units, and doubles as mobile anti-air. Loses to tanks.</p>
 </section>
@@ -62,7 +82,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 
 <section class="rts-card" aria-labelledby="light">
 <div class="rts-card-top">
-<p class="rts-tagline">Fast main battle tank.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Fast main battle tank.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/light.png" alt="3D light" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/light.png" alt="2D light" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -74,15 +94,35 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Weak against <b>infantry</b> (×0.6)</li><li>Weak against <b>heavy vehicles</b> (×0.5)</li><li><b>Cannot shoot aircraft</b></li></ul></div>
 </div>
 <div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.06 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.15 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.15 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
-<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><span>Missile Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#heavy"><img class="" src="/img/cameos/heavy.png" alt="heavy" loading="lazy"><span>Heavy Tank</span></a></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#petrel"><img class="" src="/img/cameos/petrel.png" alt="petrel" loading="lazy"><span>Petrel</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><span>Missile Tank</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Beats infantry, light vehicles, Flame Tanks and Missile Tanks. Loses to Heavy/Mammoth tanks, Rocket soldiers and aircraft.</p>
+</section>
+
+## Veil {#veil}
+
+<section class="rts-card" aria-labelledby="veil">
+<div class="rts-card-top">
+<p class="rts-tagline"><b>Tidebound</b> · Anti-air screen.</p>
+<a class="rts-back" href="#top">↑ Index</a>
+</div>
+<div class="rts-figs"><figure><img class="" src="/img/3d/veil.png" alt="3D veil" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/veil.png" alt="2D veil" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/veil.png" alt="veil" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
+<div class="rts-stats"><div class="rts-stat" title="Credits"><span>Cost</span><b>870</b></div><div class="rts-stat"><span>HP</span><b>310</b></div><div class="rts-stat"><span>Speed</span><b>2.8</b></div><div class="rts-stat"><span>Sight</span><b>352</b></div><div class="rts-stat" title="42 damage every 37 ticks"><span>DPS</span><b>68.1</b></div><div class="rts-stat"><span>Damage</span><b>42</b></div><div class="rts-stat"><span>Range</span><b>312</b></div><div class="rts-stat" title="37 ticks"><span>Reload</span><b>0.6s</b></div><div class="rts-stat"><span>Armor</span><b>Light vehicles</b></div></div>
+<div class="rts-unlock"><span>Requires</span><a class="rts-chip" href="/unnamed_rts/buildings/#factory"><img class="" src="/img/cameos/factory.png" alt="factory" loading="lazy"><span>War Factory</span></a></div>
+<div class="rts-panel"><h4>Damage vs armor <small>(AA missiles, 68.1 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 68.1 dps</span></div></div>
+<div class="rts-two">
+<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Can shoot down <b>aircraft</b></li><li>Very high damage output (68 dps)</li><li>Long range (312)</li><li>A full Wake bar adds <b>25%</b> to the next shot. Travel 360 units to charge it, allowing at least two seconds.</li><li>Interception aura (radius 150) shoots down incoming missiles</li><li>Cheap (870)</li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><p class="rts-muted">Nothing notable.</p></div>
+</div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
+<p class="rts-brief"><b>Field notes:</b> Intercepts incoming missiles near the formation. Needs ground escorts.</p>
 </section>
 
 ## Flame Tank {#flame_tank}
 
 <section class="rts-card" aria-labelledby="flame_tank">
 <div class="rts-card-top">
-<p class="rts-tagline">Anti-infantry vehicle.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Anti-infantry vehicle.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/flame_tank.png" alt="3D flame_tank" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/flame_tank.png" alt="2D flame_tank" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -94,7 +134,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>medium vehicles</b> (×0.15)</li><li>Barely scratches <b>heavy vehicles</b> (×0.07)</li><li>Weak against <b>buildings</b> (×0.6)</li><li><b>Cannot shoot aircraft</b></li></ul></div>
 </div>
 <div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.06 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.15 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.15 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
-<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><span>Light Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><span>Missile Tank</span></a></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><span>Light Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#petrel"><img class="" src="/img/cameos/petrel.png" alt="petrel" loading="lazy"><span>Petrel</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Splash flames wipe out infantry blobs and light vehicles. Weak armor-piercing: real tanks beat it.</p>
 </section>
 
@@ -102,7 +142,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 
 <section class="rts-card" aria-labelledby="artillery">
 <div class="rts-card-top">
-<p class="rts-tagline">Long-range siege gun.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Long-range siege gun.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/artillery.png" alt="3D artillery" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/artillery.png" alt="2D artillery" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/artillery.png" alt="artillery" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -113,16 +153,36 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Excellent against <b>infantry</b> (×1.5)</li><li>Good against <b>buildings</b> (×1.25)</li><li>Splash damage (radius 90) punishes clumped units</li><li><b>Extreme range</b> (550) outranges nearly everything</li></ul></div>
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>light vehicles</b> (×0.3)</li><li>Barely scratches <b>medium vehicles</b> (×0.3)</li><li>Barely scratches <b>heavy vehicles</b> (×0.25)</li><li><b>Cannot shoot aircraft</b></li><li>Slow (1.2)</li><li>Needs a <b>Tech Center</b></li></ul></div>
 </div>
-<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery)</span></li></ul></div></div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Shells devastate infantry and buildings from 550 range, but do little to vehicles. Fragile: raiders and tanks overrun it.</p>
+</section>
+
+## Manta {#manta}
+
+<section class="rts-card" aria-labelledby="manta">
+<div class="rts-card-top">
+<p class="rts-tagline"><b>Tidebound</b> · Fast broad-winged line skimmer.</p>
+<a class="rts-back" href="#top">↑ Index</a>
+</div>
+<div class="rts-figs"><figure><img class="" src="/img/3d/manta.png" alt="3D manta" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/manta.png" alt="2D manta" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/manta.png" alt="manta" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
+<div class="rts-stats"><div class="rts-stat" title="Credits"><span>Cost</span><b>920</b></div><div class="rts-stat"><span>HP</span><b>390</b></div><div class="rts-stat"><span>Speed</span><b>3.0</b></div><div class="rts-stat"><span>Sight</span><b>251</b></div><div class="rts-stat" title="47 damage every 57 ticks"><span>DPS</span><b>49.5</b></div><div class="rts-stat"><span>Damage</span><b>47</b></div><div class="rts-stat"><span>Range</span><b>211</b></div><div class="rts-stat" title="57 ticks"><span>Reload</span><b>0.9s</b></div><div class="rts-stat"><span>Armor</span><b>Medium vehicles</b></div></div>
+<div class="rts-unlock"><span>Requires</span><a class="rts-chip" href="/unnamed_rts/buildings/#factory"><img class="" src="/img/cameos/factory.png" alt="factory" loading="lazy"><span>War Factory</span></a></div>
+<div class="rts-panel"><h4>Damage vs armor <small>(Cannon, 49.5 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="poor" style="width:24%"></i></span><span class="rts-bar-value poor">×0.6 · 29.7 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 49.5 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 49.5 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="poor" style="width:20%"></i></span><span class="rts-bar-value poor">×0.5 · 24.7 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 49.5 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div></div>
+<div class="rts-two">
+<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>A full Wake bar adds <b>40%</b> to the next shot. Travel 380 units to charge it, allowing at least two seconds.</li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Weak against <b>infantry</b> (×0.6)</li><li>Weak against <b>heavy vehicles</b> (×0.5)</li><li><b>Cannot shoot aircraft</b></li></ul></div>
+</div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.06 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.15 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.15 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><span>Light Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#petrel"><img class="" src="/img/cameos/petrel.png" alt="petrel" loading="lazy"><span>Petrel</span></a></div>
+<p class="rts-brief"><b>Field notes:</b> Best in a moving flank. Vulnerable to massed anti-armor fire.</p>
 </section>
 
 ## Demo Truck {#demo_truck}
 
 <section class="rts-card" aria-labelledby="demo_truck">
 <div class="rts-card-top">
-<p class="rts-tagline">Suicide vehicle.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Suicide vehicle.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/demo_truck.png" alt="3D demo_truck" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/demo_truck.png" alt="2D demo_truck" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/demo_truck.png" alt="demo_truck" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -133,16 +193,36 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Excellent against <b>infantry</b> (×1.5)</li><li>Good against <b>light vehicles</b> (×1.25)</li><li>Excellent against <b>buildings</b> (×1.5)</li><li>Good against <b>aircraft</b> (×1.25)</li><li>Detonates for <b>600</b> damage in a 150 radius; chain reactions possible</li></ul></div>
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Destroyed on use, and has no weapon of its own</li><li>Fragile (150 HP)</li></ul></div>
 </div>
-<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery)</span></li></ul></div></div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Detonates on impact or death, dealing massive area damage. Chain reactions possible.</p>
+</section>
+
+## Chime {#chime}
+
+<section class="rts-card" aria-labelledby="chime">
+<div class="rts-card-top">
+<p class="rts-tagline"><b>Tidebound</b> · Resonance mortar.</p>
+<a class="rts-back" href="#top">↑ Index</a>
+</div>
+<div class="rts-figs"><figure><img class="" src="/img/3d/chime.png" alt="3D chime" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/chime.png" alt="2D chime" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/chime.png" alt="chime" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
+<div class="rts-stats"><div class="rts-stat" title="Credits"><span>Cost</span><b>1080</b></div><div class="rts-stat"><span>HP</span><b>225</b></div><div class="rts-stat"><span>Speed</span><b>1.7</b></div><div class="rts-stat"><span>Sight</span><b>543</b></div><div class="rts-stat" title="90 damage every 116 ticks"><span>DPS</span><b>46.6</b></div><div class="rts-stat"><span>Damage</span><b>90</b></div><div class="rts-stat"><span>Range</span><b>503</b></div><div class="rts-stat" title="116 ticks"><span>Reload</span><b>1.9s</b></div><div class="rts-stat"><span>Splash</span><b>66</b></div><div class="rts-stat"><span>Armor</span><b>Light vehicles</b></div></div>
+<div class="rts-unlock"><span>Requires</span><a class="rts-chip" href="/unnamed_rts/buildings/#factory"><img class="" src="/img/cameos/factory.png" alt="factory" loading="lazy"><span>War Factory</span></a><a class="rts-chip" href="/unnamed_rts/buildings/#tech"><img class="" src="/img/cameos/tech.png" alt="tech" loading="lazy"><span>Tech Center</span></a></div>
+<div class="rts-panel"><h4>Damage vs armor <small>(Artillery shells, 46.6 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="good" style="width:60%"></i></span><span class="rts-bar-value good">×1.5 · 69.8 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="poor" style="width:12%"></i></span><span class="rts-bar-value poor">×0.3 · 14 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="poor" style="width:12%"></i></span><span class="rts-bar-value poor">×0.3 · 14 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="bad" style="width:10%"></i></span><span class="rts-bar-value bad">×0.25 · 11.6 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="good" style="width:50%"></i></span><span class="rts-bar-value good">×1.25 · 58.2 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div></div>
+<div class="rts-two">
+<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Excellent against <b>infantry</b> (×1.5)</li><li>Good against <b>buildings</b> (×1.25)</li><li>Splash damage (radius 66) punishes clumped units</li><li><b>Extreme range</b> (503) outranges nearly everything</li><li>A full Wake bar adds <b>25%</b> to the next shot. Travel 420 units to charge it, allowing at least two seconds.</li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>light vehicles</b> (×0.3)</li><li>Barely scratches <b>medium vehicles</b> (×0.3)</li><li>Barely scratches <b>heavy vehicles</b> (×0.25)</li><li><b>Cannot shoot aircraft</b></li><li>Needs a <b>Tech Center</b></li></ul></div>
+</div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
+<p class="rts-brief"><b>Field notes:</b> Breaks parked groups and structures. Fragile under a dive.</p>
 </section>
 
 ## Missile Tank {#stealth}
 
 <section class="rts-card" aria-labelledby="stealth">
 <div class="rts-card-top">
-<p class="rts-tagline">Tank destroyer.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Tank destroyer.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/stealth.png" alt="3D stealth" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/stealth.png" alt="2D stealth" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -154,7 +234,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>infantry</b> (×0.15)</li><li>Weak against <b>light vehicles</b> (×0.6)</li><li>Needs a <b>Tech Center</b></li></ul></div>
 </div>
 <div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.06 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.15 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.15 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
-<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><span>Light Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#heavy"><img class="" src="/img/cameos/heavy.png" alt="heavy" loading="lazy"><span>Heavy Tank</span></a></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><span>Light Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#petrel"><img class="" src="/img/cameos/petrel.png" alt="petrel" loading="lazy"><span>Petrel</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Homing missiles wreck Heavy and Mammoth tanks and can hit aircraft. Light Tanks, Rocket soldiers and anti-infantry fire beat it. Requires Tech Center.</p>
 </section>
 
@@ -162,7 +242,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 
 <section class="rts-card" aria-labelledby="harvester">
 <div class="rts-card-top">
-<p class="rts-tagline">Resource gatherer.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Resource gatherer.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/harvester.png" alt="3D harvester" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/harvester.png" alt="2D harvester" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/harvester.png" alt="harvester" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -171,7 +251,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel"><h4>Damage vs armor <small>(Bullets, 16 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 16 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="poor" style="width:12%"></i></span><span class="rts-bar-value poor">×0.3 · 4.8 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="bad" style="width:2.4%"></i></span><span class="rts-bar-value bad">×0.06 · 1 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="bad" style="width:1.6%"></i></span><span class="rts-bar-value bad">×0.04 · 0.6 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="bad" style="width:4%"></i></span><span class="rts-bar-value bad">×0.1 · 1.6 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="bad" style="width:6%"></i></span><span class="rts-bar-value bad">×0.15 · 2.4 dps</span></div></div>
 <div class="rts-two">
 <div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Hauls <b>500</b> ore per trip</li><li>Tough for vehicles and aircraft (1000 HP)</li></ul></div>
-<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>light vehicles</b> (×0.3)</li><li>Barely scratches <b>medium vehicles</b> (×0.06)</li><li>Barely scratches <b>heavy vehicles</b> (×0.04)</li><li>Barely scratches <b>buildings</b> (×0.1)</li><li>Barely scratches <b>aircraft</b> (×0.15)</li><li>Very short range (60): must close in to fight</li><li>Your whole income: losing it stalls the economy</li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>light vehicles</b> (×0.3)</li><li>Barely scratches <b>medium vehicles</b> (×0.06)</li><li>Barely scratches <b>heavy vehicles</b> (×0.04)</li><li>Barely scratches <b>buildings</b> (×0.1)</li><li>Barely scratches <b>aircraft</b> (×0.15)</li><li>Very short range (60): must close in to fight</li><li>Losing collectors interrupts your ore income.</li></ul></div>
 </div>
 <div class="rts-two"><div class="rts-panel rts-con"><h4>Dies fast to</h4><ul><li><b>Missiles</b> ×2.2 <span class="rts-muted">(Missile Tank, MLRS)</span></li></ul></div><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.04 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.05 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.07 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/vehicles#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><span>Missile Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#rocket"><img class="" src="/img/cameos/rocket.png" alt="rocket" loading="lazy"><span>Rocket</span></a></div>
@@ -182,7 +262,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 
 <section class="rts-card" aria-labelledby="heavy">
 <div class="rts-card-top">
-<p class="rts-tagline">Heavy assault tank.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Heavy assault tank.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/heavy.png" alt="3D heavy" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/heavy.png" alt="2D heavy" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/heavy.png" alt="heavy" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -202,7 +282,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 
 <section class="rts-card" aria-labelledby="mlrs">
 <div class="rts-card-top">
-<p class="rts-tagline">Long-range rocket artillery.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Long-range rocket artillery.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/mlrs.png" alt="3D mlrs" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/mlrs.png" alt="2D mlrs" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/mlrs.png" alt="mlrs" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -213,16 +293,56 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Excellent against <b>heavy vehicles</b> (×2.2)</li><li>Can shoot down <b>aircraft</b></li><li>Splash damage (radius 80) punishes clumped units</li><li><b>Extreme range</b> (500) outranges nearly everything</li></ul></div>
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Barely scratches <b>infantry</b> (×0.15)</li><li>Weak against <b>light vehicles</b> (×0.6)</li><li>Needs a <b>Tech Center</b></li></ul></div>
 </div>
-<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery)</span></li></ul></div></div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Homing missiles punish slow armor and aircraft from far away. Fragile: infantry and fast raiders overrun it.</p>
+</section>
+
+## Dredger {#dredger}
+
+<section class="rts-card" aria-labelledby="dredger">
+<div class="rts-card-top">
+<p class="rts-tagline"><b>Tidebound</b> · Unarmed ore skimmer.</p>
+<a class="rts-back" href="#top">↑ Index</a>
+</div>
+<div class="rts-figs"><figure><img class="" src="/img/3d/dredger.png" alt="3D dredger" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/dredger.png" alt="2D dredger" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/dredger.png" alt="dredger" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
+<div class="rts-stats"><div class="rts-stat" title="Credits"><span>Cost</span><b>1450</b></div><div class="rts-stat"><span>HP</span><b>780</b></div><div class="rts-stat"><span>Speed</span><b>1.8</b></div><div class="rts-stat"><span>Sight</span><b>220</b></div><div class="rts-stat"><span>Cargo</span><b>375</b></div><div class="rts-stat"><span>Armor</span><b>Medium vehicles</b></div></div>
+<div class="rts-unlock"><span>Requires</span><a class="rts-chip" href="/unnamed_rts/buildings/#refinery"><img class="" src="/img/cameos/refinery.png" alt="refinery" loading="lazy"><span>Refinery</span></a><a class="rts-chip" href="/unnamed_rts/buildings/#factory"><img class="" src="/img/cameos/factory.png" alt="factory" loading="lazy"><span>War Factory</span></a></div>
+
+<div class="rts-two">
+<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>A full delivery recharges units within 175 of the docked Dredger.</li><li>Hauls <b>375</b> ore per trip</li><li>Tough for vehicles and aircraft (780 HP)</li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Losing collectors interrupts your ore income.</li><li>Unarmed</li></ul></div>
+</div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.06 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.15 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.15 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#light"><img class="" src="/img/cameos/light.png" alt="light" loading="lazy"><span>Light Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#petrel"><img class="" src="/img/cameos/petrel.png" alt="petrel" loading="lazy"><span>Petrel</span></a></div>
+<p class="rts-brief"><b>Field notes:</b> A full delivery recharges your nearby escorts. Protect the route.</p>
+</section>
+
+## Breaker {#breaker}
+
+<section class="rts-card" aria-labelledby="breaker">
+<div class="rts-card-top">
+<p class="rts-tagline"><b>Tidebound</b> · Armored breacher.</p>
+<a class="rts-back" href="#top">↑ Index</a>
+</div>
+<div class="rts-figs"><figure><img class="" src="/img/3d/breaker.png" alt="3D breaker" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/breaker.png" alt="2D breaker" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/breaker.png" alt="breaker" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
+<div class="rts-stats"><div class="rts-stat" title="Credits"><span>Cost</span><b>1750</b></div><div class="rts-stat"><span>HP</span><b>875</b></div><div class="rts-stat"><span>Speed</span><b>1.9</b></div><div class="rts-stat"><span>Sight</span><b>224</b></div><div class="rts-stat" title="98 damage every 86 ticks"><span>DPS</span><b>68.4</b></div><div class="rts-stat"><span>Damage</span><b>98</b></div><div class="rts-stat"><span>Range</span><b>184</b></div><div class="rts-stat" title="86 ticks"><span>Reload</span><b>1.4s</b></div><div class="rts-stat"><span>Armor</span><b>Heavy vehicles</b></div></div>
+<div class="rts-unlock"><span>Requires</span><a class="rts-chip" href="/unnamed_rts/buildings/#factory"><img class="" src="/img/cameos/factory.png" alt="factory" loading="lazy"><span>War Factory</span></a><a class="rts-chip" href="/unnamed_rts/buildings/#tech"><img class="" src="/img/cameos/tech.png" alt="tech" loading="lazy"><span>Tech Center</span></a></div>
+<div class="rts-panel"><h4>Damage vs armor <small>(Heavy cannon, 68.4 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="poor" style="width:16%"></i></span><span class="rts-bar-value poor">×0.4 · 27.3 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="ok" style="width:30%"></i></span><span class="rts-bar-value ok">×0.75 · 51.3 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 68.4 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="good" style="width:50%"></i></span><span class="rts-bar-value good">×1.25 · 85.5 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="good" style="width:60%"></i></span><span class="rts-bar-value good">×1.5 · 102.6 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div></div>
+<div class="rts-two">
+<div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Good against <b>heavy vehicles</b> (×1.25)</li><li>Excellent against <b>buildings</b> (×1.5)</li><li>Very high damage output (68 dps)</li><li>A full Wake bar adds <b>50%</b> to the next shot. Travel 400 units to charge it, allowing at least two seconds.</li><li>Tough for vehicles and aircraft (875 HP)</li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Weak against <b>infantry</b> (×0.4)</li><li><b>Cannot shoot aircraft</b></li><li>Expensive (1750)</li><li>Needs a <b>Tech Center</b></li></ul></div>
+</div>
+<div class="rts-two"><div class="rts-panel rts-con"><h4>Dies fast to</h4><ul><li><b>Missiles</b> ×2.2 <span class="rts-muted">(Missile Tank, MLRS)</span></li></ul></div><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.04 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.05 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.07 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
+<div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/vehicles#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><span>Missile Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#rocket"><img class="" src="/img/cameos/rocket.png" alt="rocket" loading="lazy"><span>Rocket</span></a></div>
+<p class="rts-brief"><b>Field notes:</b> Cracks fortified lines up close. Escort against infantry and aircraft.</p>
 </section>
 
 ## Induction Rig {#induction_rig}
 
 <section class="rts-card" aria-labelledby="induction_rig">
 <div class="rts-card-top">
-<p class="rts-tagline">Deploys on ore wells for infinite resources.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Deploys on ore wells for infinite resources.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/induction_rig.png" alt="3D induction_rig" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/induction_rig.png" alt="2D induction_rig" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/induction_rig.png" alt="induction_rig" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -233,7 +353,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Deploys onto an ore well for <b>infinite</b> income</li></ul></div>
 <div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Cannot attack, and extremely slow</li><li>Slow (0.8)</li><li>Expensive (1800)</li></ul></div>
 </div>
-<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery)</span></li></ul></div></div>
+<div class="rts-two"><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.3 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.3 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Artillery shells</b> ×0.3 <span class="rts-muted">(Artillery, Chime)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/infantry#flamer"><img class="" src="/img/cameos/flamer.png" alt="flamer" loading="lazy"><span>Flamethrower</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#grenadier"><img class="" src="/img/cameos/grenadier.png" alt="grenadier" loading="lazy"><span>Grenadier</span></a><a class="rts-chip" href="/unnamed_rts/units/vehicles#flame_tank"><img class="" src="/img/cameos/flame_tank.png" alt="flame_tank" loading="lazy"><span>Flame Tank</span></a></div>
 <p class="rts-brief"><b>Field notes:</b> Right-click on a golden well to deploy. Great for late-game economy.</p>
 </section>
@@ -242,7 +362,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 
 <section class="rts-card" aria-labelledby="mammoth">
 <div class="rts-card-top">
-<p class="rts-tagline">Super-heavy tank.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Super-heavy tank.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/mammoth.png" alt="3D mammoth" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/mammoth.png" alt="2D mammoth" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/mammoth.png" alt="mammoth" loading="lazy"><figcaption>Build icon</figcaption></figure></div>
@@ -251,7 +371,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 <div class="rts-panel"><h4>Damage vs armor <small>(Heavy cannon, 80 base dps)</small></h4><div class="rts-bar-row"><span class="rts-bar-label">Infantry</span><span class="rts-bar"><i class="poor" style="width:16%"></i></span><span class="rts-bar-value poor">×0.4 · 32 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Light vehicles</span><span class="rts-bar"><i class="ok" style="width:30%"></i></span><span class="rts-bar-value ok">×0.75 · 60 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Medium vehicles</span><span class="rts-bar"><i class="ok" style="width:40%"></i></span><span class="rts-bar-value ok">×1 · 80 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Heavy vehicles</span><span class="rts-bar"><i class="good" style="width:50%"></i></span><span class="rts-bar-value good">×1.25 · 100 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Buildings</span><span class="rts-bar"><i class="good" style="width:60%"></i></span><span class="rts-bar-value good">×1.5 · 120 dps</span></div><div class="rts-bar-row"><span class="rts-bar-label">Aircraft</span><span class="rts-bar"><i class="none" style="width:0%"></i></span><span class="rts-bar-value none">Cannot target</span></div></div>
 <div class="rts-two">
 <div class="rts-panel rts-pro"><h4>Strengths</h4><ul><li>Good against <b>heavy vehicles</b> (×1.25)</li><li>Excellent against <b>buildings</b> (×1.5)</li><li>Very high damage output (80 dps)</li><li>Long range (250)</li><li>Tough for vehicles and aircraft (1500 HP)</li></ul></div>
-<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Weak against <b>infantry</b> (×0.4)</li><li><b>Cannot shoot aircraft</b></li><li>Expensive (2200)</li><li>Needs a <b>Tech Center</b></li></ul></div>
+<div class="rts-panel rts-con"><h4>Weaknesses</h4><ul><li>Weak against <b>infantry</b> (×0.4)</li><li><b>Cannot shoot aircraft</b></li><li>Slow (1.4)</li><li>Expensive (2200)</li><li>Needs a <b>Tech Center</b></li></ul></div>
 </div>
 <div class="rts-two"><div class="rts-panel rts-con"><h4>Dies fast to</h4><ul><li><b>Missiles</b> ×2.2 <span class="rts-muted">(Missile Tank, MLRS)</span></li></ul></div><div class="rts-panel rts-pro"><h4>Shrugs off</h4><ul><li><b>Bullets</b> ×0.04 <span class="rts-muted">(Rifleman, Harvester, Ranger…)</span></li><li><b>Sniper rifle</b> ×0.05 <span class="rts-muted">(Sniper, Commando)</span></li><li><b>Flames</b> ×0.07 <span class="rts-muted">(Flamethrower, Flame Tank)</span></li></ul></div></div>
 <div class="rts-counters"><span>Best-value counters</span><a class="rts-chip" href="/unnamed_rts/units/vehicles#stealth"><img class="" src="/img/cameos/stealth.png" alt="stealth" loading="lazy"><span>Missile Tank</span></a><a class="rts-chip" href="/unnamed_rts/units/aircraft#harrier"><img class="" src="/img/cameos/harrier.png" alt="harrier" loading="lazy"><span>Harrier</span></a><a class="rts-chip" href="/unnamed_rts/units/infantry#rocket"><img class="" src="/img/cameos/rocket.png" alt="rocket" loading="lazy"><span>Rocket</span></a></div>
@@ -262,7 +382,7 @@ Vehicles are built at the **War Factory**. They range from fast raiders and tran
 
 <section class="rts-card" aria-labelledby="mcv">
 <div class="rts-card-top">
-<p class="rts-tagline">Mobile Construction Vehicle.</p>
+<p class="rts-tagline"><b>Vanguard</b> · Mobile Construction Vehicle.</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 <div class="rts-figs"><figure><img class="" src="/img/3d/mcv.png" alt="3D mcv" loading="lazy"><figcaption>3D view</figcaption></figure><figure><img class="flat" src="/img/2d/mcv.png" alt="2D mcv" loading="lazy"><figcaption>Classic 2D view</figcaption></figure><figure class="cameo"><img class="" src="/img/cameos/mcv.png" alt="mcv" loading="lazy"><figcaption>Build icon</figcaption></figure></div>

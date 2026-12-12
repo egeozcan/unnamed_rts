@@ -127,7 +127,7 @@ export function runEconomy(fleet: Fleet): Action[] {
     const allowed = (key: string, category: Lane) => canBuild(key, category, playerId, cache, player.factionId);
     // Keep the first refinery affordable even if the opening is interrupted.
     const lostIncome = !refineries || !collectors.length;
-    if (lostIncome && (!collectors.length || player.credits < RULES.buildings.refinery.cost)) {
+    if (lostIncome) {
         if (refineries && allowed('dredger', 'vehicle')) {
             const direct = restoreIncome(fleet, 'dredger');
             if (direct) return direct; // Includes an already funded Dredger in production.

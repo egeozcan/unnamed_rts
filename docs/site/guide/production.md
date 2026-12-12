@@ -1,6 +1,6 @@
 # Production
 
-Buildings and units are produced through four separate queues.
+Your faction determines which units and structures appear in the sidebar. Both factions use four separate queues.
 
 ## Production Queues
 
@@ -8,8 +8,8 @@ Buildings and units are produced through four separate queues.
 |-------|----------|----------|
 | Building | Construction Yard | Structures |
 | Infantry | Barracks | Soldiers |
-| Vehicle | War Factory | Tanks, MCV, Induction Rig |
-| Air | Air-Force Command | Helicopters, Harriers |
+| Vehicle | War Factory | Skimmers, collectors, tanks, MCVs and rigs |
+| Air | Air-Force Command | Helicopters, Harriers and Petrels |
 
 Each queue operates independently—you can build a tank and infantry simultaneously.
 
@@ -24,10 +24,12 @@ Advanced units require specific buildings:
 | Tech units | Tech Center |
 | Aircraft | Air-Force Command |
 
-**Tech Center Unlocks:**
+**Vanguard Tech Center unlocks**
 - Sniper, Commando (infantry)
 - Mammoth Tank, Artillery, MLRS, Stealth Tank (vehicles)
 - Obelisk (defense)
+
+The **Tidebound Tech Center** unlocks Lancers, Chimes, Breakers and Petrels. Petrels fly without using a landing pad.
 
 ## Build Queues
 
@@ -57,7 +59,7 @@ If you have multiple Barracks or Factories:
 Need quick cash? Sell a building:
 1. Click the "$" sell button in sidebar
 2. Click a building to sell it
-3. Get 50% of original cost back
+3. A full-health building returns half its cost. Damage lowers the refund.
 
 ::: warning
 You cannot sell your last Construction Yard.
@@ -71,4 +73,4 @@ Damaged buildings can be repaired:
 3. Repair costs 30% of building cost, happens over time
 4. Click again to stop repairing
 
-**Alternative:** Send an Engineer to a friendly building to repair it instantly (one-time use).
+Vanguard commanders can send an Engineer to a friendly building to repair it instantly (one-time use).

@@ -7,7 +7,7 @@ Your economy determines how fast you can build. More credits = more units = vict
 Credits are your currency. You start with enough to build basic structures.
 
 **Earning Credits:**
-- Harvesters collect ore and return it to Refineries
+- Harvesters and Dredgers collect ore and return it to Refineries
 - Each load of ore converts to credits based on cargo amount
 
 ## Ore
@@ -16,8 +16,8 @@ Ore patches appear in clusters across the map. They're finite—once harvested, 
 
 **Ore Properties:**
 - Appears as green/teal patches on the ground
-- Harvesters automatically find and collect nearby ore
-- Right-click ore to redirect a harvester manually
+- Collectors automatically find and collect nearby ore
+- Right-click ore to redirect a collector manually
 
 ## Ore Wells
 
@@ -30,7 +30,7 @@ Golden glowing spots on the map are **Ore Wells**—infinite resource generators
 
 ## Induction Rigs
 
-For late-game infinite income, deploy an **Induction Rig** on an ore well.
+For a steady income as Vanguard, deploy an **Induction Rig** on an ore well.
 
 **Deployment:**
 1. Build an Induction Rig at the War Factory (costs 1800)
@@ -42,32 +42,23 @@ For late-game infinite income, deploy an **Induction Rig** on an ore well.
 Deployed Induction Rigs glow on the minimap, making them easy to track.
 :::
 
-## Harvesters
+## Collectors
 
-Harvesters are your income generators.
+| Stat | Vanguard Harvester | Tidebound Dredger |
+|------|-------|-------|
+| Cost | 1400 | 1450 |
+| HP | 1000 | 780 |
+| Cargo capacity | 500 | 375 |
+| Speed | 1.5 | 1.8 |
 
-| Stat | Value |
-|------|-------|
-| Cost | 1400 |
-| HP | 1000 |
-| Cargo Capacity | 500 |
-| Speed | 1.5 |
-
-**Harvester Behavior:**
-- Automatically seek nearby ore
-- Return to nearest Refinery when full
-- Will defend themselves with weak machine gun
-
-::: warning
-Harvesters are high-priority targets. Escort them with tanks or position defenses near ore fields.
-:::
+Both find nearby ore and return to the nearest Refinery when full. Harvesters defend themselves at close range. Unarmed Dredgers can recharge nearby escorts on a full delivery. See [Homecoming](./tidebound#hold-a-line).
 
 ## Refineries
 
 Each Refinery:
-- Comes with one free Harvester
+- Comes with a free collector
 - Processes ore into credits
-- Has a single dock—harvesters queue to unload
+- Has a single dock where collectors queue to unload
 
 **Multiple Refineries:**
 - Build 2-3 Refineries for a healthy economy

@@ -20,6 +20,7 @@ export default defineConfig({
           text: 'Getting Started',
           items: [
             { text: 'Introduction', link: '/guide/getting-started' },
+            { text: 'Commanding the Tidebound', link: '/guide/tidebound' },
             { text: 'Controls', link: '/guide/controls' },
             { text: 'Economy', link: '/guide/economy' },
             { text: 'Production', link: '/guide/production' },

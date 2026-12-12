@@ -13,6 +13,8 @@ type Building = (typeof RULES.buildings)[string];
 type Item = Unit | Building;
 
 const BASE = '/unnamed_rts';
+const factions = Object.values(RULES.meta.factions);
+const unitFaction = (key: string) => factions.find(f => f.units.includes(key))!.name;
 const TICKS_PER_SECOND = 60;
 const TILE = 40;
 
@@ -234,6 +236,9 @@ function unitCard(key: string, u: Unit, all: [string, Unit][], poolLabel: string
         else if (pct(x => x.range) >= 0.7) pros.push(`Long range (${u.range})`);
         if (!c.burst && u.range <= 90 && c.weapon !== 'heal') cons.push(`Very short range (${u.range}): must close in to fight`);
     }
+    if (u.wake) pros.push(`A full Wake bar adds <b>${Math.round(u.wake.bonus * 100)}%</b> to the next shot. Travel ${u.wake.distance} units to charge it, allowing at least two seconds.`);
+    if (u.beaconRadius) pros.push(`Stand Ground recharges nearby units within ${u.beaconRadius} while stationary.`);
+    if (u.deliveryRadius) pros.push(`A full delivery recharges units within ${u.deliveryRadius} of the docked Dredger.`);
     if (u.weaponType === 'heal') {
         pros.push(`Heals friendly infantry for <b>${Math.abs(u.damage)} HP</b> per pulse`);
         cons.push('Cannot attack: needs an escort');
@@ -255,7 +260,7 @@ function unitCard(key: string, u: Unit, all: [string, Unit][], poolLabel: string
     }
     if (key === 'mcv') { pros.push('Deploys into a <b>Construction Yard</b> anywhere you can build'); cons.push('Cannot attack: losing it can cost you your base'); }
     if (key === 'induction_rig') { pros.push('Deploys onto an ore well for <b>infinite</b> income'); cons.push('Cannot attack, and extremely slow'); }
-    if (key === 'harvester') cons.push('Your whole income: losing it stalls the economy');
+    if (u.capacity) cons.push('Losing collectors interrupts your ore income.');
     if (!c && u.weaponType !== 'heal' && !raw.explosionDamage && !cons.some(x => x.includes('Cannot attack'))) cons.push('Unarmed');
     if (pct(x => x.hp) >= 0.8) pros.push(`Tough for ${poolLabel} (${u.hp} HP)`);
     if (pct(x => x.hp) <= 0.2) cons.push(`Fragile (${u.hp} HP)`);
@@ -303,7 +308,7 @@ function unitCard(key: string, u: Unit, all: [string, Unit][], poolLabel: string
 
 <section class="rts-card" aria-labelledby="${key}">
 <div class="rts-card-top">
-<p class="rts-tagline">${esc(lead)}</p>
+<p class="rts-tagline"><b>${esc(unitFaction(key))}</b> · ${esc(lead)}</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 ${figures(key)}
@@ -336,10 +341,10 @@ function unitPage(spec: UnitPageSpec): string {
     // Cheapest first reads as a tech ladder
     all.sort((a, b) => a[1].cost - b[1].cost);
 
-    const index = all.map(([k, u]) => `<a class="rts-tile" href="#${k}">${img('cameos', k)}<b>${esc(u.name)}</b><span>${u.cost}</span></a>`).join('');
+    const index = all.map(([k, u]) => `<a class="rts-tile" href="#${k}">${img('cameos', k)}<b>${esc(u.name)}</b><span>${esc(unitFaction(k))} · ${u.cost}</span></a>`).join('');
     const rows = all.map(([k, u]) => {
         const c = combatOf(k, u);
-        return `<tr><td><a href="#${k}">${esc(u.name)}</a></td><td>${u.cost}</td><td>${u.hp}</td><td>${num(u.speed)}</td>`
+        return `<tr><td><a href="#${k}">${esc(u.name)}</a></td><td>${esc(unitFaction(k))}</td><td>${u.cost}</td><td>${u.hp}</td><td>${num(u.speed)}</td>`
             + `<td>${c && !c.burst ? num(Math.round(c.dps)) : '–'}</td><td>${c && !c.burst || u.weaponType === 'heal' ? u.range : '–'}</td>`
             + `<td>${u.prerequisites.map(nameOf).join(' + ')}</td></tr>`;
     }).join('');
@@ -356,11 +361,11 @@ ${spec.intro} Numbers on this page are read straight from the game's \`rules.jso
 <nav class="rts-index" aria-label="${spec.title} index">${index}</nav>
 
 <div class="rts-note">
-<b>How to read the charts.</b> <i>DPS</i> is damage per second at 60 ticks/s. The <i>damage vs armor</i> bars show the multiplier the unit's weapon gets against each armor class (×1 = full damage). Strengths and weaknesses are derived from those multipliers and from how each stat ranks among ${spec.poolLabel}.
+<b>How to read the charts.</b> <i>DPS</i> is sustained damage per second at 60 ticks/s, excluding charged shots. The <i>damage vs armor</i> bars show the multiplier the unit's weapon gets against each armor class (×1 = full damage). Strengths and weaknesses are derived from those multipliers and from how each stat ranks among ${spec.poolLabel}.
 </div>
 
 <div class="rts-table-wrap"><table class="rts-table">
-<thead><tr><th>Unit</th><th>Cost</th><th>HP</th><th>Speed</th><th>DPS</th><th>Range</th><th>Requires</th></tr></thead>
+<thead><tr><th>Unit</th><th>Faction</th><th>Cost</th><th>HP</th><th>Speed</th><th>DPS</th><th>Range</th><th>Requires</th></tr></thead>
 <tbody>${rows}</tbody>
 </table></div>
 
@@ -371,38 +376,42 @@ ${all.map(([k, u]) => unitCard(k, u, pool, spec.poolLabel)).join('\n')}
 const UNIT_PAGES: UnitPageSpec[] = [
     {
         title: 'Infantry', file: 'docs/site/units/infantry.md', types: ['infantry'], pool: ['infantry'], poolLabel: 'infantry',
-        intro: "Infantry are the cheapest troops in the game, trained at the **Barracks**. They're the backbone of an early army, the only units that can capture buildings, and the best tool for picking off specialists, but every tank in the game is built to roll over them.",
+        intro: 'Train infantry at the **Barracks**. Vanguard can send Engineers to capture buildings. Tidebound can use Tuners to recharge a defensive line.',
     },
     {
         title: 'Vehicles', file: 'docs/site/units/vehicles.md', types: ['vehicle'], pool: ['vehicle', 'air'], poolLabel: 'vehicles and aircraft',
-        intro: 'Vehicles are built at the **War Factory**. They range from fast raiders and transports through main battle tanks to long-range siege guns, plus the support vehicles (Harvester, MCV, Induction Rig) your economy and expansion depend on.',
+        intro: 'Vehicles are built at the **War Factory**. They range from fast raiders and transports through main battle tanks to long-range siege guns, plus collectors for both factions. Vanguard can also build MCVs and Induction Rigs.',
     },
     {
         title: 'Aircraft', file: 'docs/site/units/aircraft.md', types: ['air'], pool: ['vehicle', 'air'], poolLabel: 'vehicles and aircraft',
-        intro: 'Aircraft are produced and rearmed at the **Air-Force Command**. They ignore terrain and are immune to most ground weapons, but only a handful of units and the SAM Site can shoot them down.',
+        intro: 'Build aircraft at the **Air-Force Command**. Harriers return to rearm. Helicopters and Petrels stay airborne. All three ignore terrain and need protection from anti-air fire.',
     },
 ];
 
 // ---- buildings page ------------------------------------------------------------------------
 
 const HIDDEN_NOTE: Record<string, string> = {
-    conyard: 'Not built directly: deploy an <b>MCV</b> to plant a Construction Yard.',
+    conyard: 'Every commander starts with a yard. Vanguard can deploy an <b>MCV</b> to build another.',
     induction_rig_deployed: 'Not built from the sidebar: deploy an <b>Induction Rig</b> vehicle onto an ore well.',
 };
 
 function buildingCard(key: string, b: Building, all: [string, Building][]): string {
     const c = combatOf(key, b);
+    const owners = factions.filter(f => key === 'conyard' || f.buildings.includes(key) ||
+        (key === 'induction_rig_deployed' && f.units.includes('induction_rig')));
+    const variants = owners.some(f => f.buildingDescriptions?.[key]);
     const { lead, rest } = firstSentence(b.description ?? '');
+    const notes = owners.map(f => `<b>${esc(f.name)}</b> · ${esc(f.buildingDescriptions?.[key] ?? b.description ?? '')}`).join('<br>');
     const pct = (sel: (x: Building) => number) => percentile(all.map(([, x]) => sel(x)), sel(b));
     const pros: string[] = [];
     const cons: string[] = [];
     const tiles = `${num(b.w / TILE)}×${num(b.h / TILE)}`;
 
     if (b.power) pros.push(`Generates <b>+${b.power} power</b>`);
-    if (b.provides === 'harvester') pros.push('Turns ore into credits and ships with a free <b>Harvester</b>');
+    if (b.provides === 'harvester') pros.push('Converts ore to credits and includes a free collector');
     else if (b.provides) pros.push(`Production building: ${esc(b.provides)}`);
     if (b.repairRadius) pros.push(`Repairs vehicles within ${b.repairRadius} for free (${b.repairRate}/tick)`);
-    if (b.landingSlots) pros.push(`Rearms and houses <b>${b.landingSlots}</b> aircraft (${num((b.reloadTicks ?? 0) / TICKS_PER_SECOND)}s reload)`);
+    if (b.landingSlots) pros.push(`Rearms and houses <b>${b.landingSlots}</b> Harriers (${num((b.reloadTicks ?? 0) / TICKS_PER_SECOND)}s reload)`);
     if (rawBuildings[key]?.inductionEfficiency) pros.push(`Infinite extraction at ${Math.round((rawBuildings[key]?.inductionEfficiency ?? 0) * 100)}% efficiency`);
     if (b.interceptionAura) pros.push(`Interception aura (radius ${b.interceptionAura.radius}, ${b.interceptionAura.dps} dps) shoots down missiles`);
     if (b.isDefense && c) {
@@ -455,7 +464,7 @@ function buildingCard(key: string, b: Building, all: [string, Building][]): stri
 
 <section class="rts-card" aria-labelledby="${key}">
 <div class="rts-card-top">
-<p class="rts-tagline">${esc(lead)}</p>
+<p class="rts-tagline">${variants ? notes : `<b>${esc(owners.map(f => f.name).join(' · '))}</b> · ${esc(lead)}`}</p>
 <a class="rts-back" href="#top">↑ Index</a>
 </div>
 ${figures(key)}
@@ -470,7 +479,7 @@ ${list('Weaknesses', 'con', dedupedCons)}
 </div>
 <div class="rts-two">${hard}${resists}</div>
 ${counterRow('building', key)}
-${rest ? `<p class="rts-brief"><b>Field notes:</b> ${esc(rest)}</p>` : ''}
+${!variants && rest ? `<p class="rts-brief"><b>Field notes:</b> ${esc(rest)}</p>` : ''}
 </section>
 `;
 }
