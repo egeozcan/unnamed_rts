@@ -63,7 +63,7 @@ export default defineConfig({
     },
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/egecan/unnamed_rts' }
+      { icon: 'github', link: 'https://github.com/egeozcan/unnamed_rts' }
     ]
   }
 })
