@@ -98,8 +98,11 @@ function restoreIncome(fleet: Fleet, key: 'refinery' | 'dredger' | 'power'): Act
     }
     if (funds < cost) {
         const required = new Set(getRuleData(key)!.prerequisites);
-        const surplus = buildings.filter(b => b.key !== 'conyard' && b.key !== 'power' && !required.delete(b.key))
-            .sort((a, b) => RULES.buildings[b.key].cost - RULES.buildings[a.key].cost);
+        // Keep the least valuable copy of each prerequisite. A damaged dock
+        // still works, while selling it might leave the recovery underfunded.
+        const byRefund = [...buildings].sort((a, b) => buildingRefund(a) - buildingRefund(b));
+        const surplus = byRefund.filter(b => b.key !== 'conyard' && !required.delete(b.key) && buildingRefund(b) > 0);
+        surplus.reverse();
         for (const b of surplus) {
             funds += buildingRefund(b);
             actions.push({ type: 'SELL_BUILDING', payload: { buildingId: b.id, playerId } });
@@ -121,8 +124,8 @@ export function runEconomy(fleet: Fleet): Action[] {
     const allowed = (key: string, category: Lane) => canBuild(key, category, playerId, cache, player.factionId);
     // Keep the first refinery affordable even if the opening is interrupted.
     const lostIncome = !refineries || !collectors.length;
-    const recovery = !refineries && !buildings.some(b => b.key === 'power') ? 'power'
-        : refineries && allowed('dredger', 'vehicle') ? 'dredger' : 'refinery';
+    const recovery = refineries && allowed('dredger', 'vehicle') ? 'dredger'
+        : buildings.some(b => b.key === 'power') ? 'refinery' : 'power';
     if (lostIncome && allowed(recovery, recovery === 'dredger' ? 'vehicle' : 'building') &&
         (!collectors.length || player.credits < RULES.buildings.refinery.cost)) {
         return restoreIncome(fleet, recovery);

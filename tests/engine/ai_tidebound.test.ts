@@ -131,13 +131,33 @@ describe('Tidebound command', () => {
 
     it.each(commanders)('%s keeps one producer and funds recovery with surplus docks', id => {
         const state = game(id, [...factories().filter(e => e.type === 'BUILDING'),
-            createTestBuilding({ owner: 3, key: 'refinery' }), createTestBuilding({ owner: 3, key: 'refinery' })]);
+            createTestBuilding({ owner: 3, key: 'refinery' }), createTestBuilding({ owner: 3, key: 'refinery', hp: 100 })]);
         const { dredger: _lost, ...entities } = state.entities;
         const empty = { ...state, entities, players: { ...state.players, 3: { ...state.players[3], credits: 0 } } };
         const restored = decide(empty).reduce(update, empty);
         expect(restored.players[3].queues.vehicle.current).toBe('dredger');
         expect(restored.players[3].credits).toBeGreaterThanOrEqual(RULES.units.dredger.cost);
         expect(Object.values(restored.entities).filter(e => !e.dead && e.key === 'refinery')).toHaveLength(1);
+    });
+
+    it('sells only spare power to fund a missing refinery', () => {
+        const state = game('high_tide', [createTestBuilding({ owner: 3, key: 'power' }),
+            createTestBuilding({ owner: 3, key: 'power' })]);
+        const short = { ...state, players: { ...state.players, 3: { ...state.players[3], credits: 1850 } } };
+        const next = decide(short).reduce(update, short);
+        expect(next.players[3].queues.building.current).toBe('refinery');
+        expect(next.players[3].credits).toBeGreaterThanOrEqual(RULES.buildings.refinery.cost);
+        expect(Object.values(next.entities).filter(e => e.key === 'power')).toHaveLength(1);
+    });
+
+    it('restores power before ordering a new dock when the factory is gone', () => {
+        const state = game('high_tide', [createTestBuilding({ owner: 3, key: 'barracks' }),
+            ...Array.from({ length: 3 }, () => createTestBuilding({ owner: 3, key: 'refinery' }))]);
+        const { dredger: _lost, ...entities } = state.entities;
+        const empty = { ...state, entities, players: { ...state.players, 3: { ...state.players[3], credits: 0 } } };
+        const next = decide(empty).reduce(update, empty);
+        expect(next.players[3].queues.building.current).toBe('power');
+        expect(next.players[3].credits).toBeGreaterThanOrEqual(RULES.buildings.power.cost);
     });
 
     it('funds a replacement collector before reopening combat production', () => {
