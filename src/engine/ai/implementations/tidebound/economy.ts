@@ -85,10 +85,13 @@ function chooseTroops(fleet: Fleet, enemy: EnemyComposition) {
 
 // No deliveries are possible until the missing dock or collector is replaced.
 // Cancel competing spend and sell surplus structures only if the refund can save the economy.
-function restoreIncome(fleet: Fleet, key: 'refinery' | 'dredger' | 'power'): Action[] {
+function restoreIncome(fleet: Fleet, key: 'refinery' | 'dredger' | 'power'): Action[] | undefined {
     const { player, buildings } = fleet;
     const playerId = player.id;
     const actions: Action[] = [];
+    for (const b of buildings) {
+        if (b.building.isRepairing) actions.push({ type: 'STOP_REPAIR', payload: { buildingId: b.id, playerId } });
+    }
     let funds = player.credits;
     const cost = getRuleData(key)!.cost;
     for (const category of Object.keys(player.queues) as Lane[]) {
@@ -96,7 +99,7 @@ function restoreIncome(fleet: Fleet, key: 'refinery' | 'dredger' | 'power'): Act
         funds += q.invested;
         if (q.current && q.current !== key) actions.push({ type: 'CANCEL_BUILD', payload: { category, playerId } });
     }
-    if (funds < cost) {
+    if (funds + 1e-8 < cost) {
         const required = new Set(getRuleData(key)!.prerequisites);
         // Keep the least valuable copy of each prerequisite. A damaged dock
         // still works, while selling it might leave the recovery underfunded.
@@ -109,7 +112,7 @@ function restoreIncome(fleet: Fleet, key: 'refinery' | 'dredger' | 'power'): Act
             if (funds >= cost) break;
         }
     }
-    if (funds < cost) return [];
+    if (funds + 1e-8 < cost) return undefined;
     const category = key === 'dredger' ? 'vehicle' : 'building';
     if (player.queues[category].current !== key) actions.push({ type: 'START_BUILD', payload: { category, key, playerId } });
     return actions;
@@ -124,11 +127,15 @@ export function runEconomy(fleet: Fleet): Action[] {
     const allowed = (key: string, category: Lane) => canBuild(key, category, playerId, cache, player.factionId);
     // Keep the first refinery affordable even if the opening is interrupted.
     const lostIncome = !refineries || !collectors.length;
-    const recovery = refineries && allowed('dredger', 'vehicle') ? 'dredger'
-        : buildings.some(b => b.key === 'power') ? 'refinery' : 'power';
-    if (lostIncome && allowed(recovery, recovery === 'dredger' ? 'vehicle' : 'building') &&
-        (!collectors.length || player.credits < RULES.buildings.refinery.cost)) {
-        return restoreIncome(fleet, recovery);
+    if (lostIncome && (!collectors.length || player.credits < RULES.buildings.refinery.cost)) {
+        if (refineries && allowed('dredger', 'vehicle')) {
+            const direct = restoreIncome(fleet, 'dredger');
+            if (direct) return direct; // Includes an already funded Dredger in production.
+        }
+        // A new dock includes its collector and can be funded by selling
+        // the factory and old dock if producing the vehicle was unaffordable.
+        const structure = buildings.some(b => b.key === 'power') ? 'refinery' : 'power';
+        if (allowed(structure, 'building')) return restoreIncome(fleet, structure) ?? [];
     }
 
     const actions: Action[] = [];
@@ -136,7 +143,7 @@ export function runEconomy(fleet: Fleet): Action[] {
     const plan = chooseTroops(fleet, enemy);
     // Costs are billed over time. Subtract unfinished jobs before opening another
     // lane, with a small allowance for the next delivery when the docks are live.
-    let budget = player.credits + (lostIncome ? 0 : 375);
+    let budget = player.credits + (lostIncome ? 0 : RULES.units.dredger.capacity!);
     for (const q of Object.values(player.queues)) {
         if (q.current) budget -= (getRuleData(q.current)?.cost ?? 0) - q.invested;
     }

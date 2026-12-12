@@ -140,6 +140,31 @@ describe('Tidebound command', () => {
         expect(Object.values(restored.entities).filter(e => !e.dead && e.key === 'refinery')).toHaveLength(1);
     });
 
+    it.each(['repair', 'rebuild'])('recovers all the way to a collector with limited funds (%s)', route => {
+        withSeededRandom(321, () => {
+            const start = game('anchorage', factories().filter(e => e.type === 'BUILDING'));
+            const { dredger: _lost, ...entities } = start.entities;
+            const ref = Object.values(entities).find(e => e.key === 'refinery');
+            if (ref?.type !== 'BUILDING') throw new Error('Missing refinery');
+            const repair = route === 'repair';
+            if (repair) {
+                entities[ref.id] = { ...ref, hp: 200, building: { ...ref.building, isRepairing: true } };
+            }
+            const player = { ...start.players[3], credits: repair ? RULES.units.dredger.cost : 0 };
+            let state: GameState = { ...start, entities, players: { ...start.players, 3: player } };
+            const hasCollector = () => Object.values(state.entities).some(e => e.owner === 3 && e.key === 'dredger');
+            while (!hasCollector() && state.tick < 2500) {
+                const orders = computeAiActionsForPlayer(state, 3);
+                if (!state.tick) {
+                    expect(production(orders)).toEqual([repair ? 'dredger' : 'refinery']);
+                    if (repair) expect(orders).toContainEqual({ type: 'STOP_REPAIR', payload: { playerId: 3, buildingId: ref.id } });
+                }
+                state = update(orders.reduce(update, state), { type: 'TICK' });
+            }
+            expect(hasCollector()).toBe(true);
+        });
+    });
+
     it('sells only spare power to fund a missing refinery', () => {
         const state = game('high_tide', [createTestBuilding({ owner: 3, key: 'power' }),
             createTestBuilding({ owner: 3, key: 'power' })]);
