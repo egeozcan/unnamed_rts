@@ -10,6 +10,7 @@ import { createEntityCache, type StuckMover, type UnitTickContext } from '../per
 import { updateProduction } from './production';
 import { updateWells, updateBuilding } from './buildings';
 import { updateUnit } from './units';
+import { applyPulses, collectPulse, launchVolley, markDelivery, updateWake, type WakePulses } from './wake';
 import { updateAirUnitState, updateAirBase } from './air_units';
 import { getDifficultyModifiers } from '../ai/utils';
 import { isAirUnit } from '../entity-helpers';
@@ -721,6 +722,8 @@ export function updateEntities(
         }
     }
 
+    const wakePulses: WakePulses = new Map();
+    const eventTick = state.tick + 1;
     const tickContext: UnitTickContext = { refineryOwners, stuckMoversByOwner };
 
     for (const id in nextEntities) {
@@ -773,8 +776,13 @@ export function updateEntities(
                 const entities = isHarvester(entity) ? nextEntities : state.entities;
                 const res = updateUnit(entity, entities, entityList, state.config, state.tick, harvesterCounts, state, tickContext);
                 nextEntities[id] = res.entity;
-                if (res.projectile) newProjectiles.push(res.projectile);
+                if (res.projectile) {
+                    const { unit, shot } = launchVolley(res.entity, res.projectile, eventTick);
+                    nextEntities[id] = unit;
+                    newProjectiles.push(shot);
+                }
                 if (res.creditsEarned > 0) {
+                    nextEntities[id] = markDelivery(res.entity, res.creditsEarned, eventTick);
                     creditsEarned[entity.owner] = (creditsEarned[entity.owner] || 0) + res.creditsEarned;
                 }
                 if (res.resourceDamage) {
@@ -887,6 +895,15 @@ export function updateEntities(
                 nextEntities[id] = currentEnt;
             }
 
+            const rule = RULES.units[currentEnt.key];
+            if (rule?.wake) {
+                currentEnt = updateWake(currentEnt, eventTick);
+                nextEntities[id] = currentEnt;
+            }
+            if ((rule?.beaconRadius || rule?.deliveryRadius) && entity.type === 'UNIT') {
+                collectPulse(wakePulses, entity, currentEnt, eventTick);
+            }
+
             // Update cooldown and flash in combat component
             const shouldUpdateCombatTimers = headless
                 ? currentEnt.combat.cooldown > 0
@@ -951,6 +968,8 @@ export function updateEntities(
             };
         }
     }
+
+    applyPulses(wakePulses, nextEntities);
 
     // Resolve Hard Collisions
     nextEntities = resolveCollisions(nextEntities);

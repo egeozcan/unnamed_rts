@@ -574,6 +574,18 @@ canvas#gameCanvas.overlay-3d {
     color: #ccc;
 }
 
+.tooltip-wake,
+.selection-panel .sel-wake {
+    margin-top: 4px;
+    color: #75e7dc;
+    font-size: 11px;
+}
+
+.sel-wake strong {
+    color: #bcfff5;
+    white-space: nowrap;
+}
+
 .tooltip-limit {
     margin-top: 6px;
     padding-top: 6px;
@@ -1785,7 +1797,7 @@ canvas#gameCanvas.attack-move-mode {
     position: absolute;
     bottom: 20px;
     left: 20px;
-    width: 260px;
+    width: clamp(260px, 24vw, 304px);
     padding: 10px 14px 14px;
     background: rgba(10, 12, 16, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1940,6 +1952,7 @@ canvas#gameCanvas.attack-move-mode {
 
 .score-faction {
     color: #a4d6ff;
+    flex-shrink: 0;
     max-width: 45%;
 }
 
@@ -3034,8 +3047,15 @@ canvas#gameCanvas.attack-move-mode {
 
     .selection-panel .sel-chips,
     .selection-panel .sel-extra,
+    .selection-panel .sel-wake span,
     .selection-panel .sel-owner {
         display: none;
+    }
+
+    .selection-panel .sel-wake {
+        margin-top: 0;
+        flex-shrink: 0;
+        font-size: 10px;
     }
 
     .selection-panel .sel-title {
@@ -3098,7 +3118,13 @@ canvas#gameCanvas.attack-move-mode {
         flex-direction: column;
     }
 
+    /* A previous landscape canvas height must leave room for the selection and stance controls. */
+    canvas#gameCanvas {
+        min-height: 0;
+    }
+
     #sidebar {
+        flex-shrink: 0;
         width: 100%;
         min-width: 0;
         height: 45vh;

@@ -1,7 +1,9 @@
 
 import { panel, SHARED_DEFS, SPRITE_SCALE, unitSprite } from './shared';
+import { tideboundTurrets } from './tidebound';
 
 export const turrets: Record<string, string> = {
+    ...tideboundTurrets,
     'turret_turret': `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
         ${SHARED_DEFS}
         <g filter="url(#shadow)">

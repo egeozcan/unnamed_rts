@@ -111,6 +111,13 @@ export class Shape {
         return this.push(geometry, paint);
     }
 
+    /** A thin triangular panel, with outward normals on both sides for sails and swept wings. */
+    facet(a: [number, number, number], b: [number, number, number], c: [number, number, number], paint: Paint): this {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...c, ...b, ...a], 3));
+        return this.push(geometry, paint);
+    }
+
     /** Flat hub detail on the outside of a wheel or track. No hidden backs or side walls. */
     hub(x: number, y: number, z: number, radius: number, paint: Paint): this {
         const geometry = new THREE.CircleGeometry(radius, 8);

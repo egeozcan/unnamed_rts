@@ -55,6 +55,12 @@ export const SPRITE_SCALE: Readonly<Record<string, number>> = {
     light_turret: 1.35,
     heavy_turret: 1.45,
     mammoth_turret: 1.4,
+    needle: 1.4,
+    tuner: 1.25,
+    lancer: 1.95,
+    petrel: 1.45,
+    manta_turret: 1.4,
+    breaker_turret: 1.15,
 };
 
 export function panel(path: string, color = 'COL_PRIMARY'): string {

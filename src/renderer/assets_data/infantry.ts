@@ -1,4 +1,5 @@
 import { SPRITE_SCALE, unitSprite } from './shared';
+import { tideboundInfantry } from './tidebound';
 
 // Keep the shoulder panels clear of the head and pack. At 1x each is only a few pixels across.
 function soldier(head: string, gear: string, pack = '', scale = 1): string {
@@ -27,6 +28,7 @@ function beret(color: string): string {
 }
 
 export const infantry: Record<string, string> = {
+    ...tideboundInfantry,
     rifle: soldier(helmet('#89946e'), `
         <path d="M51 58H79V61H97V68H78V72H52Z" fill="#272c32" stroke-width="3"/>
         <path d="M59 61H77" stroke="#939799" stroke-width="3"/>`,

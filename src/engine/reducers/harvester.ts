@@ -49,6 +49,19 @@ export function updateHarvesterBehavior(
     const harvData = RULES.units[harvester.key];
     const capacity = harvData.capacity!;
 
+    // The last reachable field can be the blocked one. Count down even when
+    // there's no other ore to visit, otherwise the collector never retries.
+    if (harvester.harvester.blockedOreId) {
+        const remaining = Math.max(0, (harvester.harvester.blockedOreTimer ?? 0) - 1);
+        nextEntity = {
+            ...nextEntity,
+            harvester: {
+                ...nextEntity.harvester, blockedOreTimer: remaining,
+                blockedOreId: remaining ? harvester.harvester.blockedOreId : null
+            }
+        };
+    }
+
     // 0a. Harvester auto-attack: Fire at enemies in range (before harvesting)
     if (harvData.damage > 0 && harvester.combat.cooldown <= 0 && !harvester.movement.moveTarget) {
         // Find closest enemy in range using Spatial Grid
@@ -217,6 +230,13 @@ function returnToRefinery(
                 // We're at dock and first in line - Unload
                 return {
                     ...nextHarvester,
+                    // Reset the inbound path and velocity history. A collector
+                    // accelerating back out must not treat a reversal as a collision.
+                    movement: {
+                        ...nextHarvester.movement, path: null, pathIdx: 0, finalDest: null,
+                        lastVel: undefined, avgVel: undefined, currentSpeed: 0,
+                        stuckTimer: 0, unstuckTimer: 0, unstuckDir: null
+                    },
                     harvester: { ...nextHarvester.harvester, cargo: 0, baseTargetId: null }
                 };
             } else if (positionInQueue > 0 && ourDist < 80) {
@@ -301,15 +321,6 @@ function handleGathering(
                 }
             };
         }
-        // Clear blocked ore timer so harvester can retry previously blocked ore
-        const blockedOreTimer = nextHarvester.harvester.blockedOreTimer ?? 0;
-        if (nextHarvester.harvester.blockedOreId && blockedOreTimer <= 0) {
-            nextHarvester = {
-                ...nextHarvester,
-                harvester: { ...nextHarvester.harvester, blockedOreId: null }
-            };
-        }
-
         // If harvester has partial cargo and can't find ore, return to base with what it has
         // This prevents harvesters from sitting idle when all ore is depleted or too far away
         // Only do this if:
@@ -469,26 +480,10 @@ function handleHarvestingFromOre(
 ): { entity: HarvesterUnit, resourceDamage: { id: string, amount: number } | null } {
 
     const grid = spatialGrid || getSpatialGrid();
-    let nextHarvester = harvester;
+    const nextHarvester = harvester;
 
     const distToOre = harvester.pos.dist(ore.pos);
     const harvestAttemptTicks = harvester.harvester.harvestAttemptTicks || 0;
-    const blockedOreTimer = harvester.harvester.blockedOreTimer || 0;
-
-    // Handle blocked ore cooldown
-    if (blockedOreTimer > 0) {
-        nextHarvester = {
-            ...nextHarvester,
-            harvester: { ...nextHarvester.harvester, blockedOreTimer: blockedOreTimer - 1 }
-        };
-        if (blockedOreTimer <= 1) {
-            nextHarvester = {
-                ...nextHarvester,
-                harvester: { ...nextHarvester.harvester, blockedOreId: null }
-            };
-        }
-    }
-
     const wasRecentlyDamaged = harvester.combat.lastDamageTick !== undefined &&
         (currentTick - harvester.combat.lastDamageTick) < 60;
     const isNearOre = distToOre < 60;

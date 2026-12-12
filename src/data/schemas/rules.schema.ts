@@ -55,6 +55,7 @@ const FactionSchema = z.object({
   collector: z.string().min(1),
   units: RosterSchema,
   buildings: RosterSchema,
+  buildingDescriptions: z.record(z.string(), z.string().trim().min(1)).optional(),
 });
 export type Faction = z.infer<typeof FactionSchema>;
 
@@ -137,6 +138,12 @@ export const UnitSchema = z.object({
   // Optional fields
   splash: z.number().optional(),
   capacity: z.number().int().positive().optional(),
+  wake: z.object({
+    distance: z.number().positive(),
+    bonus: z.number().positive().max(1),
+  }).optional(),
+  beaconRadius: z.number().positive().optional(),
+  deliveryRadius: z.number().positive().optional(),
   transportCapacity: z.number().optional(),
   fly: z.boolean().optional(),
   canCaptureEnemyBuildings: z.boolean().optional(),
@@ -216,6 +223,9 @@ export const RulesSchema = z.object({
   if (!buildings.conyard) issue('Missing starting construction yard');
 
   for (const [id, faction] of Object.entries(meta.factions)) {
+    for (const key of Object.keys(faction.buildingDescriptions ?? {})) {
+      if (!faction.buildings.includes(key)) issue('Description outside roster', id, 'buildingDescriptions', key);
+    }
     // Follow the tech tree from a fresh start. Merely checking membership would allow cycles.
     const reachable = new Set(['conyard']);
     const hasProducer = (category: string) =>
@@ -244,6 +254,9 @@ export const RulesSchema = z.object({
         issue('Invalid or unreachable unit ' + key, id, 'units');
       } else if ((data.capacity && data.type !== 'vehicle') || (data.ammo && (data.type !== 'air' || !data.fly))) {
         issue('Invalid unit capabilities for ' + key, id, 'units');
+      } else if ((data.deliveryRadius && !data.capacity) ||
+          (data.wake && (data.capacity || data.ammo || data.beaconRadius || data.damage <= 0))) {
+        issue('Invalid Wake capabilities for ' + key, id, 'units');
       } else if (data.ammo && (!reachable.has('airforce_command') ||
           !productionBuildings.air.includes('airforce_command') || !buildings.airforce_command?.landingSlots)) {
         issue('Missing docking facilities for ' + key, id, 'buildings');

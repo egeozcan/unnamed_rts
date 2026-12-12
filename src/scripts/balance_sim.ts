@@ -19,9 +19,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { fileURLToPath } from 'url';
 import { type Action, type AirUnit, type BuildingEntity, type Entity, type EntityId, type GameState, type PlayerState, Vector } from '../engine/types.js';
-import { INITIAL_STATE, update, createPlayerState, tick, createEntity } from '../engine/reducer.js';
+import { INITIAL_STATE, update, createPlayerState, createEntity } from '../engine/reducer.js';
 import { RULES, isUnitData } from '../data/schemas/index.js';
-import { mulberry32, withSeededRandom } from './sim_runner.js';
+import { mulberry32, withSeededRandom } from './seeds.js';
 import { CliArgError, parseIntegerArg, runCli } from './cli_args.js';
 
 // ============ TYPES ============
@@ -32,6 +32,9 @@ export type Comp = Record<string, number>;
 export interface ArmySpec {
     /** unit key -> number of units; a fractional count spawns the last unit with proportional hp */
     units: Comp;
+    /** Controlled comparisons for stationary defenders and charged approaches. */
+    standGround?: boolean;
+    charged?: boolean;
 }
 
 export interface FightSpec {
@@ -71,7 +74,10 @@ export interface FightResult {
 
 // ============ ARMY CONSTRUCTION ============
 
-export const DEFAULT_EXCLUDED_UNITS = ['harvester', 'mcv', 'induction_rig', 'engineer', 'medic', 'hijacker', 'demo_truck'];
+export const DEFAULT_EXCLUDED_UNITS = [
+    ...Object.values(RULES.meta.factions).map(faction => faction.collector),
+    'mcv', 'induction_rig', 'engineer', 'medic', 'hijacker', 'demo_truck', 'tuner'
+];
 
 export function unitCost(key: string): number {
     const data = RULES.units[key];
@@ -268,6 +274,13 @@ export function createFightState(spec: FightSpec, keyById: Record<EntityId, stri
     const entities: Record<EntityId, Entity> = {};
     buildSide(entities, spec.left, { owner: 0, frontX: MAP_W / 2 - separation / 2, facing: 1 }, base, rand, keyById);
     buildSide(entities, spec.right, { owner: 1, frontX: MAP_W / 2 + separation / 2, facing: -1 }, base, rand, keyById);
+    for (const [id, entity] of Object.entries(entities)) {
+        if (entity.type !== 'UNIT') continue;
+        const army = entity.owner === 0 ? spec.left : spec.right;
+        if (army.charged && RULES.units[entity.key].wake) {
+            entities[id] = { ...entity, combat: { ...entity.combat, wake: 1 } };
+        }
+    }
     return { ...base, entities };
 }
 
@@ -382,6 +395,11 @@ function runFightInner(spec: FightSpec): FightResult {
     const stallTicks = spec.stallTicks ?? 1200;
     const keyById: Record<EntityId, string> = {};
     let state = createFightState(spec, keyById);
+    for (const owner of [0, 1]) {
+        if (!(owner === 0 ? spec.left : spec.right).standGround) continue;
+        const unitIds = Object.values(state.entities).filter(e => e.owner === owner && e.type === 'UNIT').map(e => e.id);
+        state = update(state, { type: 'SET_STANCE', payload: { unitIds, stance: 'hold_ground' } });
+    }
     const startHp: Record<EntityId, number> = {};
     for (const id in state.entities) startHp[id] = state.entities[id].hp;
     const start0 = sideValue(state, 0);
@@ -395,12 +413,13 @@ function runFightInner(spec: FightSpec): FightResult {
     for (let t = 0; t < maxTicks; t++) {
         if (t % COMMAND_INTERVAL === 0) {
             for (const owner of [0, 1]) {
+                if ((owner === 0 ? spec.left : spec.right).standGround) continue;
                 for (const a of commanderActions(state, owner, t === 0)) state = update(state, a);
             }
         }
 
         const before = state;
-        state = tick(state);
+        state = update(state, { type: 'TICK' });
 
         // Air-Force Commands are only there to rearm Harriers: keep them out of the fight
         let entities: Record<EntityId, Entity> | null = null;

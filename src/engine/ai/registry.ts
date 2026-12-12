@@ -7,6 +7,7 @@ import { infantryFortressAIImplementation } from './implementations/infantry_for
 import { geniusAIImplementation } from './implementations/genius/index.js';
 import { hydraAIImplementation } from './implementations/hydra/index.js';
 // @ai-implementation-imports
+import { crosswind, anchorage, highTide } from './implementations/tidebound/index.js';
 import { NemesisAIImplementation } from './implementations/nemesis/index.js';
 import { EngineerConyardRushAIImplementation } from './implementations/engineer_conyard_rush/index.js';
 import { TitanAIImplementation } from './implementations/titan/index.js';
@@ -65,6 +66,9 @@ const builtInImplementations: AIImplementation[] = [
     TitanAIImplementation,
     EngineerConyardRushAIImplementation,
     NemesisAIImplementation,
+    crosswind,
+    anchorage,
+    highTide,
     // @ai-implementation-list
 ];
 

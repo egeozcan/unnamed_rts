@@ -6,30 +6,7 @@ import { createEntityCache } from '../engine/perf.js';
 import { generateMap, getStartingPositions } from '../game-utils.js';
 import { calculatePlayerScores, clearScoreCache } from '../engine/scores.js';
 
-export function mulberry32(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6D2B79F5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
-export function withSeededRandom<T>(seed: number, fn: () => T): T {
-    const originalRandom = Math.random;
-    Math.random = mulberry32(seed);
-    try {
-        return fn();
-    } finally {
-        Math.random = originalRandom;
-    }
-}
-
-export function deriveGameSeed(baseSeed: number, gameIndex: number): number {
-    return (baseSeed + Math.imul(gameIndex + 1, 0x9E3779B1)) >>> 0;
-}
+export { mulberry32, withSeededRandom, deriveGameSeed } from './seeds.js';
 
 export function createGameState(
     ai1Id: string,
@@ -76,6 +53,8 @@ export interface GameResult {
     ticks: number;
     reason: string;
     scores?: Record<number, number>;
+    /** Counts of living units, sampled every 600 ticks from tick 10,000. */
+    lateArmy: Record<number, Record<string, number>>;
 }
 
 export function runGame(
@@ -86,6 +65,7 @@ export function runGame(
     fairTurnOrder: boolean
 ): GameResult {
     const playerIds = Object.keys(state.players).map(s => parseInt(s, 10));
+    const lateArmy: GameResult['lateArmy'] = {};
     const aiPlayerIds = playerIds.filter(pid => state.players[pid]?.isAi);
     const actionListsByPlayer: (Action[] | null)[] = new Array(playerIds.length).fill(null);
     const activeIndices: number[] = new Array(playerIds.length).fill(-1);
@@ -141,6 +121,15 @@ export function runGame(
 
         state = update(state, { type: 'TICK' });
 
+        if (state.tick >= 10000 && (state.tick - 10000) % 600 === 0) {
+            for (const id in state.entities) {
+                const unit = state.entities[id];
+                if (unit.dead || unit.type !== 'UNIT') continue;
+                const army = lateArmy[unit.owner] ??= {};
+                army[unit.key] = (army[unit.key] ?? 0) + 1;
+            }
+        }
+
         if (verbose && t % 1000 === 0 && t > 0) {
             const units = [0, 0];
             const buildings = [0, 0];
@@ -156,33 +145,12 @@ export function runGame(
             );
         }
 
-        if (state.winner !== null) {
-            const finalScores = calculatePlayerScores(state);
-            const scoresMap: Record<number, number> = {};
-            for (const s of finalScores) scoresMap[s.playerId] = s.total;
-            return {
-                winner: state.winner === -1 ? null : state.winner,
-                ticks: state.tick,
-                reason: state.winner === -1 ? 'draw' : `player ${state.winner} won`,
-                scores: scoresMap
-            };
-        }
-
-        if (!state.running) {
-            const finalScores = calculatePlayerScores(state);
-            const scoresMap: Record<number, number> = {};
-            for (const s of finalScores) scoresMap[s.playerId] = s.total;
-            return {
-                winner: state.winner === -1 ? null : state.winner,
-                ticks: state.tick,
-                reason: 'game stopped',
-                scores: scoresMap
-            };
-        }
+        if (state.winner !== null || !state.running) break;
     }
 
-    const finalScores = calculatePlayerScores(state);
-    const scoresMap: Record<number, number> = {};
-    for (const s of finalScores) scoresMap[s.playerId] = s.total;
-    return { winner: null, ticks: maxTicks, reason: 'timeout', scores: scoresMap };
+    const winner = state.winner === -1 ? null : state.winner;
+    const scores = Object.fromEntries(calculatePlayerScores(state).map(s => [s.playerId, s.total]));
+    const reason = winner !== null ? `player ${winner} won`
+        : state.winner === -1 ? 'draw' : state.running ? 'timeout' : 'game stopped';
+    return { winner, ticks: state.tick, reason, scores, lateArmy };
 }

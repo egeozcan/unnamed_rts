@@ -1930,6 +1930,7 @@ if (import.meta.hot) {
     if (import.meta.hot.data?.gameState) {
         const savedState = import.meta.hot.data.gameState;
         currentState = reconstructVectors(savedState);
+        rebuildSpatialGrid(currentState.entities);
         humanPlayerId = import.meta.hot.data.humanPlayerId;
         gameSpeed = import.meta.hot.data.gameSpeed || 2;
         prePauseMode = import.meta.hot.data.prePauseMode ?? (currentState.mode === 'paused' ? 'game' : null);

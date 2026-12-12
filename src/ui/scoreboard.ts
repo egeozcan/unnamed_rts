@@ -74,6 +74,8 @@ export function initScoreboard() {
 
     // Create container if it doesn't exist (or was removed, e.g. by a test resetting the DOM)
     if (!scoreboardContainer || !scoreboardContainer.isConnected) {
+        // HMR may replace this module while leaving its previous DOM in place.
+        document.getElementById('scoreboard')?.remove();
         scoreboardContainer = document.createElement('div');
         scoreboardContainer.id = 'scoreboard';
         scoreboardContainer.className = 'scoreboard';

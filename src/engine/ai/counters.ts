@@ -46,7 +46,18 @@ export const UNIT_COUNTERS: Readonly<Record<string, readonly string[]>> = {
     artillery: ['light', 'apc', 'heavy', 'flame_tank', 'jeep'],
     mlrs: ['rifle', 'flamer', 'grenadier', 'apc', 'rocket', 'jeep'],
     heli: ['rocket', 'mlrs', 'apc', 'rifle', 'stealth', 'jeep'],
-    harrier: ['rifle', 'rocket', 'apc', 'mlrs', 'stealth']
+    harrier: ['rifle', 'rocket', 'apc', 'mlrs', 'stealth'],
+    skipper: ['jeep', 'flame_tank', 'grenadier', 'light'],
+    needle: ['rifle', 'jeep', 'grenadier', 'sniper'],
+    censer: ['light', 'heavy', 'artillery'],
+    tuner: ['jeep', 'sniper', 'artillery'],
+    lancer: ['sniper', 'artillery', 'mlrs'],
+    skipjack: ['light', 'heavy', 'flame_tank'],
+    manta: ['rocket', 'heavy', 'mammoth'],
+    veil: ['light', 'jeep', 'heavy'],
+    breaker: ['rocket', 'stealth', 'mlrs', 'heli'],
+    chime: ['jeep', 'light', 'heli'],
+    petrel: ['rocket', 'stealth', 'mlrs']
 };
 
 /** What breaks static defenses: long-range siege first, then tough line-breakers. */

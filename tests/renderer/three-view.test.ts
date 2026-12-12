@@ -172,7 +172,8 @@ describe('3D models', () => {
         expect(getAltitude(createTestCombatUnit({ key: 'light' }))).toBe(0);
 
         // Selection hits within radius + 15 of the ground position (see handleLeftClick)
-        for (const key of ['heli', 'harrier']) {
+        for (const key of ['heli', 'harrier', 'petrel']) {
+            expect(getAltitude(createTestCombatUnit({ key: key as CombatUnitKey }))).toBe(AIR_ALTITUDE);
             const clickRadius = (RULES.units[key].w ?? 20) / 2 + 15;
             expect(heightToScreenLift(AIR_ALTITUDE, 1)).toBeLessThan(clickRadius);
         }

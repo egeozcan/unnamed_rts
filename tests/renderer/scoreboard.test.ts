@@ -45,6 +45,15 @@ describe('Scoreboard cadence', () => {
         scoreboard.initScoreboard();
     });
 
+    it('replaces the previous module’s scoreboard on hot reload', async () => {
+        vi.resetModules();
+        const refreshed = await import('../../src/ui/scoreboard.js');
+        refreshed.initScoreboard();
+        expect(document.querySelectorAll('#scoreboard')).toHaveLength(1);
+        document.querySelector<HTMLButtonElement>('.scoreboard-toggle')!.click();
+        expect(refreshed.isScoreboardCollapsed()).toBe(true);
+    });
+
     it('updates for non-multiple tick values when cadence thresholds are met', () => {
         scoreboard.updateScoreboard(createState(7), 0);
         scoreboard.updateScoreboard(createState(27), 130);

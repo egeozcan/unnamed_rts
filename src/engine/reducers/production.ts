@@ -397,7 +397,7 @@ export function cancelBuild(state: GameState, payload: { category: string; playe
         if (data) refund = data.cost;
         newReadyToPlace = null;
         // Also clear placement mode if we're canceling the building being placed
-        if (state.placingBuilding === player.readyToPlace) {
+        if (!player.isAi && state.placingBuilding === player.readyToPlace) {
             newPlacingBuilding = null;
         }
     } else if (newQueue.current) {

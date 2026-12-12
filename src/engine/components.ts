@@ -43,6 +43,9 @@ export interface CombatComponent {
     readonly cooldown: number;
     readonly flash: number;
     readonly turretAngle: number;
+    /** Normalized charge. Missing fields on old saves mean empty and unlocked. */
+    readonly wake?: number;
+    readonly wakeEvent?: { readonly kind: 'volley' | 'careen' | 'homecoming'; readonly tick: number };
     readonly stance?: AttackStance;  // Default: 'aggressive'
     readonly attackMoveTarget?: Vector | null;  // Destination for attack-move command
     readonly stanceHomePos?: Vector | null;  // Position to return to for defensive stance / attack-move

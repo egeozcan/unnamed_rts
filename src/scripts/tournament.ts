@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { realpathSync } from 'node:fs';
-import { writeFileSync } from 'node:fs';
+import { realpathSync, writeFileSync } from 'node:fs';
+import type { runMatch } from './run_match.js';
 import { getAIFaction, getAIImplementations } from '../engine/ai/registry.js';
 import { execFile } from 'child_process';
 import util from 'util';
@@ -23,6 +23,7 @@ interface TournamentConfig {
     mapSize: 'small' | 'medium' | 'large' | 'huge';
     difficulty: 'easy' | 'medium' | 'hard';
     seed: number | null;
+    crossFaction?: boolean;
     ais?: string[];
     report?: string;
 }
@@ -42,6 +43,7 @@ function parseArgs(args: string[]): TournamentConfig {
         else if (arg === '--seed') config.seed = parseIntegerArg(arg, args[++i], 0);
         else if (arg === '--difficulty') config.difficulty = parseChoiceArg(arg, args[++i], DIFFICULTY_CHOICES);
         else if (arg === '--map-size') config.mapSize = parseChoiceArg(arg, args[++i], MAP_SIZE_CHOICES);
+        else if (arg === '--cross-faction') config.crossFaction = true;
         else if (arg === '--ais') {
             const known = getAIImplementations().map(ai => ai.id);
             config.ais = (args[++i] ?? '').split(',').map(id => parseAIIdArg(arg, id, known));
@@ -52,7 +54,7 @@ function parseArgs(args: string[]): TournamentConfig {
             config.report = args[++i];
             if (!config.report || config.report.startsWith('--')) throw new CliArgError('--report requires a JSON path');
         }
-        else throw new CliArgError(`Unknown argument "${arg}". Supported: --games-per-matchup, --max-ticks, --seed, --difficulty, --map-size, --ais, --report`);
+        else throw new CliArgError(`Unknown argument "${arg}". Supported: --games-per-matchup, --max-ticks, --seed, --difficulty, --map-size, --ais, --cross-faction, --report`);
     }
     return config;
 }
@@ -70,7 +72,9 @@ function updateElo(ratingA: number, ratingB: number, scoreA: number): [number, n
     return [newRatingA, newRatingB];
 }
 
-async function runChild(args: string[]) {
+type MatchResult = ReturnType<typeof runMatch>;
+
+async function runChild(args: string[]): Promise<MatchResult> {
     const { stdout } = await execFilePromise('npx', ['tsx', 'src/scripts/run_match.ts', ...args], { maxBuffer: 16 * 1024 * 1024 });
     const lines = stdout.trim().split('\n');
     return JSON.parse(lines[lines.length - 1]);
@@ -97,10 +101,14 @@ export async function runTournament(args: string[], runMatch = runChild) {
     const pairs: [string, string][] = [];
     for (let i = 0; i < implementations.length; i++) {
         for (let j = i + 1; j < implementations.length; j++) {
-            pairs.push([implementations[i].id, implementations[j].id]);
+            const a = implementations[i].id;
+            const b = implementations[j].id;
+            if (config.crossFaction && getAIFaction(a) === getAIFaction(b)) continue;
+            pairs.push([a, b]);
         }
     }
 
+    if (!pairs.length) throw new CliArgError('No matchups for selected factions');
     let gameCounter = 0;
     const effectiveSeed = config.seed ?? Math.floor(Math.random() * 1000000);
 
@@ -111,7 +119,7 @@ export async function runTournament(args: string[], runMatch = runChild) {
         p1_ai: string;
         gameCounter: number;
         turnIndex: number;
-        result: { winner: number | null; scores?: Record<number, number>; ticks: number };
+        result: MatchResult;
     }[] = [];
     const failures: string[] = [];
 

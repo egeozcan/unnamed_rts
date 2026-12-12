@@ -3,6 +3,7 @@ import { type FactionId, type GameState, type Entity, type EntityId, Vector, typ
 import { getAIState, type AIPlayerState, type AIStrategy, type InvestmentPriority } from '../engine/ai/index.js';
 import { canBuild } from '../engine/reducer.js';
 import { getAirPads } from '../engine/reducers/production.js';
+import { isBeaconActive } from '../engine/reducers/wake.js';
 import { getFaction, isDockedAircraftKey, resolveFactionId } from '../engine/factions.js';
 import { createEntityCache } from '../engine/perf.js';
 import { getSpatialGrid } from '../engine/spatial.js';
@@ -12,6 +13,7 @@ import { isUnit, isHarvester, isEngineer, isInductionRig, isWell, isResource, is
 import { getTransportCapacity, isGarrisonableTransport, isInfantryUnit, isTransportedUnit } from '../engine/transport.js';
 import { isAirUnit } from '../engine/entity-helpers.js';
 import { getCameo } from './cameos.js';
+import { wakeBuildHint, wakeStatus } from './wake.js';
 
 let gameState: GameState | null = null;
 let onBuildClick: ((category: string, key: string, count: number) => void) | null = null;
@@ -43,6 +45,7 @@ export function initUI(
     onToggleRepairMode = toggleRepair || null;
 
     const playerId = getHumanPlayerId(state) ?? Number(Object.keys(state.players)[0]);
+    lastPlayerId = playerId;
     setupButtons(resolveFactionId(state.players[playerId]?.factionId));
 
     // Only set up DOM listeners once - callbacks are updated via module variables
@@ -303,7 +306,9 @@ function showTooltipForButton(btn: HTMLElement, key: string, category: string) {
         }
     }
 
-    const description = data.description || '';
+    const faction = getFaction(gameState?.players[lastPlayerId]?.factionId);
+    const description = (isBuilding && faction.buildingDescriptions?.[key]) || data.description || '';
+    const wakeHint = isBuilding ? '' : wakeBuildHint(key);
 
     // Get prerequisite and limit info
     const info: BuildBlockers = gameState
@@ -366,6 +371,7 @@ function showTooltipForButton(btn: HTMLElement, key: string, category: string) {
         <div class="tooltip-title"><span>${data.name}</span><span class="tooltip-cost">$${data.cost}</span></div>
         <div class="tooltip-stats">${stats}</div>
         ${description ? `<div class="tooltip-desc">${description}</div>` : ''}
+        ${wakeHint ? `<div class="tooltip-wake">${wakeHint}</div>` : ''}
         ${restrictionsHtml}
     `;
     // updateButtons() refreshes the hovered tooltip on every UI pass: when the content is unchanged
@@ -1723,7 +1729,7 @@ export function buildSelectionSummaryHtml(state: GameState): string {
     const ids = state.selection.length === 0 && state.inspectedId ? [state.inspectedId] : state.selection;
     const selected = ids
         .map(id => state.entities[id])
-        .filter((e): e is Entity => Boolean(e && !e.dead && !(isUnit(e) && isTransportedUnit(e))));
+        .filter((e): e is Entity => Boolean(e && !e.dead && !isTransportedUnit(e) && !isHiddenByFog(state, e, humanId)));
     if (selected.length === 0) return '';
 
     const hpBar = (hp: number, maxHp: number, label: string) => {
@@ -1751,31 +1757,48 @@ export function buildSelectionSummaryHtml(state: GameState): string {
             }
         }
         const hpLabel = e.maxHp > 0 ? `${Math.ceil(e.hp)}/${e.maxHp}` : '';
+        const wake = isUnit(e) ? wakeStatus(e, state.tick, e.owner === humanId) : null;
         return `
             <div class="sel-title"><span class="sel-name">${entityDisplayName(e)}</span>${owner ? `<span class="sel-owner sel-owner-${owner.toLowerCase().replace(/\s+\d+$/, '')}">${owner}</span>` : ''}</div>
             ${e.maxHp > 0 ? hpBar(e.hp, e.maxHp, hpLabel) : ''}
             ${extras.length ? `<div class="sel-extra">${extras.join(' &middot; ')}</div>` : ''}
+            ${wake ? `<div class="sel-wake"><strong>${wake.label}</strong><span> · ${wake.detail}</span></div>` : ''}
         `;
     }
 
     const counts = new Map<string, number>();
     let hp = 0;
     let maxHp = 0;
+    let charging = 0, full = 0, tuners = 0, beacons = 0;
     for (const e of selected) {
         const name = entityDisplayName(e);
         counts.set(name, (counts.get(name) || 0) + 1);
         hp += Math.max(0, e.hp);
         maxHp += e.maxHp;
+        if (isUnit(e)) {
+            const data = RULES.units[e.key];
+            if (data?.wake) {
+                charging++;
+                if ((e.combat.wake ?? 0) >= 1) full++;
+            } else if (data?.beaconRadius) {
+                tuners++;
+                if (isBeaconActive(e)) beacons++;
+            }
+        }
     }
     const chips = [...counts.entries()]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .map(([name, n]) => `<span class="sel-chip">${name}${n > 1 ? ` &times;${n}` : ''}</span>`)
         .join('');
     const pct = maxHp > 0 ? Math.round((hp / maxHp) * 100) : 0;
+    const wakeSummary = [];
+    if (charging) wakeSummary.push(`Wake ${full}/${charging} full`);
+    if (tuners) wakeSummary.push(`Beacons ${beacons}/${tuners} active`);
     return `
         <div class="sel-title"><span class="sel-name">${selected.length} selected</span></div>
         <div class="sel-chips">${chips}</div>
         ${maxHp > 0 ? hpBar(hp, maxHp, `${pct}% HP`) : ''}
+        ${wakeSummary.length ? `<div class="sel-wake sel-extra">${wakeSummary.join(' · ')}</div>` : ''}
     `;
 }
 

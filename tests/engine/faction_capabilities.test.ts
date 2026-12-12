@@ -128,3 +128,22 @@ describe('Aircraft ownership and landing', () => {
         expect(next.entities.b).toMatchObject({ airUnit: { dockedSlot: 1 } });
     });
 });
+
+it('retries the last blocked ore field and keeps delivering after unloading', () => {
+    const worker = createEntity(500, 600, 0, 'UNIT', 'harvester', INITIAL_STATE, 'worker');
+    if (!isHarvester(worker)) throw new Error('Expected collector');
+    const refinery = createTestBuilding({ id: 'refinery', x: 500, y: 500, key: 'refinery' });
+    const ore = createTestResource({ id: 'ore', x: 650, y: 600, hp: 10000 });
+    const blocked = { ...worker, harvester: { ...worker.harvester, blockedOreId: 'ore', blockedOreTimer: 2 } };
+    let state: typeof INITIAL_STATE = {
+        ...INITIAL_STATE, running: true, mode: 'menu', headless: true,
+        entities: { worker: blocked, ore, refinery }
+    };
+    const credits = state.players[0].credits;
+    state = update(state, { type: 'TICK' });
+    expect(state.entities.worker).toMatchObject({ harvester: { blockedOreTimer: 1 } });
+    state = update(state, { type: 'TICK' });
+    expect(state.entities.worker).toMatchObject({ harvester: { blockedOreId: null } });
+    for (let t = 0; t < 2000; t++) state = update(state, { type: 'TICK' });
+    expect(state.players[0].credits - credits).toBeGreaterThanOrEqual(1000);
+});

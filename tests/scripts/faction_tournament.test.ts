@@ -30,3 +30,19 @@ it('reports mirrored maps, turn indices and raw timeouts for the selected AIs', 
 it.each(['classic', 'classic,classic', 'classic,invalid'])('rejects invalid bracket %s', async ids => {
     await expect(runTournament(['--ais', ids])).rejects.toThrow('--ais');
 });
+
+it('only runs cross-faction pairs on request and rejects an empty bracket', async () => {
+    const games: string[][] = [];
+    await runTournament(['--ais', 'classic,hydra,anchorage', '--games-per-matchup', '1',
+        '--max-ticks', '2', '--cross-faction'], async args => {
+        games.push(args.slice(0, 2));
+        const result = runMatch(args);
+        expect(result.lateArmy).toEqual({});
+        return result;
+    });
+    expect(games).toEqual([
+        ['classic', 'anchorage'], ['anchorage', 'classic'],
+        ['hydra', 'anchorage'], ['anchorage', 'hydra']
+    ]);
+    await expect(runTournament(['--ais', 'classic,hydra', '--cross-faction'])).rejects.toThrow('No matchups');
+});

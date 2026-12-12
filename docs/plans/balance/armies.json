@@ -1,0 +1,12 @@
+{
+    "Raid": {"skipper": 2, "skipjack": 5, "needle": 2, "censer": 1},
+    "Mortars": {"chime": 4, "manta": 3, "needle": 2, "censer": 1},
+    "Gliders": {"breaker": 4, "petrel": 3, "lancer": 1, "needle": 2},
+    "Skimmers": {"manta": 5, "needle": 3, "skipper": 2},
+    "Interception": {"veil": 2, "lancer": 2, "skipjack": 2, "manta": 4},
+    "Mechanized": {"light": 4, "jeep": 2, "rocket": 2, "rifle": 2},
+    "Air assault": {"heli": 4, "light": 3, "rocket": 2, "rifle": 1},
+    "Siege": {"artillery": 3, "heavy": 4, "jeep": 2, "rifle": 1},
+    "Armor": {"mammoth": 6, "heavy": 2, "rocket": 2},
+    "Infantry": {"rifle": 4, "rocket": 4, "grenadier": 2}
+}
