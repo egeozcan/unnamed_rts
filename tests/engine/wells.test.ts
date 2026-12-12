@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { isResource } from '../../src/engine/type-guards.js';
+import { withSeededRandom } from '../../src/scripts/seeds.js';
 import { update, INITIAL_STATE } from '../../src/engine/reducer.js';
 import { createTestWell, createTestResource, createTestBuilding, createTestCombatUnit, addEntityToState, addEntitiesToState, resetTestEntityCounter } from '../../src/engine/test-utils.js';
 import { type GameState, type WellEntity } from '../../src/engine/types.js';
@@ -29,6 +31,18 @@ describe('Ore Wells', () => {
 
             const ores = Object.values(state.entities).filter(e => e.type === 'RESOURCE');
             expect(ores.length).toBe(1);
+        });
+
+        it('spreads unobstructed deposits to both sides of the well', () => {
+            const well = createTestWell({ x: 500, y: 500, nextSpawnTick: 1 });
+            const state = addEntityToState(baseState, well);
+            const offsets = Array.from({ length: 16 }, (_, seed) => withSeededRandom(seed, () => {
+                const next = update(state, { type: 'TICK' });
+                const ore = Object.values(next.entities).find(isResource)!;
+                return ore.pos.x - well.pos.x;
+            }));
+            expect(Math.min(...offsets)).toBeLessThan(0);
+            expect(Math.max(...offsets)).toBeGreaterThan(0);
         });
 
         it('should NOT spawn ore if existing ore is not full', () => {

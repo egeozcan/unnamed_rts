@@ -1,5 +1,5 @@
 import { INITIAL_STATE, update, createPlayerState } from './engine/reducer.js';
-import { type GameState, Vector, type EntityId, type Entity, type SkirmishConfig, type PlayerType, PLAYER_COLORS, type Action, type BuildingEntity, type HarvesterUnit, type CombatUnit, type AirUnit, type PlayerState } from './engine/types.js';
+import { type GameState, Vector, type EntityId, type Entity, type SkirmishConfig, PLAYER_COLORS, type BuildingEntity, type HarvesterUnit, type CombatUnit, type AirUnit, type PlayerState } from './engine/types.js';
 import { initPathfindingWorker } from './engine/utils.js';
 import { rebuildSpatialGrid } from './engine/spatial.js';
 
@@ -19,18 +19,19 @@ import { shouldRunCadencedUpdate } from './ui/cadence.js';
 import { initBirdsEye, renderBirdsEye, setBirdsEyeClickHandler, setBirdsEyeCloseHandler } from './ui/birdsEyeView.js';
 import { initPauseMenu, showPauseMenu, hidePauseMenu, isHelpVisible, showHelp, closeHelp } from './ui/pause-menu.js';
 import { initInput, clampCamera, getInputState, getDragSelection, getMiddleMouseScrollOrigin, handleCameraInput, handleZoomInput, getMinZoom, getWheelMode, setWheelMode, type WheelMode } from './input/index.js';
-import { computeAiActions, getAIImplementationOptions, resetAIState, resetAIImplementations, DEFAULT_AI_IMPLEMENTATION_ID } from './engine/ai/index.js';
+import { getAIImplementationOptions, resetAIState, resetAIImplementations, DEFAULT_AI_IMPLEMENTATION_ID } from './engine/ai/index.js';
 import { RULES, isUnitData } from './data/schemas/index.js';
 import { isUnit, isBuilding, isHarvester, isInductionRig, isWell } from './engine/type-guards.js';
 import { isAirUnit } from './engine/entity-helpers.js';
 import { isGarrisonableTransport, isInfantryUnit, isTransportedUnit } from './engine/transport.js';
 import { pickEntityAt, isHiddenByFog } from './engine/picking.js';
 import { createFogGrid } from './engine/reducers/fog.js';
-import { createEntityCache } from './engine/perf.js';
+import { runAiFrame } from './engine/ai/turn.js';
 import { applySkirmishSettingsToUI, collectSkirmishSettingsFromUI, loadSkirmishSettingsFromStorage, saveSkirmishSettingsToStorage } from './skirmish/persistence.js';
 import { getStartingPositions as getStartingPositionsForMap, generateMap as generateSkirmishMap, validateSkirmishConfig, saveRematchConfig, takeRematchConfig } from './game-utils.js';
 import { renderEndResults, showEndScreen } from './ui/end-screen.js';
-import { enhanceSkirmishSetup } from './ui/skirmish-setup.js';
+import { enhanceSkirmishSetup, populateSkirmishChoices } from './ui/skirmish-setup.js';
+import { createStartingBase } from './engine/starting-base.js';
 
 // Game speed setting (1 = slow, 2 = medium, 3 = fast, 5 = lightspeed)
 type GameSpeed = 1 | 2 | 3 | 4 | 5;
@@ -89,7 +90,6 @@ let gameSpeed: GameSpeed = 2;
 let animationFrameId: number | null = null;
 let lastButtonsTick = -1;
 let lastButtonsTimeMs = -Infinity;
-const aiImplementationOptions = getAIImplementationOptions();
 
 const BUTTONS_MIN_TICK_DELTA = 5;
 const BUTTONS_MIN_TIME_DELTA_MS = 80;
@@ -193,49 +193,6 @@ function buildFrameTimingSummary(): FrameTimingSummary {
     };
 }
 
-function applyAiActionsForTick(state: GameState, initiativeSeed: number): GameState {
-    const aiPlayerIds = Object.keys(state.players)
-        .map(Number)
-        .filter(pid => state.players[pid]?.isAi);
-
-    if (aiPlayerIds.length === 0) {
-        return state;
-    }
-
-    const sharedEntityCache = createEntityCache(state.entities);
-    const actionListsByPlayer = new Map<number, Action[]>();
-    for (const pid of aiPlayerIds) {
-        actionListsByPlayer.set(pid, computeAiActions(state, pid, sharedEntityCache));
-    }
-
-    const activePlayerIds = aiPlayerIds.filter(pid => (actionListsByPlayer.get(pid)?.length ?? 0) > 0);
-    if (activePlayerIds.length === 0) {
-        return state;
-    }
-
-    const startIdx = initiativeSeed % activePlayerIds.length;
-    const orderedPlayerIds = activePlayerIds
-        .slice(startIdx)
-        .concat(activePlayerIds.slice(0, startIdx));
-
-    let maxActions = 0;
-    for (const pid of orderedPlayerIds) {
-        const count = actionListsByPlayer.get(pid)?.length ?? 0;
-        if (count > maxActions) maxActions = count;
-    }
-
-    let nextState = state;
-    for (let actionIndex = 0; actionIndex < maxActions; actionIndex++) {
-        for (const pid of orderedPlayerIds) {
-            const playerActions = actionListsByPlayer.get(pid);
-            if (!playerActions || actionIndex >= playerActions.length) continue;
-            nextState = update(nextState, playerActions[actionIndex]);
-        }
-    }
-
-    return nextState;
-}
-
 function setGameSpeed(speed: GameSpeed) {
     gameSpeed = speed;
     updateSpeedIndicator();
@@ -290,29 +247,18 @@ function setupSkirmishUI() {
     const observerIndicator = document.getElementById('observer-mode');
 
     function updateSlotAiControls(slot: Element): void {
-        const slotDiv = slot as HTMLElement;
-        const typeSelect = slot.querySelector('.player-type') as HTMLSelectElement;
-        const implementationSelect = slot.querySelector('.ai-implementation') as HTMLSelectElement | null;
-        const teamSelect = slot.querySelector('.player-team') as HTMLSelectElement | null;
-
-        if (!implementationSelect) {
-            if (teamSelect) {
-                teamSelect.disabled = typeSelect.value === 'none';
-            }
-            slotDiv.classList.toggle('disabled', typeSelect.value === 'none');
-            return;
+        const type = slot.querySelector<HTMLSelectElement>('.player-type')!.value;
+        const isClosed = type === 'none';
+        const showAi = !isClosed && type !== 'human';
+        slot.classList.toggle('disabled', isClosed);
+        for (const select of slot.querySelectorAll<HTMLSelectElement>('.player-team, .player-faction')) {
+            select.disabled = isClosed;
         }
-
-        const isAiSlot = typeSelect.value !== 'human' && typeSelect.value !== 'none';
-        implementationSelect.disabled = !isAiSlot;
-        implementationSelect.classList.toggle('hidden', !isAiSlot);
-
-        // Disable team dropdown when slot is none
-        if (teamSelect) {
-            teamSelect.disabled = typeSelect.value === 'none';
+        const ai = slot.querySelector<HTMLSelectElement>('.ai-implementation');
+        if (ai) {
+            ai.disabled = !showAi;
+            ai.classList.toggle('hidden', !showAi);
         }
-
-        slotDiv.classList.toggle('disabled', typeSelect.value === 'none');
     }
 
     function updateObserverMode() {
@@ -350,23 +296,6 @@ function setupSkirmishUI() {
     });
 
     updateObserverMode();
-}
-
-function populateAiImplementationSelects() {
-    const selects = document.querySelectorAll('.ai-implementation') as NodeListOf<HTMLSelectElement>;
-    for (const select of selects) {
-        const current = select.value || DEFAULT_AI_IMPLEMENTATION_ID;
-        select.innerHTML = '';
-        for (const option of aiImplementationOptions) {
-            const optionNode = document.createElement('option');
-            optionNode.value = option.id;
-            optionNode.textContent = option.name;
-            select.appendChild(optionNode);
-        }
-
-        const hasCurrent = aiImplementationOptions.some(option => option.id === current);
-        select.value = hasCurrent ? current : DEFAULT_AI_IMPLEMENTATION_ID;
-    }
 }
 
 /** The setup of the running skirmish, for "Play Again". */
@@ -408,7 +337,7 @@ function restoreSkirmishMenuSettings() {
 }
 
 function setupSkirmishPersistence() {
-    const selectors = '.player-type, .ai-implementation, .player-team, #map-size, #resource-density, #rock-density, #fog-of-war';
+    const selectors = '.player-type, .player-faction, .ai-implementation, .player-team, #map-size, #resource-density, #rock-density, #fog-of-war';
     const elements = document.querySelectorAll(selectors);
     for (const element of elements) {
         element.addEventListener('change', persistSkirmishMenuSettings, { signal: moduleListeners.signal });
@@ -417,33 +346,17 @@ function setupSkirmishPersistence() {
 
 // Get skirmish configuration from UI
 function getSkirmishConfig(): SkirmishConfig {
+    const settings = collectSkirmishSettingsFromUI();
+    const { mapSize, resourceDensity, rockDensity, fogOfWarEnabled } = settings;
     const players: SkirmishConfig['players'] = [];
-
-    document.querySelectorAll('.player-slot').forEach((slot, index) => {
-        const select = slot.querySelector('.player-type') as HTMLSelectElement;
-        const aiSelect = slot.querySelector('.ai-implementation') as HTMLSelectElement | null;
-        const teamSelect = slot.querySelector('.player-team') as HTMLSelectElement | null;
-        const type = select.value as PlayerType;
-
+    settings.players.forEach(({ type, team, factionId, aiImplementationId }, slot) => {
         if (type !== 'none') {
-            const teamValue = teamSelect?.value || '';
             players.push({
-                slot: index,
-                type,
-                color: PLAYER_COLORS[index],
-                aiImplementationId: type === 'human'
-                    ? undefined
-                    : (aiSelect?.value || DEFAULT_AI_IMPLEMENTATION_ID),
-                team: teamValue ? (teamValue as 'A' | 'B' | 'C' | 'D') : null,
+                slot, type, team, factionId, color: PLAYER_COLORS[slot],
+                aiImplementationId: type === 'human' ? undefined : aiImplementationId
             });
         }
     });
-
-    const mapSize = (document.getElementById('map-size') as HTMLSelectElement).value as 'small' | 'medium' | 'large' | 'huge';
-    const resourceDensity = (document.getElementById('resource-density') as HTMLSelectElement).value as 'low' | 'medium' | 'high';
-    const rockDensity = (document.getElementById('rock-density') as HTMLSelectElement).value as 'low' | 'medium' | 'high';
-    const fogOfWarEnabled = (document.getElementById('fog-of-war') as HTMLSelectElement | null)?.value !== 'off';
-
     return { players, mapSize, resourceDensity, rockDensity, fogOfWarEnabled };
 }
 
@@ -525,13 +438,13 @@ document.getElementById('play-again-btn')?.addEventListener('click', () => {
 document.getElementById('spectate-btn')?.addEventListener('click', spectateAfterDefeat, { signal: moduleListeners.signal });
 
 // Initialize skirmish UI
-populateAiImplementationSelects();
+populateSkirmishChoices(moduleListeners.signal);
 restoreSkirmishMenuSettings();
 setupSkirmishUI();
 setupSkirmishPersistence();
 setupGraphicsModeSelect();
 setupWheelModeSelect();
-enhanceSkirmishSetup(aiImplementationOptions);
+enhanceSkirmishSetup(getAIImplementationOptions(), moduleListeners.signal);
 
 // "Play Again" from the previous page: start that skirmish straight away (after this module has
 // finished initialising). Not after a hot reload, which restores its own game.
@@ -594,7 +507,7 @@ function reconstructVectors(state: GameState): GameState {
                 entities[id] = {
                     ...baseEntity,
                     type: 'UNIT',
-                    key: 'harvester',
+                    key: e.key,
                     movement: reconstructedMovement,
                     combat: reconstructedCombat,
                     harvester: reconstructedHarvester
@@ -681,7 +594,7 @@ function startGameWithConfig(config: SkirmishConfig) {
         const isAi = p.type !== 'human';
         const difficulty = (p.type === 'human' ? 'medium' : p.type) as 'dummy' | 'easy' | 'medium' | 'hard';
         const aiImplementationId = p.aiImplementationId || DEFAULT_AI_IMPLEMENTATION_ID;
-        players[p.slot] = createPlayerState(p.slot, isAi, difficulty, p.color, aiImplementationId, p.team ?? null);
+        players[p.slot] = createPlayerState(p.slot, isAi, difficulty, p.color, aiImplementationId, p.team ?? null, p.factionId);
     });
 
     // Get starting positions
@@ -689,53 +602,7 @@ function startGameWithConfig(config: SkirmishConfig) {
 
     // Create base entities for each player
     config.players.forEach((p, idx) => {
-        const pos = positions[idx];
-
-        // Construction Yard
-        const cyId = `cy_p${p.slot}`;
-        const conyardEntity: BuildingEntity = {
-            id: cyId, owner: p.slot, type: 'BUILDING', key: 'conyard',
-            pos: pos, prevPos: pos,
-            hp: 3000, maxHp: 3000, w: 90, h: 90, radius: 45, dead: false,
-            building: {
-                isRepairing: false,
-                placedTick: 0
-            }
-        };
-        entities[cyId] = conyardEntity;
-
-        // Harvester
-        const harvId = `harv_p${p.slot}`;
-        const harvPos = pos.add(new Vector(80, 50));
-        const harvesterEntity: HarvesterUnit = {
-            id: harvId, owner: p.slot, type: 'UNIT', key: 'harvester',
-            pos: harvPos, prevPos: harvPos,
-            hp: 1000, maxHp: 1000, w: 35, h: 35, radius: 17, dead: false,
-            movement: {
-                vel: new Vector(0, 0),
-                rotation: 0,
-                moveTarget: null,
-                path: null,
-                pathIdx: 0,
-                finalDest: null,
-                stuckTimer: 0,
-                unstuckDir: null,
-                unstuckTimer: 0
-            },
-            combat: {
-                targetId: null,
-                lastAttackerId: null,
-                cooldown: 0,
-                flash: 0,
-                turretAngle: 0
-            },
-            harvester: {
-                cargo: 0,
-                resourceTargetId: null,
-                baseTargetId: null
-            }
-        };
-        entities[harvId] = harvesterEntity;
+        Object.assign(entities, createStartingBase(players[p.slot], positions, idx));
     });
 
     // Initialize fog of war for human player only
@@ -784,6 +651,9 @@ function startGameWithConfig(config: SkirmishConfig) {
     setLoadGameStateCallback((loadedState) => {
         // Reconstruct Vector objects from plain {x, y} objects
         currentState = reconstructVectors(loadedState);
+        humanPlayerId = currentState.mode === 'demo' ? null :
+            Object.values(currentState.players).find(player => !player.isAi)?.id ?? null;
+        setObserverMode(humanPlayerId === null);
         // Hover/render queries read the global spatial grid, which is otherwise only rebuilt on tick
         rebuildSpatialGrid(currentState.entities);
         updateButtonsUI();
@@ -1008,7 +878,7 @@ function createInputCallbacks(): Parameters<typeof initInput>[1] {
             // (attack-move only commands ground units other than harvesters and MCVs)
             const hasUnits = getCommandableSelection().some(id => {
                 const e = currentState.entities[id];
-                return e?.type === 'UNIT' && e.key !== 'harvester' && e.key !== 'mcv' && !isAirUnit(e);
+                return e?.type === 'UNIT' && !isHarvester(e) && e.key !== 'mcv' && !isAirUnit(e);
             });
             if (!currentState.attackMoveMode && !hasUnits) return;
             currentState = update(currentState, { type: 'TOGGLE_ATTACK_MOVE_MODE' });
@@ -1345,7 +1215,7 @@ function handleTap(wx: number, wy: number) {
 function getCommandableSelection(): EntityId[] {
     return currentState.selection.filter(id => {
         const entity = currentState.entities[id];
-        if (!entity || entity.dead) return false;
+        if (!entity || entity.dead || entity.owner !== humanPlayerId) return false;
         return entity.type !== 'UNIT' || !isTransportedUnit(entity);
     });
 }
@@ -1435,38 +1305,12 @@ function handleRightClick(wx: number, wy: number, groundOnly = false) {
         }
     }
 
-    // Special handling for Air-Force Command: launch all docked harriers with ammo
     if (targetId) {
-        const harrierIds: EntityId[] = [];
-        for (const id of selectedIds) {
-            const entity = currentState.entities[id];
-            if (entity && entity.type === 'BUILDING' && entity.key === 'airforce_command' && isBuilding(entity) && entity.airBase) {
-                // Find all docked harriers with ammo in this air base
-                for (const slotId of entity.airBase.slots) {
-                    if (slotId) {
-                        const harrier = currentState.entities[slotId];
-                        if (harrier && !harrier.dead && isAirUnit(harrier) &&
-                            harrier.airUnit.state === 'docked' && harrier.airUnit.ammo > 0) {
-                            harrierIds.push(slotId);
-                        }
-                    }
-                }
-            }
-        }
-
-        // If we have harriers to launch, issue attack command for them
-        if (harrierIds.length > 0) {
-            currentState = update(currentState, {
-                type: 'COMMAND_ATTACK',
-                payload: { unitIds: harrierIds, targetId }
-            });
-        } else {
-            // Normal attack command for other units
-            currentState = update(currentState, {
-                type: 'COMMAND_ATTACK',
-                payload: { unitIds: selectedIds, targetId, x: wx, y: wy }
-            });
-        }
+        // The reducer expands air bases to their currently owned aircraft.
+        currentState = update(currentState, {
+            type: 'COMMAND_ATTACK',
+            payload: { unitIds: selectedIds, targetId, x: wx, y: wy }
+        });
     } else {
         currentState = update(currentState, {
             type: 'COMMAND_MOVE',
@@ -1503,11 +1347,11 @@ const PRIMARY_BUILDING_MAP: Record<string, 'infantry' | 'vehicle'> = {
 function isArmyUnit(e: Entity, owner: number): boolean {
     if (e.type !== 'UNIT' || e.dead || e.owner !== owner || isTransportedUnit(e)) return false;
     if (isAirUnit(e) && e.airUnit.state === 'docked') return false;
-    if (NON_ARMY_UNITS.has(e.key)) return false;
+    if (isHarvester(e) || NON_ARMY_UNITS.has(e.key)) return false;
     const data = RULES.units[e.key];
     return !!data && isUnitData(data) && data.damage > 0;
 }
-const NON_ARMY_UNITS = new Set(['harvester', 'mcv', 'induction_rig', 'engineer']);
+const NON_ARMY_UNITS = new Set(['mcv', 'induction_rig', 'engineer']);
 
 function handleDoubleClick(wx: number, wy: number) {
     if (humanPlayerId === null || currentState.mode !== 'game') return;
@@ -1569,7 +1413,8 @@ function updateButtonsUI() {
         player.readyToPlace,
         currentState.placingBuilding,
         pid,
-        player.credits
+        player.credits,
+        player.factionId
     );
     updateSellModeUI(currentState);
     updateRepairModeUI(currentState);
@@ -1633,12 +1478,7 @@ function gameLoop(timestamp: number = 0) {
         // Determine how many ticks to run based on speed setting
         const ticksToRun = TICKS_PER_GAME_SPEED[gameSpeed];
 
-        for (let t = 0; t < ticksToRun; t++) {
-            if (t > 0 && performance.now() - simStartMs > SIM_FRAME_BUDGET_MS) break;
-            currentState = applyAiActionsForTick(currentState, currentState.tick + t);
-
-            currentState = update(currentState, { type: 'TICK' });
-        }
+        currentState = runAiFrame(currentState, ticksToRun, () => performance.now() - simStartMs <= SIM_FRAME_BUDGET_MS);
     }
     const simMs = performance.now() - simStartMs;
     // Ticks don't advance (game over, debug freeze): throttle the cadenced UI on time alone
@@ -1912,8 +1752,8 @@ function announceGameEvents(prev: GameState, next: GameState) {
             if (e.type === 'BUILDING') {
                 pushAlert('Our base is under attack!', 'error', 'base-attack', 20000);
                 pingMinimap(e.pos.x, e.pos.y);
-            } else if (e.type === 'UNIT' && e.key === 'harvester') {
-                pushAlert('Harvester under attack!', 'error', 'harvester-attack', 20000);
+            } else if (isHarvester(e)) {
+                pushAlert(`${RULES.units[e.key].name} under attack!`, 'error', 'harvester-attack', 20000);
                 pingMinimap(e.pos.x, e.pos.y);
             }
         }
@@ -2042,6 +1882,7 @@ if (import.meta.hot) {
     if (import.meta.hot.data?.gameState) {
         const savedState = import.meta.hot.data.gameState;
         currentState = reconstructVectors(savedState);
+        rebuildSpatialGrid(currentState.entities);
         humanPlayerId = import.meta.hot.data.humanPlayerId;
         gameSpeed = import.meta.hot.data.gameSpeed || 2;
         prePauseMode = import.meta.hot.data.prePauseMode ?? (currentState.mode === 'paused' ? 'game' : null);

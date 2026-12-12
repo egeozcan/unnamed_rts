@@ -363,8 +363,9 @@ describe('Hijacker Unit', () => {
 
             state = addEntitiesToState(state, [p0Conyard, p1Conyard, enemyTank, alliedAttacker, hijacker]);
 
-            // Tick 1: hijacker captures tank in post-loop processing.
-            state = update(state, { type: 'TICK' });
+            // Tick 1: the previous owner must also lose command of the selected tank.
+            state = update({ ...state, selection: ['tank1'] }, { type: 'TICK' });
+            expect(state.selection).toEqual([]);
             expect((state.entities['tank1'] as CombatUnit).owner).toBe(0);
 
             // Tick 2: stale target should be cleared now that target is allied.

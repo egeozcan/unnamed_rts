@@ -18,7 +18,7 @@
       <!-- Player Slots -->
       <div class="skirmish-section players-section">
         <div class="section-title">Players</div>
-        <div class="slot-legend" aria-hidden="true"><span>Team</span><span>Player / AI personality</span></div>
+        <div class="slot-legend" aria-hidden="true"><span>Team</span><span>Player</span><span>Faction</span><span>AI personality</span></div>
         <div class="player-slots">
           <div class="player-slot" data-slot="0">
             <div class="player-color" style="--player-color: #4488ff"></div>
@@ -38,9 +38,8 @@
                 <option value="hard">Hard</option>
                 <option value="none">Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
           <div class="player-slot" data-slot="1">
@@ -61,9 +60,8 @@
                 <option value="hard">Hard</option>
                 <option value="none">Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
           <div class="player-slot" data-slot="2">
@@ -84,9 +82,8 @@
                 <option value="hard">Hard</option>
                 <option value="none" selected>Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
           <div class="player-slot" data-slot="3">
@@ -107,9 +104,8 @@
                 <option value="hard">Hard</option>
                 <option value="none" selected>Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
           <div class="player-slot" data-slot="4">
@@ -130,9 +126,8 @@
                 <option value="hard">Hard</option>
                 <option value="none" selected>Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
           <div class="player-slot" data-slot="5">
@@ -153,9 +148,8 @@
                 <option value="hard">Hard</option>
                 <option value="none" selected>Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
           <div class="player-slot" data-slot="6">
@@ -176,9 +170,8 @@
                 <option value="hard">Hard</option>
                 <option value="none" selected>Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
           <div class="player-slot" data-slot="7">
@@ -199,9 +192,8 @@
                 <option value="hard">Hard</option>
                 <option value="none" selected>Closed</option>
               </select>
-              <select class="ai-implementation">
-                <option value="classic" selected>Classic</option>
-              </select>
+              <select class="player-faction"></select>
+              <select class="ai-implementation"></select>
             </div>
           </div>
         </div>
@@ -367,7 +359,7 @@
               <span class="stance-name">Guard</span>
               <span class="stance-hotkey">G</span>
             </button>
-            <button id="stance-hold" class="stance-btn stance-stand" title="Stand Ground (H) - Don't move, attack in range" aria-keyshortcuts="H">
+            <button id="stance-hold" class="stance-btn stance-stand" title="Stand Ground (H) - Hold position and attack in range. Stationary Tidebound units spend full Wake on repairs. Tuners activate their beacons." aria-keyshortcuts="H">
               <span class="stance-name">Stand Ground</span>
               <span class="stance-hotkey">H</span>
             </button>

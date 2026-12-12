@@ -1,3 +1,5 @@
+import { DEFAULT_FACTION_ID } from '../factions.js';
+import type { FactionId } from '../types.js';
 import { type AIImplementation, type AIImplementationOption } from './contracts.js';
 import { classicAIImplementation } from './implementations/classic/index.js';
 import { ecoTankAllInAIImplementation } from './implementations/eco_tank_all_in/index.js';
@@ -5,6 +7,7 @@ import { infantryFortressAIImplementation } from './implementations/infantry_for
 import { geniusAIImplementation } from './implementations/genius/index.js';
 import { hydraAIImplementation } from './implementations/hydra/index.js';
 // @ai-implementation-imports
+import { crosswind, anchorage, highTide } from './implementations/tidebound/index.js';
 import { NemesisAIImplementation } from './implementations/nemesis/index.js';
 import { EngineerConyardRushAIImplementation } from './implementations/engineer_conyard_rush/index.js';
 import { TitanAIImplementation } from './implementations/titan/index.js';
@@ -35,12 +38,14 @@ export function getAIImplementations(): AIImplementation[] {
     return Array.from(aiImplementationRegistry.values());
 }
 
-export function getAIImplementationOptions(): AIImplementationOption[] {
-    return getAIImplementations().map(implementation => ({
-        id: implementation.id,
-        name: implementation.name,
-        description: implementation.description
-    }));
+export function getAIFaction(id: string): FactionId {
+    return getAIImplementation(id)?.factionId ?? DEFAULT_FACTION_ID;
+}
+
+export function getAIImplementationOptions(factionId?: FactionId): AIImplementationOption[] {
+    return getAIImplementations()
+        .filter(ai => !factionId || getAIFaction(ai.id) === factionId)
+        .map(({ id, name, description }) => ({ id, name, description, factionId: getAIFaction(id) }));
 }
 
 export function resetAIImplementations(playerId?: number): void {
@@ -61,6 +66,9 @@ const builtInImplementations: AIImplementation[] = [
     TitanAIImplementation,
     EngineerConyardRushAIImplementation,
     NemesisAIImplementation,
+    crosswind,
+    anchorage,
+    highTide,
     // @ai-implementation-list
 ];
 

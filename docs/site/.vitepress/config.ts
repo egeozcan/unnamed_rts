@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
+
+const icon = readFileSync(new URL('../../../favicon.svg', import.meta.url), 'base64')
 
 export default defineConfig({
   title: 'Unnamed RTS',
   description: 'Browser-based real-time strategy game',
   base: '/unnamed_rts/',
+  head: [['link', { rel: 'icon', href: `data:image/svg+xml;base64,${icon}` }]],
 
   themeConfig: {
     nav: [
@@ -20,6 +24,7 @@ export default defineConfig({
           text: 'Getting Started',
           items: [
             { text: 'Introduction', link: '/guide/getting-started' },
+            { text: 'Commanding the Tidebound', link: '/guide/tidebound' },
             { text: 'Controls', link: '/guide/controls' },
             { text: 'Economy', link: '/guide/economy' },
             { text: 'Production', link: '/guide/production' },

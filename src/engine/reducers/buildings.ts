@@ -1,6 +1,7 @@
 import {
-    type GameState, type EntityId, type Entity, type BuildingEntity, type HarvesterUnit, type ResourceEntity, type WellEntity, Vector, type Projectile, type MapConfig, BUILD_RADIUS
+    type GameState, type EntityId, type Entity, type BuildingEntity, type ResourceEntity, type WellEntity, Vector, type Projectile, type MapConfig, BUILD_RADIUS
 } from '../types';
+import { getFaction, isRosterItem } from '../factions';
 import { RULES, isBuildingData, isUnitData } from '../../data/schemas/index';
 import { createEntity, getRuleData, createProjectile, killPlayerEntities } from './helpers';
 import { getSpatialGrid } from '../spatial';
@@ -60,6 +61,7 @@ export function getPlacementError(
 ): string | null {
     const buildingData = RULES.buildings[key];
     if (!buildingData) return 'Unknown building';
+    if (!isRosterItem(state.players[playerId]?.factionId, key, 'building')) return 'Building unavailable to this faction';
 
     // Building must be within BUILD_RADIUS of an existing allied building (defenses don't extend range)
     let hasAllyBuilding = false;
@@ -86,8 +88,7 @@ export function placeBuilding(state: GameState, payload: { key: string; x: numbe
     const { key, x, y, playerId } = payload;
     const player = state.players[playerId];
     if (!player || player.readyToPlace !== key) return state;
-    const buildingData = RULES.buildings[key];
-    if (!buildingData) return state;
+    if (!isRosterItem(player.factionId, key, 'building')) return state;
 
     const placementError = getPlacementError(state, key, x, y, playerId);
     if (placementError) {
@@ -102,12 +103,8 @@ export function placeBuilding(state: GameState, payload: { key: string; x: numbe
 
     const extraEntities: Record<EntityId, Entity> = {};
     if (key === 'refinery') {
-        const harv = createEntity(x, y + 50, playerId, 'UNIT', 'harvester', state) as HarvesterUnit;
-        // Harvesters spawned by refineries should auto-harvest immediately
-        extraEntities[harv.id] = {
-            ...harv,
-            harvester: { ...harv.harvester, manualMode: false }
-        };
+        const harv = createEntity(x, y + 50, playerId, 'UNIT', getFaction(player.factionId).collector, state);
+        extraEntities[harv.id] = harv;
     }
 
     // Only clear placingBuilding for human players.
@@ -129,6 +126,11 @@ export function placeBuilding(state: GameState, payload: { key: string; x: numbe
     };
 }
 
+export function buildingRefund(building: BuildingEntity): number {
+    const sellPercentage = RULES.economy?.sellBuildingReturnPercentage || 0.5;
+    return Math.floor(RULES.buildings[building.key].cost * sellPercentage * (building.hp / building.maxHp));
+}
+
 export function sellBuilding(state: GameState, payload: { buildingId: EntityId; playerId: number }): GameState {
     const { buildingId, playerId } = payload;
     const building = state.entities[buildingId];
@@ -139,11 +141,8 @@ export function sellBuilding(state: GameState, payload: { buildingId: EntityId; 
     const player = state.players[playerId];
     if (!player) return state;
 
-    const buildingData = RULES.buildings[building.key];
-    if (!buildingData) return state;
-
-    const sellPercentage = RULES.economy?.sellBuildingReturnPercentage || 0.5;
-    const refund = Math.floor(buildingData.cost * sellPercentage * (building.hp / building.maxHp));
+    if (!RULES.buildings[building.key]) return state;
+    const refund = buildingRefund(building);
 
     const nextEntities = { ...state.entities };
     delete nextEntities[buildingId];
@@ -530,10 +529,10 @@ export function updateWells(
                 let finalX = 0;
                 let finalY = 0;
 
+                // Start in a random direction so an unobstructed well has no preferred side.
+                const startAngle = Math.random() * Math.PI * 2;
                 for (let attempt = 0; attempt < maxAttempts; attempt++) {
-                    // Try evenly distributed angles with some randomness
-                    const baseAngle = (attempt / maxAttempts) * Math.PI * 2;
-                    const angle = baseAngle + (Math.random() - 0.5) * (Math.PI / maxAttempts);
+                    const angle = startAngle + (attempt / maxAttempts) * Math.PI * 2;
                     const dist = 30 + Math.random() * (wellConfig.oreSpawnRadius - 30);
                     const spawnX = well.pos.x + Math.cos(angle) * dist;
                     const spawnY = well.pos.y + Math.sin(angle) * dist;

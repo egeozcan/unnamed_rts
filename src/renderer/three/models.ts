@@ -1,6 +1,7 @@
 import { RULES } from '../../data/schemas/index.js';
 import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS } from './projection.js';
 import { Shape, type Paint } from './shape.js';
+import { tideboundCrew, tideboundVehicles } from './tidebound.js';
 
 /**
  * How a model part is posed each frame:
@@ -186,7 +187,7 @@ function turretMuzzles(pivot: Vec3, tips: Vec3[]): Muzzle[] {
 // Infantry
 // ---------------------------------------------------------------------------------------------
 
-interface InfantryStyle {
+export interface InfantryStyle {
     torso?: Paint;
     helmet?: Paint;
     beret?: Paint;
@@ -1178,6 +1179,8 @@ function well(active: boolean): ModelDef {
 // ---------------------------------------------------------------------------------------------
 
 const BUILDERS: Record<string, () => ModelDef> = {
+    ...Object.fromEntries(Object.entries(tideboundCrew).map(([key, style]) => [key, () => infantry(style)])),
+    ...tideboundVehicles,
     // Infantry
     rifle: () => infantry({
         helmet: 0x89946e,

@@ -1,68 +1,24 @@
-
 import { describe, it, expect } from 'vitest';
-import { type GameState, type EntityId, type AirUnit, type BuildingEntity } from '../../src/engine/types';
-import { INITIAL_STATE } from '../../src/engine/reducer';
-import { startBuild } from '../../src/engine/reducers/production';
-import { createEntity, createPlayerState } from '../../src/engine/reducers/helpers';
+import { INITIAL_STATE, update } from '../../src/engine/reducer';
+import { getAirPads } from '../../src/engine/reducers/production';
+import { createTestAirforceCommand, createTestHarrier } from '../../src/engine/test-utils';
 
-describe('Production - Ghost Harrier Check', () => {
-    it('should allow production when a ghost harrier exists but a real slot is available', () => {
-        const playerId = 1;
-
-        const state: GameState = {
-            ...INITIAL_STATE,
-            tick: 100,
-            entities: {},
-            players: {
-                [playerId]: { ...createPlayerState(playerId, false), credits: 5000 }
-            },
-            mode: 'game',
-            running: true,
-            config: { ...INITIAL_STATE.config, width: 1000, height: 1000 }
-        };
-
-        // Create Air Force Command
-        const afc = createEntity(100, 100, playerId, 'BUILDING', 'airforce_command', state) as BuildingEntity;
-        // Slots: 5 occupied, 1 null
-        const slots: (EntityId | null)[] = [null, null, null, null, null, null];
-
-        // Create 5 valid harriers
-        for (let i = 0; i < 5; i++) {
-            const h = createEntity(0, 0, playerId, 'UNIT', 'harrier', state) as AirUnit;
-            (h as any).airUnit.state = 'docked';
-            (h as any).airUnit.homeBaseId = afc.id;
-            (h as any).airUnit.dockedSlot = i;
-            state.entities[h.id] = h;
-            slots[i] = h.id;
+describe('recovery of stale air base slots', () => {
+    it.each([true, false])('allows a replacement only if the unlisted fighter is dead (%s)', dead => {
+        const home = createTestAirforceCommand({ id: 'home', slots: [null] });
+        const plane = createTestHarrier({ id: 'plane', state: 'docked', homeBaseId: home.id, dockedSlot: 0 });
+        const entities = { home, plane: { ...plane, dead } };
+        const state = { ...INITIAL_STATE, running: true, entities };
+        const payload = { playerId: 0, category: 'air', key: 'harrier' };
+        expect(getAirPads(entities, 0, state.players[0].queues.air)).toEqual({ total: 1, used: dead ? 0 : 1 });
+        const started = update(state, { type: 'START_BUILD', payload });
+        const queued = update(state, { type: 'QUEUE_UNIT', payload: { ...payload, count: 4 } });
+        expect(queued.players[0].queues.air).toEqual(started.players[0].queues.air);
+        expect(queued.players[0].queues.air.current).toBe(dead ? 'harrier' : null);
+        if (!dead) {
+            const next = update(queued, { type: 'TICK' });
+            expect(next.entities.home).toMatchObject({ airBase: { slots: [plane.id] } });
+            expect(next.players[0].credits).toBe(state.players[0].credits);
         }
-
-        // Create 1 ghost harrier (docked but not in slot)
-        const ghost = createEntity(0, 0, playerId, 'UNIT', 'harrier', state) as AirUnit;
-        (ghost as any).airUnit.state = 'docked';
-        (ghost as any).airUnit.homeBaseId = afc.id;
-        (ghost as any).airUnit.dockedSlot = 5; // Claims slot 5
-        state.entities[ghost.id] = ghost;
-
-        // Ensure slot 5 is actually empty (or holds someone else, but here empty for clarity of "available space")
-        slots[5] = null;
-
-        // Update base with slots
-        const updatedAfc = {
-            ...afc,
-            airBase: { ...afc.airBase!, slots }
-        };
-        state.entities[afc.id] = updatedAfc;
-
-        // Total Harriers Entity Count: 6 (5 valid + 1 ghost)
-        // Total Slots: 6
-        // Without fix: 6 >= 6 -> Blocked
-        // With fix: Ignored ghost -> 5 < 6 -> Allowed
-
-        const nextState = startBuild(state, { category: 'air', key: 'harrier', playerId });
-
-        const q = nextState.players[playerId].queues.air;
-
-        // Should have started building
-        expect(q.current).toBe('harrier');
     });
 });

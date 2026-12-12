@@ -18,14 +18,13 @@ import {
     GROUP_REINFORCE_HEALTH,
     GROUP_ENGAGE_RADIUS,
     GROUP_HEALTH_CHECK_INTERVAL,
-    isUnit,
     getRefineries,
     getDifficultyModifiers
 } from './utils.js';
 import { getGroupCenter } from './state.js';
 import { findCaptureOpportunities } from './planning.js';
 import { isAirUnit } from '../entity-helpers.js';
-import { isDemoTruck } from '../type-guards.js';
+import { isDemoTruck, isHarvester, isUnit } from '../type-guards.js';
 import { type EntityCache, getUnitsForOwner, getBuildingsForOwner } from '../perf.js';
 import { getOwnedUnits } from './tick_memo.js';
 import { OrderedEntityGrid } from './ordered_grid.js';
@@ -695,7 +694,7 @@ function selectBestTarget(
         }
 
         // Unit value
-        if (enemy.type === 'UNIT' && enemy.key !== 'harvester') score += 40;
+        if (enemy.type === 'UNIT' && !isHarvester(enemy)) score += 40;
 
         // Low HP Focus Fire
         const hpRatio = enemy.hp / enemy.maxHp;
@@ -842,12 +841,15 @@ export function handleHarass(
     const actions: Action[] = [];
 
     // Clean up
-    aiState.harassGroup = aiState.harassGroup.filter(id => state.entities[id] && !state.entities[id].dead);
+    aiState.harassGroup = aiState.harassGroup.filter(id => {
+        const unit = state.entities[id];
+        return unit && unit.owner === _playerId && !unit.dead;
+    });
 
     // Refill
     if (aiState.harassGroup.length < HARASS_GROUP_SIZE) {
         const available = combatUnits.filter(u =>
-            !aiState.harassGroup.includes(u.id) &&
+            u.owner === _playerId && !u.dead && !aiState.harassGroup.includes(u.id) &&
             (u.key === 'rifle' || u.key === 'light' || u.key === 'jeep')
         );
         for (const unit of available) {
@@ -860,7 +862,7 @@ export function handleHarass(
 
     // Logic similar to original handleHarass
     const harassTargets = enemies.filter(e =>
-        e.key === 'harvester' ||
+        isHarvester(e) ||
         (e.type === 'BUILDING' && (e.key === 'refinery' || e.key === 'power'))
     );
 
@@ -892,7 +894,7 @@ export function handleHarass(
     if (bestTarget) {
         const unitsNeedingOrders = aiState.harassGroup.filter(id => {
             const unit = state.entities[id];
-            return unit && !isUnit(unit) ? false : (unit as UnitEntity).combat.targetId !== bestTarget!.id;
+            return isUnit(unit) && unit.combat.targetId !== bestTarget!.id;
         });
 
         if (unitsNeedingOrders.length > 0) {
@@ -975,7 +977,7 @@ export function handleRally(
     }
 
     const freeUnits = combatUnits.filter(u =>
-        !aiState.harassGroup.includes(u.id) &&
+        u.owner === _playerId && !u.dead && !aiState.harassGroup.includes(u.id) &&
         !aiState.defenseGroup.includes(u.id) &&
         u.pos.dist(rallyPoint) > 150
     );
@@ -1293,7 +1295,7 @@ export function handleHarvesterSafety(
         }
 
         // IMPROVED ECONOMIC PRESSURE LOGIC (Issue #6)
-        const hasSignificantCargo = harvUnit.harvester.cargo > 200;
+        const hasSignificantCargo = harvUnit.harvester.cargo > RULES.units[harvUnit.key].capacity! * 0.4;
         const isCriticallyBroke = player && player.credits < 300;
 
         const isLowHp = harvUnit.hp < harvUnit.maxHp * 0.3;
@@ -1343,7 +1345,7 @@ export function handleHarvesterSafety(
         if (!nearestThreat) {
             for (const enemy of enemies) {
                 if (enemy.type !== 'UNIT') continue;
-                if (enemy.key === 'harvester' && !isLowHp) continue;
+                if (isHarvester(enemy) && !isLowHp) continue;
 
                 const dist = enemy.pos.dist(harv.pos);
                 if (dist < fleeDistance && dist < nearestDist) {
@@ -1363,9 +1365,7 @@ export function handleHarvesterSafety(
                 else {
                     // Moderate threat distance
 
-                    // Use specific infantry keys instead of 'scout' which caused TS error (scout not in UnitKey?)
-                    // Or just check if unit is NOT a vehicle/heavy hitter
-                    const isInfantryThreat = ['rifle', 'rocket', 'flamer', 'engineer', 'medic', 'sniper', 'grenadier', 'commando'].includes(nearestThreat.key);
+                    const isInfantryThreat = RULES.units[nearestThreat.key]?.type === 'infantry';
 
                     if (isCriticallyBroke) shouldFlee = false;
                     else if (hasSignificantCargo) shouldFlee = false;
@@ -1576,7 +1576,7 @@ export function handleAirStrikes(
     // Define high-value target priorities for air strikes
     const buildingPriorities = ['conyard', 'factory', 'refinery', 'airforce_command', 'barracks', 'power', 'sam_site', 'turret'];
     // High-value targets for the harrier's anti-armor missiles (weak vs infantry, cannot hit air)
-    const unitPriorities = ['harvester', 'mcv', 'mammoth', 'heavy', 'stealth', 'mlrs', 'artillery', 'light', 'flame_tank'];
+    const unitPriorities = ['mcv', 'mammoth', 'heavy', 'stealth', 'mlrs', 'artillery', 'light', 'flame_tank'];
 
     // Anti-air sites among the enemies (hoisted out of the per-target loop)
     const enemySamSites = enemies.filter(e => e.type === 'BUILDING' && e.key === 'sam_site');
@@ -1591,9 +1591,10 @@ export function handleAirStrikes(
         // Priority based on type
         if (enemy.type === 'UNIT') {
             const unitPriorityIndex = unitPriorities.indexOf(enemy.key);
-            if (unitPriorityIndex >= 0) {
-                // Harvesters and MCVs are highest priority (economic damage)
-                score += 150 - unitPriorityIndex * 15;
+            if (isHarvester(enemy)) {
+                score += 150;
+            } else if (unitPriorityIndex >= 0) {
+                score += 135 - unitPriorityIndex * 15;
             } else {
                 // Other units still get a base score
                 score += 30;
@@ -1717,7 +1718,7 @@ export function handleDemoTruckAssault(
             }
         } else if (enemy.type === 'UNIT') {
             // Demo trucks can target units but buildings are preferred
-            if (enemy.key === 'harvester') {
+            if (isHarvester(enemy)) {
                 score += 80; // Harvesters are economic damage
             } else if (enemy.key === 'mcv') {
                 score += 100; // MCVs are high value
@@ -1823,7 +1824,7 @@ export function handleUnitRepair(
         if (unit.dead || unit.type !== 'UNIT') continue;
 
         // Skip harvesters (they have their own behavior)
-        if (unit.key === 'harvester') continue;
+        if (isHarvester(unit)) continue;
 
         // Skip air units (they need different handling)
         if (isAirUnit(unit as UnitEntity)) continue;

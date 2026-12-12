@@ -1,3 +1,4 @@
+import { isCollectorKey } from '../factions.js';
 import { type Entity } from '../types.js';
 import { RULES } from '../../data/schemas/index.js';
 
@@ -22,7 +23,7 @@ export type DominantArmor = ArmorClass | 'mixed';
 export const ARMOR_CLASSES: readonly ArmorClass[] = ['infantry', 'light', 'medium', 'heavy', 'air'];
 
 /** Units that never fight an army and should not shape the enemy composition. */
-const NON_ARMY_UNIT_KEYS = new Set(['harvester', 'mcv', 'engineer', 'induction_rig', 'demo_truck', 'hijacker', 'medic']);
+const NON_ARMY_UNIT_KEYS = new Set(['mcv', 'engineer', 'induction_rig', 'demo_truck', 'hijacker', 'medic']);
 
 /**
  * Enemy unit key -> our counters, best first. Mixes infantry and vehicles; callers
@@ -45,7 +46,18 @@ export const UNIT_COUNTERS: Readonly<Record<string, readonly string[]>> = {
     artillery: ['light', 'apc', 'heavy', 'flame_tank', 'jeep'],
     mlrs: ['rifle', 'flamer', 'grenadier', 'apc', 'rocket', 'jeep'],
     heli: ['rocket', 'mlrs', 'apc', 'rifle', 'stealth', 'jeep'],
-    harrier: ['rifle', 'rocket', 'apc', 'mlrs', 'stealth']
+    harrier: ['rifle', 'rocket', 'apc', 'mlrs', 'stealth'],
+    skipper: ['jeep', 'flame_tank', 'grenadier', 'light'],
+    needle: ['rifle', 'jeep', 'grenadier', 'sniper'],
+    censer: ['light', 'heavy', 'artillery'],
+    tuner: ['jeep', 'sniper', 'artillery'],
+    lancer: ['rifle', 'jeep', 'artillery', 'sniper'],
+    skipjack: ['light', 'heavy', 'flame_tank'],
+    manta: ['rocket', 'heavy', 'mammoth'],
+    veil: ['light', 'jeep', 'heavy'],
+    breaker: ['rocket', 'stealth', 'mlrs', 'heli'],
+    chime: ['jeep', 'light', 'heli'],
+    petrel: ['rocket', 'stealth', 'mlrs']
 };
 
 /** What breaks static defenses: long-range siege first, then tough line-breakers. */
@@ -84,7 +96,7 @@ export function createEmptyComposition(): EnemyComposition {
 }
 
 export function isArmyUnitKey(key: string): boolean {
-    if (NON_ARMY_UNIT_KEYS.has(key)) return false;
+    if (isCollectorKey(key) || NON_ARMY_UNIT_KEYS.has(key)) return false;
     const data = RULES.units[key];
     return Boolean(data && data.damage > 0);
 }

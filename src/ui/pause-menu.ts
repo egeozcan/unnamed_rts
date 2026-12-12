@@ -54,13 +54,18 @@ const HELP_CONTENT = {
     <h3>Quick Tips</h3>
     <ul>
       <li>Build Power Plants to keep production running</li>
-      <li>Harvesters are high-value targets-protect them!</li>
-      <li>Production pauses when you run out of credits - build a Refinery and more Harvesters</li>
+      <li>Protect your ore route. Build another Refinery if collectors queue at the dock.</li>
       <li>Double-click a Barracks/Factory to set it as primary</li>
       <li>Select a Barracks/Factory and right-click the ground to set its rally point</li>
-      <li>Engineers can capture enemy buildings</li>
       <li>SAM Sites intercept incoming missiles and artillery</li>
-      <li>Deploy Induction Rigs on ore wells for infinite income</li>
+      <li>Vanguard Engineers can capture buildings and Induction Rigs can tap ore wells.</li>
+    </ul>
+    <h3 style="margin-top:18px">Tidebound</h3>
+    <ul>
+      <li>Move to fill the turquoise Wake bar. At full charge your next shot deals bonus damage.</li>
+      <li>Choose Stand Ground (H) to reserve Wake for Careen. Stop at 90% HP or less to spend a full bar on repairs.</li>
+      <li>Give a Tuner Stand Ground to activate its beacon. It charges your nearby units while still. Overlapping beacons give no extra charge.</li>
+      <li>Gather near a returning Dredger. A full delivery triggers Homecoming, granting your nearby units 30% Wake.</li>
     </ul>
   `
 };

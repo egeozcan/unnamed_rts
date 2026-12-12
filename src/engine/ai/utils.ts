@@ -1,3 +1,4 @@
+import { isHarvester } from '../type-guards.js';
 import { type GameState, type Entity, type EntityId, type Vector } from '../types.js';
 import { RULES } from '../../data/schemas/index.js';
 import { getAIEntityIndex, getOwnedUnits, getOwnedEntities } from './tick_memo.js';
@@ -225,7 +226,7 @@ export function hasCombatUnits(state: GameState, playerId: number): boolean {
     return getOwnedUnits(state, playerId).some(e =>
         e.owner === playerId &&
         e.type === 'UNIT' &&
-        e.key !== 'harvester' &&
+        !isHarvester(e) &&
         e.key !== 'mcv' &&
         !e.dead
     );

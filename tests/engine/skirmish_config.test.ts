@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { INITIAL_STATE, createPlayerState } from '../../src/engine/reducer';
-import { type GameState, Vector, type Entity, type EntityId, type SkirmishConfig, PLAYER_COLORS, MAP_SIZES, DENSITY_SETTINGS, type ResourceEntity, type RockEntity } from '../../src/engine/types';
-import { createTestBuilding, createTestHarvester } from '../../src/engine/test-utils';
+import { type GameState, type SkirmishConfig, PLAYER_COLORS, DENSITY_SETTINGS } from '../../src/engine/types';
+import { getStartingPositions, generateMap } from '../../src/game-utils';
+import { isWell } from '../../src/engine/type-guards.js';
+import { withSeededRandom } from '../../src/scripts/seeds';
+import { createStartingBase } from '../../src/engine/starting-base';
 
 // Helper to create a basic skirmish config
 function createSkirmishConfig(numPlayers: number, mapSize: 'small' | 'medium' | 'large' = 'medium'): SkirmishConfig {
@@ -22,64 +25,12 @@ function createSkirmishConfig(numPlayers: number, mapSize: 'small' | 'medium' | 
     };
 }
 
-// Get starting positions (matching game.ts logic)
-function getStartingPositions(mapWidth: number, mapHeight: number, numPlayers: number): Vector[] {
-    const margin = 350;
-    const positions = [
-        new Vector(margin, margin),
-        new Vector(mapWidth - margin, mapHeight - margin),
-        new Vector(mapWidth - margin, margin),
-        new Vector(margin, mapHeight - margin)
-    ];
-    return positions.slice(0, numPlayers);
-}
-
-// Generate map entities (simplified version for testing)
-function generateMapForTest(config: SkirmishConfig): { entities: Record<EntityId, Entity>, mapWidth: number, mapHeight: number } {
-    const entities: Record<EntityId, Entity> = {};
-    const mapDims = MAP_SIZES[config.mapSize];
-    const { width: mapWidth, height: mapHeight } = mapDims;
-    const density = DENSITY_SETTINGS[config.resourceDensity];
-    const rockSettings = DENSITY_SETTINGS[config.rockDensity];
-
-    // Generate resources in the middle area of the map
-    const resourceCount = density.resources;
-    for (let i = 0; i < resourceCount; i++) {
-        const x = 400 + Math.random() * (mapWidth - 800);
-        const y = 400 + Math.random() * (mapHeight - 800);
-        const id = 'res_' + i;
-        const resource: ResourceEntity = {
-            id, owner: -1, type: 'RESOURCE', key: 'ore',
-            pos: new Vector(x, y), prevPos: new Vector(x, y),
-            hp: 1000, maxHp: 1000, w: 25, h: 25, radius: 12, dead: false
-        };
-        entities[id] = resource;
-    }
-
-    // Generate rocks
-    const rockCount = rockSettings.rocks;
-    for (let i = 0; i < rockCount; i++) {
-        const x = 300 + Math.random() * (mapWidth - 600);
-        const y = 300 + Math.random() * (mapHeight - 600);
-        const size = 30 + Math.random() * 40;
-        const id = 'rock_' + i;
-        const rock: RockEntity = {
-            id, owner: -1, type: 'ROCK', key: 'rock',
-            pos: new Vector(x, y), prevPos: new Vector(x, y),
-            hp: 9999, maxHp: 9999, w: size, h: size, radius: size / 2, dead: false
-        };
-        entities[id] = rock;
-    }
-
-    return { entities, mapWidth, mapHeight };
-}
-
 // Create a full game state from skirmish config
 function createGameFromSkirmishConfig(config: SkirmishConfig): GameState {
-    const { entities, mapWidth, mapHeight } = generateMapForTest(config);
+    const { entities, mapWidth, mapHeight } = generateMap(config);
 
     // Create player states
-    const players: Record<number, any> = {};
+    const players: GameState['players'] = {};
     config.players.forEach(p => {
         const isAi = p.type !== 'human';
         const difficulty = (p.type === 'human' ? 'medium' : p.type) as 'easy' | 'medium' | 'hard';
@@ -91,20 +42,7 @@ function createGameFromSkirmishConfig(config: SkirmishConfig): GameState {
 
     // Create base entities for each player
     config.players.forEach((p, idx) => {
-        const pos = positions[idx];
-
-        // Construction Yard
-        const cyId = `cy_p${p.slot}`;
-        entities[cyId] = createTestBuilding({
-            id: cyId, owner: p.slot, key: 'conyard', x: pos.x, y: pos.y
-        });
-
-        // Harvester
-        const harvId = `harv_p${p.slot}`;
-        const harvPos = pos.add(new Vector(80, 50));
-        entities[harvId] = createTestHarvester({
-            id: harvId, owner: p.slot, x: harvPos.x, y: harvPos.y
-        });
+        Object.assign(entities, createStartingBase(players[p.slot], positions, idx));
     });
 
     const isObserverMode = !config.players.some(p => p.type === 'human');
@@ -204,7 +142,7 @@ describe('Skirmish Configuration', () => {
     });
 
     describe('Starting Positions', () => {
-        it('should place 2 players at opposite corners', () => {
+        it('mirrors duel bases, collectors and terrain across the vertical center line', () => {
             const config = createSkirmishConfig(2);
             const state = createGameFromSkirmishConfig(config);
 
@@ -214,13 +152,33 @@ describe('Skirmish Configuration', () => {
             expect(cy0).toBeDefined();
             expect(cy1).toBeDefined();
 
-            // On medium map (3000x3000) with margin 350
-            // Player 0: (350, 350)
-            // Player 1: (2650, 2650)
             expect(cy0.pos.x).toBe(350);
-            expect(cy0.pos.y).toBe(350);
+            expect(cy0.pos.y).toBe(1500);
             expect(cy1.pos.x).toBe(2650);
-            expect(cy1.pos.y).toBe(2650);
+            expect(cy1.pos.y).toBe(1500);
+            const left = state.entities.harv_p0;
+            const right = state.entities.harv_p1;
+            expect(left.pos.x + right.pos.x).toBe(state.config.width);
+            expect(left.pos.y).toBe(right.pos.y);
+            const terrain = Object.values(state.entities).filter(e => e.owner === -1);
+            for (const e of terrain) {
+                expect(terrain.some(other => other.type === e.type && other.pos.y === e.pos.y &&
+                    Math.abs(other.pos.x + e.pos.x - state.config.width) < 1e-6)).toBe(true);
+                expect(e.pos.dist(cy0.pos)).toBeGreaterThanOrEqual(200);
+                expect(e.pos.dist(cy1.pos)).toBeGreaterThanOrEqual(200);
+            }
+        });
+
+        it('fits all six wells on dense small maps without crowding the center line', () => {
+            const config = createSkirmishConfig(2, 'small');
+            for (let seed = 0; seed < 16; seed++) {
+                const map = withSeededRandom(seed, () => generateMap({ ...config, resourceDensity: 'high' }));
+                const wells = Object.values(map.entities).filter(isWell);
+                expect(wells).toHaveLength(6);
+                for (const [i, well] of wells.entries()) {
+                    for (const other of wells.slice(i + 1)) expect(well.pos.dist(other.pos)).toBeGreaterThanOrEqual(400);
+                }
+            }
         });
 
         it('should place 4 players in all four corners', () => {

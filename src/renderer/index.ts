@@ -8,7 +8,9 @@ import { isUnit, isBuilding, isHarvester } from '../engine/type-guards.js';
 import { isAirUnit } from '../engine/entity-helpers.js';
 import { getTransportCapacity, isTransportedUnit } from '../engine/transport.js';
 import { getPlacementError } from '../engine/reducers/buildings.js';
+import { BEACON_INTERVAL, isBeaconActive } from '../engine/reducers/wake.js';
 import { isAlly } from '../engine/teams.js';
+import { wakeStatus } from '../ui/wake.js';
 import { fxRandom } from './fx-random.js';
 import type { Scene3D, PlacementGhost } from './three/scene.js';
 import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS, HEIGHT_TO_SCREEN, getAltitude, getModelHeight, heightToScreenLift, unitBarExtent } from './three/projection.js';
@@ -18,6 +20,9 @@ const pickLift3D = (entity: Entity): number => (getAltitude(entity) + getModelHe
 import { type GraphicsMode, isWebGLAvailable, loadGraphicsMode, saveGraphicsMode } from './graphics-mode.js';
 
 const TRAIL_BANDS = 6;
+const WAKE_COLOR = '#53f4db';
+const VOLLEY_COLOR = '#ffdb69';
+const CAREEN_COLOR = '#98ffbc';
 
 /** Match the 3D poses for units without a separately turning turret. Aircraft have no sim heading. */
 export function spriteHeading(unit: UnitEntity): number {
@@ -31,7 +36,10 @@ export function spriteHeading(unit: UnitEntity): number {
 }
 
 /** Units/buildings whose turret is drawn separately from the hull. */
-const TURRET_ENTITY_KEYS: ReadonlySet<string> = new Set(['light', 'heavy', 'mammoth', 'artillery', 'flame_tank', 'turret', 'sam_site', 'pillbox', 'jeep']);
+const TURRET_ENTITY_KEYS: ReadonlySet<string> = new Set([
+    'light', 'heavy', 'mammoth', 'artillery', 'flame_tank', 'turret', 'sam_site', 'pillbox', 'jeep',
+    'manta', 'breaker', 'chime'
+]);
 /** Production buildings that show a rally point when selected. */
 const RALLY_POINT_BUILDINGS: ReadonlySet<string> = new Set(['barracks', 'factory']);
 /** World-pixel margin around the view for projectile culling (trails and arc lift extend past pos). */
@@ -322,7 +330,7 @@ export class Renderer {
             // The spatial grid is built mid-tick, so its entity objects can be a step behind
             // (or removed since): draw the current version from state.
             const e = entities[cand.id];
-            if (!e || e.dead) continue;
+            if (!e || e.dead || isTransportedUnit(e)) continue;
 
             // Fog of war — skip entities on unrevealed tiles
             if (fogGrid) {
@@ -911,7 +919,7 @@ export class Renderer {
         ctx.restore();
 
         // Bars stay upright and screen-sized whatever the unit's rotation and the zoom
-        this.drawStatusBars(entity, sc.x, sc.y, zoom, isSelected);
+        this.drawStatusBars(entity, sc.x, sc.y, zoom, isSelected, tick);
     }
 
     /**
@@ -979,7 +987,7 @@ export class Renderer {
 
         ctx.restore();
 
-        this.drawStatusBars(entity, sc.x, sc.y - liftWorld * zoom, zoom, isSelected);
+        this.drawStatusBars(entity, sc.x, sc.y, zoom, isSelected, tick, liftWorld * zoom);
     }
 
     /**
@@ -1015,10 +1023,11 @@ export class Renderer {
     }
 
     /**
-     * HP, harvester-cargo and ore-remaining bars, drawn upright in screen space (CSS px) above the
-     * entity whose (possibly lifted) screen centre is (sx, sy).
+     * Draw upright in CSS pixels. Fields stay on the ground, while bars and badges follow the
+     * model's height in 3D.
      */
-    private drawStatusBars(entity: Entity, sx: number, sy: number, zoom: number, isSelected: boolean) {
+    private drawStatusBars(entity: Entity, sx: number, groundY: number, zoom: number, isSelected: boolean, tick: number, lift = 0) {
+        const sy = groundY - lift;
         if (entity.type === 'RESOURCE') {
             if (entity.hp >= entity.maxHp) return;
             if (!this.oreBarsVisible && this.hoveredResourceId !== entity.id) return;
@@ -1029,16 +1038,38 @@ export class Renderer {
 
         const showHealth = entity.hp < entity.maxHp || isSelected;
         const cargo = isHarvester(entity) ? entity.harvester.cargo : 0;
-        if (!showHealth && cargo <= 0) return;
+        const unit = isUnit(entity) ? entity : null;
+        const rule = unit && RULES.units[unit.key];
+        const event = unit?.combat.wakeEvent;
+        const age = event ? tick - event.tick : Infinity;
+        const beacon = !!(unit && rule?.beaconRadius && isBeaconActive(unit));
+        const charge = unit?.combat.wake ?? 0;
+        const showWake = rule?.wake && (charge > 0 || isSelected);
+        const discharge = rule?.wake && age >= 0 && age < 30;
+
+        if (isSelected && rule?.beaconRadius) {
+            this.drawWakeRing(sx, groundY, rule.beaconRadius * zoom, beacon ? 0.9 : 0.55, !beacon);
+        }
+        if (rule?.deliveryRadius && event?.kind === 'homecoming' && age >= 0 && age < 45) {
+            const progress = 1 - (1 - age / 45) ** 2;
+            const radius = entity.radius + (rule.deliveryRadius - entity.radius) * progress;
+            this.drawWakeRing(sx, groundY, radius * zoom, 1 - age / 45, false);
+        }
+        if (!showHealth && cargo <= 0 && !showWake && !beacon && !discharge) return;
 
         let halfExtent = entity.h / 2;
-        if (isUnit(entity)) {
-            halfExtent = this.is3DActive() ? unitBarExtent(entity) : entity.radius * unitArtScale(entity.key);
+        if (unit) {
+            halfExtent = this.is3DActive() ? unitBarExtent(unit) : unit.radius * unitArtScale(unit.key);
         }
         let barBottom = sy - halfExtent * zoom - 3;
         const width = statusBarWidth(entity, zoom);
+        if (showWake) {
+            const ready = unit?.combat.stance === 'hold_ground' ? CAREEN_COLOR : VOLLEY_COLOR;
+            this.drawBar(sx - width / 2, barBottom - 3, width, 3, charge, charge >= 1 ? ready : WAKE_COLOR);
+            barBottom -= 5;
+        }
         if (cargo > 0) {
-            const ratio = Math.min(1, cargo / 500); // 500 is capacity
+            const ratio = Math.min(1, cargo / (RULES.units[entity.key].capacity ?? 500));
             this.drawBar(sx - width / 2, barBottom - 3, width, 3, ratio, '#2fe0ff');
             barBottom -= 3 + 2;
         }
@@ -1047,7 +1078,64 @@ export class Renderer {
             const height = entity.type === 'BUILDING' ? 5 : 4;
             const ratio = Math.max(0, Math.min(1, entity.hp / entity.maxHp));
             this.drawBar(sx - width / 2, barBottom - height, width, height, ratio, hpBarColor(ratio));
+            barBottom -= height + 2;
         }
+        if (beacon) this.drawWakeBadge(sx, barBottom - 7, 'beacon', (tick % BEACON_INTERVAL) / BEACON_INTERVAL);
+        if (discharge && event && event.kind !== 'homecoming') {
+            this.drawWakeBadge(sx, barBottom - 7, event.kind, age / 30);
+        }
+    }
+
+    private drawWakeRing(x: number, y: number, radius: number, alpha: number, preview: boolean) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (preview) ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = '#092522';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.strokeStyle = WAKE_COLOR;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    /** A pulsing tuning fork, rising repair cross or pair of outgoing chevrons. */
+    private drawWakeBadge(x: number, y: number, kind: 'beacon' | 'careen' | 'volley', progress: number) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        if (kind === 'beacon') {
+            ctx.moveTo(-2, -4); ctx.lineTo(-2, 0); ctx.lineTo(2, 0); ctx.lineTo(2, -4);
+            ctx.moveTo(0, 0); ctx.lineTo(0, 4);
+            const r = 5 + progress * 4;
+            for (const side of [-1, 1]) {
+                ctx.moveTo(side * (r - 1), -5);
+                ctx.quadraticCurveTo(side * (r + 1), -2, side * (r - 1), 1);
+            }
+        } else {
+            ctx.globalAlpha = 1 - progress ** 2;
+            ctx.translate(0, -progress * 12);
+            if (kind === 'careen') {
+                ctx.moveTo(-4, 0); ctx.lineTo(4, 0);
+                ctx.moveTo(0, -4); ctx.lineTo(0, 4);
+            } else {
+                ctx.moveTo(-5, 0); ctx.lineTo(0, -4); ctx.lineTo(5, 0);
+                ctx.moveTo(-5, 5); ctx.lineTo(0, 1); ctx.lineTo(5, 5);
+            }
+        }
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#091d21';
+        ctx.stroke();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = kind === 'beacon' ? WAKE_COLOR : kind === 'careen' ? CAREEN_COLOR : VOLLEY_COLOR;
+        ctx.stroke();
+        ctx.restore();
     }
 
     /** A filled bar with a dark track and a 1px black outline, snapped to whole pixels. */
@@ -1637,6 +1725,8 @@ export class Renderer {
 
         const ownerLabel = this.getOwnerLabel(entity.owner, relation);
         const hpLine = `${ownerLabel} · HP ${Math.max(0, Math.ceil(entity.hp))}/${entity.maxHp}`;
+        const wake = isUnit(entity) ? wakeStatus(entity, this.frameState?.tick ?? 0, relation === 'own') : null;
+        const wakeLine = wake ? `${wake.label} · ${wake.detail}` : '';
         const debugLine = this.frameState?.debugMode
             ? `${entity.id} (${Math.round(entity.pos.x)}, ${Math.round(entity.pos.y)})`
             : '';
@@ -1646,10 +1736,11 @@ export class Renderer {
         const nameWidth = ctx.measureText(name).width;
         ctx.font = '11px "Segoe UI", Arial, sans-serif';
         const hpWidth = ctx.measureText(hpLine).width + swatch + 5;
+        const wakeWidth = wakeLine ? ctx.measureText(wakeLine).width : 0;
         ctx.font = '10px "Segoe UI", Arial, sans-serif';
         const debugWidth = debugLine ? ctx.measureText(debugLine).width : 0;
-        const w = Math.max(nameWidth, hpWidth, debugWidth) + padding * 2;
-        const h = debugLine ? 52 : 38;
+        const w = Math.max(nameWidth, hpWidth, wakeWidth, debugWidth) + padding * 2;
+        const h = 38 + (wakeLine ? 14 : 0) + (debugLine ? 14 : 0);
 
         // Keep tooltip on screen
         const finalX = Math.min(mousePos.x + 16, this.cssWidth - w - 10);
@@ -1678,10 +1769,14 @@ export class Renderer {
         ctx.fillStyle = '#cfd8dc';
         ctx.fillText(hpLine, finalX + padding + swatch + 5, finalY + 27);
 
+        if (wakeLine) {
+            ctx.fillStyle = WAKE_COLOR;
+            ctx.fillText(wakeLine, finalX + padding, finalY + 42);
+        }
         if (debugLine) {
             ctx.fillStyle = '#aaaaaa';
             ctx.font = '10px "Segoe UI", Arial, sans-serif';
-            ctx.fillText(debugLine, finalX + padding, finalY + 42);
+            ctx.fillText(debugLine, finalX + padding, finalY + h - 10);
         }
         ctx.restore();
     }

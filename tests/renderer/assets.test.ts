@@ -12,9 +12,23 @@ import { infantry } from '../../src/renderer/assets_data/infantry';
 import { vehicles } from '../../src/renderer/assets_data/vehicles';
 import { turrets } from '../../src/renderer/assets_data/turrets';
 import { SPRITE_SCALE } from '../../src/renderer/assets_data/shared';
+import { getCameo } from '../../src/ui/cameos';
 
 describe('unit sprites', () => {
     const sprites = { ...infantry, ...vehicles };
+
+    it('bundles a distinct production portrait for every unit', () => {
+        const keys = Object.keys(RULES.units);
+        const portraits = keys.map(getCameo);
+        expect(keys.filter((_, i) => !portraits[i])).toEqual([]);
+        expect(new Set(portraits).size).toBe(keys.length);
+    });
+
+    it('keeps independently aiming Tidebound weapon layers off the hull', () => {
+        for (const key of RULES.meta.factions.tidebound.units) {
+            expect(!!turrets[key + '_turret'], key).toBe(!!RULES.units[key].turretTurn);
+        }
+    });
 
     it.each(Object.keys(RULES.units))('%s has a team-coloured body even without its turret', key => {
         expect(sprites[key]).toContain('COL_PRIMARY');

@@ -138,6 +138,7 @@ export function update(state: GameState, action: Action): GameState {
             const isHumanCommand = action.payload.unitIds.some(id => state.selection.includes(id));
             return {
                 ...newState,
+                attackMoveMode: isHumanCommand ? newState.attackMoveMode : state.attackMoveMode,
                 commandIndicator: isHumanCommand ? {
                     pos: new Vector(action.payload.x, action.payload.y),
                     type: 'attack_move',

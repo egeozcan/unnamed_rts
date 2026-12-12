@@ -36,11 +36,11 @@ export function isWell(entity: Entity): entity is WellEntity {
 // ============ UNIT SUBTYPE GUARDS ============
 
 export function isHarvester(entity: Entity): entity is HarvesterUnit {
-    return entity.type === 'UNIT' && entity.key === 'harvester';
+    return entity.type === 'UNIT' && 'harvester' in entity;
 }
 
 export function isCombatUnit(entity: Entity): entity is CombatUnit {
-    return entity.type === 'UNIT' && entity.key !== 'harvester' && entity.key !== 'harrier' && entity.key !== 'demo_truck';
+    return entity.type === 'UNIT' && !isHarvester(entity) && !('airUnit' in entity) && !isDemoTruck(entity);
 }
 
 export function isDemoTruck(entity: Entity): entity is DemoTruckUnit {
@@ -75,9 +75,7 @@ export function hasCombat(entity: Entity): entity is (UnitEntity | BuildingEntit
     return false;
 }
 
-export function hasHarvester(entity: Entity): entity is HarvesterUnit {
-    return entity.type === 'UNIT' && entity.key === 'harvester';
-}
+export const hasHarvester = isHarvester;
 
 // ============ BUILDING SUBTYPE GUARDS ============
 

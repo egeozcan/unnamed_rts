@@ -1,5 +1,5 @@
 import {
-    type GameState, type EntityId, type Entity, type Projectile, type Particle, type UnitEntity, Vector, type HarvesterUnit,
+    type GameState, type EntityId, type Entity, type Projectile, type Particle, type UnitEntity, Vector,
     type ExplosionEvent, type VisualEvent, VISUAL_EVENT_TTL
 } from '../types';
 import { RULES, isUnitData } from '../../data/schemas/index';
@@ -10,10 +10,11 @@ import { createEntityCache, type StuckMover, type UnitTickContext } from '../per
 import { updateProduction } from './production';
 import { updateWells, updateBuilding } from './buildings';
 import { updateUnit } from './units';
+import { applyPulses, collectPulse, launchVolley, markDelivery, updateWake, type WakePulses } from './wake';
 import { updateAirUnitState, updateAirBase } from './air_units';
 import { getDifficultyModifiers } from '../ai/utils';
 import { isAirUnit } from '../entity-helpers';
-import { isDemoTruck } from '../type-guards';
+import { isDemoTruck, isHarvester } from '../type-guards';
 import { getTransportCapacity, getTransportPassengers, isGarrisonableTransport, isTransportedUnit } from '../transport';
 import { getDemoTruckExplosionStats } from './demo_truck';
 import { updateFogOfWar } from './fog';
@@ -548,7 +549,7 @@ export function tick(state: GameState): GameState {
         entities: finalEntities,
         selection: state.selection.filter(id => {
             const entity = finalEntities[id];
-            if (!entity || entity.dead) return false;
+            if (!entity || entity.dead || state.entities[id]?.owner !== entity.owner) return false;
             return entity.type !== 'UNIT' || !isTransportedUnit(entity);
         }),
         players: nextPlayers,
@@ -715,14 +716,14 @@ export function updateEntities(
             }
             list.push({ owner: ent.owner, x: ent.pos.x, y: ent.pos.y });
         }
-        if (ent.type === 'UNIT' && ent.key === 'harvester') {
-            const h = ent as HarvesterUnit;
-            if (h.harvester.resourceTargetId) {
-                harvesterCounts[h.harvester.resourceTargetId] = (harvesterCounts[h.harvester.resourceTargetId] || 0) + 1;
-            }
+        if (isHarvester(ent) && ent.harvester.resourceTargetId) {
+            const targetId = ent.harvester.resourceTargetId;
+            harvesterCounts[targetId] = (harvesterCounts[targetId] || 0) + 1;
         }
     }
 
+    const wakePulses: WakePulses = new Map();
+    const eventTick = state.tick + 1;
     const tickContext: UnitTickContext = { refineryOwners, stuckMoversByOwner };
 
     for (const id in nextEntities) {
@@ -760,7 +761,8 @@ export function updateEntities(
         if (entity.type === 'UNIT') {
             // Check if this is an air unit (harrier) - use different state machine
             if (isAirUnit(entity)) {
-                const airRes = updateAirUnitState(entity, state.entities, entityList, state);
+                // Returning aircraft must see slots reserved earlier in this tick.
+                const airRes = updateAirUnitState(entity, nextEntities, entityList, state);
                 nextEntities[id] = airRes.entity;
                 if (airRes.projectile) newProjectiles.push(airRes.projectile);
                 // Apply modified entities (e.g., air base slots updated when harrier docks)
@@ -770,10 +772,17 @@ export function updateEntities(
                     }
                 }
             } else {
-                const res = updateUnit(entity, state.entities, entityList, state.config, state.tick, harvesterCounts, state, tickContext);
+                // Ore may have been depleted by a different collector earlier in this tick.
+                const entities = isHarvester(entity) ? nextEntities : state.entities;
+                const res = updateUnit(entity, entities, entityList, state.config, state.tick, harvesterCounts, state, tickContext);
                 nextEntities[id] = res.entity;
-                if (res.projectile) newProjectiles.push(res.projectile);
+                if (res.projectile) {
+                    const { unit, shot } = launchVolley(res.entity, res.projectile, eventTick);
+                    nextEntities[id] = unit;
+                    newProjectiles.push(shot);
+                }
                 if (res.creditsEarned > 0) {
+                    nextEntities[id] = markDelivery(res.entity, res.creditsEarned, eventTick);
                     creditsEarned[entity.owner] = (creditsEarned[entity.owner] || 0) + res.creditsEarned;
                 }
                 if (res.resourceDamage) {
@@ -791,7 +800,7 @@ export function updateEntities(
 
             // Handle Engineer Capture/Repair (only for CombatUnit, not harvester or harrier)
             const ent = nextEntities[id] as UnitEntity;
-            if (ent.key !== 'harvester' && ent.key !== 'harrier' && 'engineer' in ent && ent.engineer?.captureTargetId) {
+            if ('engineer' in ent && ent.engineer?.captureTargetId) {
                 const engTargetId = ent.engineer.captureTargetId;
                 const engTarget = nextEntities[engTargetId];
                 if (engTarget && engTarget.type === 'BUILDING') {
@@ -807,7 +816,7 @@ export function updateEntities(
                         engineer: { ...ent.engineer, captureTargetId: null }
                     };
                 }
-            } else if (ent.key !== 'harvester' && ent.key !== 'harrier' && 'engineer' in ent && ent.engineer?.repairTargetId) {
+            } else if ('engineer' in ent && ent.engineer?.repairTargetId) {
                 // Engineer entered friendly building to repair - fully heal the building
                 const engTargetId = ent.engineer.repairTargetId;
                 const engTarget = nextEntities[engTargetId];
@@ -884,6 +893,11 @@ export function updateEntities(
             } else if (movement.currentSpeed) {
                 currentEnt = { ...currentEnt, movement: { ...movement, currentSpeed: 0 } };
                 nextEntities[id] = currentEnt;
+            }
+
+            const rule = RULES.units[currentEnt.key];
+            if ((rule?.beaconRadius || rule?.deliveryRadius) && entity.type === 'UNIT') {
+                collectPulse(wakePulses, entity, currentEnt, eventTick);
             }
 
             // Update cooldown and flash in combat component
@@ -977,8 +991,15 @@ export function updateEntities(
                     )
                 };
             }
+            // Credit only the component of actual travel along the motor's
+            // velocity. Neither a boundary nor another hull can supply Wake.
+            const unit = nextEntities[id];
+            if (RULES.units[ent.key]?.wake && unit.type === 'UNIT') {
+                nextEntities[id] = updateWake(unit, eventTick, state.entities[id]?.pos);
+            }
         }
     }
+    applyPulses(wakePulses, nextEntities);
 
     return {
         entities: nextEntities,
@@ -1463,7 +1484,10 @@ function nextTurretAngle(entity: UnitEntity | Entity, entities: Record<EntityId,
     const rate = getTurretTurnRate(entity.key);
     if (rate === null && headless) return combat.turretAngle;
 
-    const target = combat.targetId ? entities[combat.targetId] : undefined;
+    const aimingWhileMoving = entity.type === 'UNIT' && entity.movement.moveTarget &&
+        RULES.units[entity.key]?.canAttackWhileMoving && !combat.attackMoveTarget;
+    const targetId = combat.targetId ?? (aimingWhileMoving ? combat.autoTargetId : null);
+    const target = targetId ? entities[targetId] : undefined;
     if (target && !target.dead) {
         return stepTurret(combat.turretAngle, aimAngle(entity, target.pos), rate);
     }

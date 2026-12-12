@@ -1,0 +1,137 @@
+armyA,armyB,winsA,winsB,draws,non_eliminations,mean_margin_A,mean_ticks
+Raid,Raid,5,5,0,0,0,554.2
+Raid,Mortars,6,4,0,0,0.11535,624.1
+Raid,Gliders,10,0,0,0,0.43885,809.5
+Raid,Skimmers,9,1,0,0,0.26312,875.5
+Raid,Interception,10,0,0,0,0.42147,783.4
+Raid,Crew screen,0,10,0,0,-0.44874,581.3
+Raid,Light siege,10,0,0,0,0.38006,618.6
+Raid,Heavy siege,4,6,0,0,-0.28772,1354.8
+Raid,Mechanized,6,4,0,0,0.06635,977
+Raid,Air assault,10,0,0,0,0.32394,748.9
+Raid,Siege,0,10,0,0,-0.27609,714.6
+Raid,Armor,2,8,0,0,-0.10379,1587.8
+Raid,Helicopters,10,0,0,0,0.45495,379.1
+Raid,Incendiary,0,10,0,0,-0.58233,541.1
+Raid,Gun line,10,0,0,0,0.20906,741.2
+Raid,Infantry,0,10,0,0,-0.53167,567.9
+Mortars,Mortars,5,5,0,0,0,1143.6
+Mortars,Gliders,8,2,0,0,0.40389,979.2
+Mortars,Skimmers,0,10,0,0,-0.38957,659.1
+Mortars,Interception,8,2,0,0,0.23552,1295.4
+Mortars,Crew screen,9,1,0,0,0.29581,937.8
+Mortars,Light siege,10,0,0,0,0.47183,984.6
+Mortars,Heavy siege,0,10,0,0,-0.4824,911.2
+Mortars,Mechanized,0,10,0,0,-0.33425,694.2
+Mortars,Air assault,2,8,0,0,-0.04895,863
+Mortars,Siege,0,10,0,0,-0.58283,775.3
+Mortars,Armor,0,10,0,0,-0.42566,1097.8
+Mortars,Helicopters,0,10,0,0,-0.48874,522
+Mortars,Incendiary,6,4,0,0,0.02301,1120.5
+Mortars,Gun line,7,3,0,0,0.14194,1360.5
+Mortars,Infantry,1,9,0,0,-0.27533,807.3
+Gliders,Gliders,5,5,0,0,0,854
+Gliders,Skimmers,0,10,0,0,-0.52756,782.9
+Gliders,Interception,1,9,0,0,-0.30132,1016.6
+Gliders,Crew screen,5,5,0,0,-0.11444,2675.5
+Gliders,Light siege,0,10,0,0,-0.6101,2390.5
+Gliders,Heavy siege,10,0,0,0,0.51519,619.7
+Gliders,Mechanized,0,10,0,0,-0.37449,923.5
+Gliders,Air assault,0,10,0,0,-0.47591,594.9
+Gliders,Siege,10,0,0,0,0.29891,1413.1
+Gliders,Armor,0,10,0,0,-0.40406,846.3
+Gliders,Helicopters,3,7,0,0,-0.23186,570.5
+Gliders,Incendiary,10,0,0,0,0.54712,1513.5
+Gliders,Gun line,0,10,0,0,-0.77463,1754.9
+Gliders,Infantry,0,10,0,0,-0.81558,698.1
+Skimmers,Skimmers,5,5,0,0,0,946.8
+Skimmers,Interception,10,0,0,0,0.62291,708.8
+Skimmers,Crew screen,4,6,0,0,-0.08948,1512.3
+Skimmers,Light siege,10,0,0,0,0.36989,1035.3
+Skimmers,Heavy siege,10,0,0,0,0.4259,818.7
+Skimmers,Mechanized,1,9,0,0,-0.29691,772.4
+Skimmers,Air assault,10,0,0,0,0.34138,669.4
+Skimmers,Siege,1,9,0,0,-0.45955,807.6
+Skimmers,Armor,9,1,0,0,0.20184,1337
+Skimmers,Helicopters,10,0,0,0,0.30651,550.2
+Skimmers,Incendiary,10,0,0,0,0.11999,1213.9
+Skimmers,Gun line,7,3,0,0,0.00507,1620.8
+Skimmers,Infantry,0,10,0,0,-0.68254,643.8
+Interception,Interception,5,5,0,0,0,1047
+Interception,Crew screen,1,9,0,0,-0.34296,1272.6
+Interception,Light siege,8,2,0,0,0.20411,1593.2
+Interception,Heavy siege,0,10,0,0,-0.64933,1207
+Interception,Mechanized,0,10,0,0,-0.59501,753.7
+Interception,Air assault,8,2,0,0,0.25627,954.6
+Interception,Siege,0,10,0,0,-0.47455,989.4
+Interception,Armor,0,10,0,0,-0.64238,990.8
+Interception,Helicopters,10,0,0,0,0.65308,337.4
+Interception,Incendiary,5,5,0,0,-0.14437,1111.9
+Interception,Gun line,6,4,0,0,-0.14503,2027.3
+Interception,Infantry,0,10,0,0,-0.7395,816.7
+Crew screen,Crew screen,5,5,0,0,0,498
+Crew screen,Light siege,3,7,0,0,-0.16837,642.9
+Crew screen,Heavy siege,0,10,0,0,-0.65754,1054.3
+Crew screen,Mechanized,2,8,0,0,-0.11991,1389.8
+Crew screen,Air assault,1,9,0,0,-0.10914,1253.7
+Crew screen,Siege,0,10,0,0,-0.64459,571.1
+Crew screen,Armor,0,10,0,0,-0.64063,1608.6
+Crew screen,Helicopters,0,10,0,0,-0.603,1263.5
+Crew screen,Incendiary,0,10,0,0,-0.65508,578.6
+Crew screen,Gun line,0,10,0,0,-0.67505,400.4
+Crew screen,Infantry,10,0,0,0,0.36386,673.1
+Light siege,Light siege,5,5,0,0,0,1388.6
+Light siege,Heavy siege,0,10,0,0,-0.78735,938.4
+Light siege,Mechanized,0,10,0,0,-0.52984,694.7
+Light siege,Air assault,0,10,0,0,-0.22488,972.3
+Light siege,Siege,0,10,0,0,-0.71787,679
+Light siege,Armor,0,10,0,0,-0.60825,1430.8
+Light siege,Helicopters,0,10,0,0,-0.64984,635
+Light siege,Incendiary,0,10,0,0,-0.50038,595.9
+Light siege,Gun line,0,10,0,0,-0.44428,1084.2
+Light siege,Infantry,5,5,0,0,0.05606,787.1
+Heavy siege,Heavy siege,5,5,0,0,0,1020.2
+Heavy siege,Mechanized,6,4,0,0,0.11219,1110.8
+Heavy siege,Air assault,0,10,0,0,-0.68122,509.3
+Heavy siege,Siege,7,3,0,0,0.1706,1731.6
+Heavy siege,Armor,0,10,0,0,-0.43777,1012.5
+Heavy siege,Helicopters,0,10,0,0,-0.82646,431.7
+Heavy siege,Incendiary,10,0,0,0,0.4713,1588.4
+Heavy siege,Gun line,10,0,0,0,0.45193,1322.4
+Heavy siege,Infantry,6,4,0,0,0.09396,995.9
+Mechanized,Mechanized,5,5,0,0,0,1062.4
+Mechanized,Air assault,10,0,0,0,0.40876,587.4
+Mechanized,Siege,1,9,0,0,-0.28411,1028.7
+Mechanized,Armor,8,2,0,0,0.18291,1561.5
+Mechanized,Helicopters,10,0,0,0,0.34813,640.9
+Mechanized,Incendiary,10,0,0,0,0.2139,1173
+Mechanized,Gun line,10,0,0,0,0.37604,856.5
+Mechanized,Infantry,0,10,0,0,-0.61865,733.7
+Air assault,Air assault,5,5,0,0,0,870.4
+Air assault,Siege,10,0,0,0,0.3925,759.2
+Air assault,Armor,4,6,0,0,-0.10833,1202.1
+Air assault,Helicopters,4,6,0,0,-0.07635,527.3
+Air assault,Incendiary,10,0,0,0,0.55223,767.8
+Air assault,Gun line,10,0,0,0,0.24955,1191.4
+Air assault,Infantry,0,10,0,0,-0.74477,575
+Siege,Siege,5,5,0,0,0,1741.8
+Siege,Armor,0,10,0,0,-0.57224,1167.5
+Siege,Helicopters,0,10,0,0,-0.771,548.5
+Siege,Incendiary,10,0,0,0,0.4866,931.3
+Siege,Gun line,10,0,0,0,0.65509,805.4
+Siege,Infantry,10,0,0,0,0.43812,771.5
+Armor,Armor,5,5,0,0,0,1227.8
+Armor,Helicopters,3,7,0,0,-0.16621,668.2
+Armor,Incendiary,10,0,0,0,0.63881,1226.2
+Armor,Gun line,10,0,0,0,0.54652,1413.8
+Armor,Infantry,0,10,0,0,-0.70727,1110.9
+Helicopters,Helicopters,5,5,0,0,0,386
+Helicopters,Incendiary,10,0,0,0,0.80425,791.5
+Helicopters,Gun line,10,0,0,0,0.7147,822.1
+Helicopters,Infantry,0,10,0,0,-0.70865,363.1
+Incendiary,Incendiary,5,5,0,0,0,1467.6
+Incendiary,Gun line,10,0,0,0,0.40262,696.9
+Incendiary,Infantry,10,0,0,0,0.42887,779.3
+Gun line,Gun line,5,5,0,0,0,1362.2
+Gun line,Infantry,10,0,0,0,0.5806,636.7
+Infantry,Infantry,5,5,0,0,0,912.2

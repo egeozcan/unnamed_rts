@@ -57,9 +57,22 @@ const MODEL_HEIGHTS: Record<string, number> = {
     mcv: 19,
     induction_rig: 15,
     demo_truck: 13,
+    // Tidebound crews and skimmers, including sails and elevated equipment
+    skipper: 18,
+    needle: 15,
+    censer: 15,
+    tuner: 18,
+    lancer: 15,
+    dredger: 16,
+    skipjack: 16,
+    manta: 14,
+    veil: 13,
+    breaker: 23,
+    chime: 26,
     // Aircraft (model height, excluding altitude)
     heli: 11,
     harrier: 9,
+    petrel: 10,
 };
 
 const INFANTRY_HEIGHT = 14;
@@ -70,6 +83,7 @@ const INFANTRY_HEIGHT = 14;
 const UNIT_OVERHANG: Partial<Record<UnitKey, number>> = {
     rocket: 10, sniper: 13, grenadier: 8, harvester: 18, jeep: 16,
     light: 19, heavy: 24, artillery: 32, mammoth: 27, heli: 16, induction_rig: 23,
+    skipper: 8, needle: 9, tuner: 10, lancer: 12, manta: 17, veil: 14, breaker: 22, petrel: 21,
 };
 
 export function unitBarExtent(unit: UnitEntity): number {

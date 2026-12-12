@@ -1,0 +1,11 @@
+{
+    "Raid": {"skipper": 3230, "skipjack": 7350, "needle": 3330, "censer": 2240},
+    "Skimmers": {"manta": 8280, "needle": 4810, "skipper": 3060},
+    "Heavy siege": {"breaker": 7000, "chime": 8640, "skipper": 510},
+    "Mechanized": {"light": 6400, "jeep": 3600, "rocket": 3150, "rifle": 3000},
+    "Armor": {"mammoth": 8800, "heavy": 4200, "rocket": 3150},
+    "Infantry": {"rifle": 6600, "rocket": 6300, "grenadier": 3250},
+    "Pikes": {"manta": 5520, "needle": 9990, "censer": 640},
+    "Breach": {"breaker": 7000, "needle": 5920, "skipper": 3230},
+    "Crews": {"censer": 5120, "skipper": 2890, "needle": 8140}
+}

@@ -10,8 +10,8 @@ vi.mock('../../src/engine/scores.js', () => ({
     calculatePlayerScores: calculatePlayerScoresMock
 }));
 
-vi.mock('../../src/engine/ai/index.js', () => ({
-    DEFAULT_AI_IMPLEMENTATION_ID: 'classic',
+vi.mock('../../src/engine/ai/index.js', async () => ({
+    resolveAIImplementationId: (await import('../../src/engine/ai/controller.js')).resolveAIImplementationId,
     getAIImplementation: getAIImplementationMock,
     getAIState: getAIStateMock
 }));
@@ -43,6 +43,15 @@ describe('Scoreboard cadence', () => {
         document.body.innerHTML = '';
         scoreboard = await import('../../src/ui/scoreboard.js');
         scoreboard.initScoreboard();
+    });
+
+    it('replaces the previous module’s scoreboard on hot reload', async () => {
+        vi.resetModules();
+        const refreshed = await import('../../src/ui/scoreboard.js');
+        refreshed.initScoreboard();
+        expect(document.querySelectorAll('#scoreboard')).toHaveLength(1);
+        document.querySelector<HTMLButtonElement>('.scoreboard-toggle')!.click();
+        expect(refreshed.isScoreboardCollapsed()).toBe(true);
     });
 
     it('updates for non-multiple tick values when cadence thresholds are met', () => {

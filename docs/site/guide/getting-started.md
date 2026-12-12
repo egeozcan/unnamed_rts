@@ -8,11 +8,17 @@ Real-time strategy (RTS) games put you in command of a base and army. Unlike tur
 
 ## Your First Game
 
-1. **Start a Skirmish** - Choose your slot (Player 1 is blue), pick AI opponents and difficulty
+1. **Start a Skirmish** - Choose your slot, faction, AI opponents and difficulty
 2. **Build Power Plants** - Your Construction Yard needs power to function
-3. **Build a Refinery** - This comes with a free Harvester that automatically gathers ore
-4. **Expand** - Build a Barracks for infantry, then a War Factory for tanks
+3. **Build a Refinery** - Each one comes with a free Harvester or Dredger that automatically gathers ore
+4. **Expand** - Build a Barracks for infantry, then a War Factory for vehicles
 5. **Attack** - Select units, right-click on enemies to attack
+
+## Choose a faction
+
+**Vanguard** fields tanks, Engineers and aircraft. Deploy an Induction Rig on an ore well for steady income.
+
+**Tidebound** crews and skimmers charge Wake as they move. Take a long flank for a stronger opening shot, or choose Stand Ground to spend that charge on repairs. [Learn your first raid and how to counter the Tidebound](./tidebound).
 
 ## The UI
 
@@ -35,4 +41,4 @@ Real-time strategy (RTS) games put you in command of a base and army. Unlike tur
 - **Scout early** - Know where your enemies are
 - **Protect harvesters** - They're slow and valuable targets
 - **Build defenses** - Turrets deter early attacks while you build up
-- **Use hotkeys** - Press `1-5` to change game speed, `F3` for debug mode
+- **Use hotkeys** - Press `[` to slow the game down and `]` to speed it up

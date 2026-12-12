@@ -1,10 +1,80 @@
-import { type GameState, type PlayerState, type Entity, type EntityId, Vector, type BuildingEntity, type AirUnit } from '../types';
+import { type GameState, type PlayerState, type Entity, type EntityId, Vector, type BuildingEntity, type UnitEntity, type ProductionQueue } from '../types';
 import { RULES } from '../../data/schemas/index';
 import { canBuild, calculatePower, getRuleData, createEntity, getBuildTicks } from './helpers';
 import { getDifficultyModifiers } from '../ai/utils';
 import { type EntityCache } from '../perf';
-import { isAirBase } from '../entity-helpers';
+import { isAirBase, isAirUnit } from '../entity-helpers';
+import { isBuilding, isHarvester, isUnit } from '../type-guards';
+import { isDockedAircraftKey, isRosterItem } from '../factions';
 import { DebugEvents } from '../debug/events';
+
+/**
+ * Reserve a pad for every living aircraft, including any
+ * waiting for the air unit phase to repair its dock record or find a new base.
+ */
+export function getAirPads(
+    entities: Record<EntityId, Entity>, playerId: number,
+    airQueue?: Pick<ProductionQueue, 'current' | 'queued'> | null
+): { total: number; used: number } {
+    let total = 0;
+    let used = 0;
+    for (const id in entities) {
+        const entity = entities[id];
+        if (entity.dead || entity.owner !== playerId) continue;
+        if (isAirBase(entity)) {
+            total += entity.airBase.slots.length;
+        } else if (isAirUnit(entity)) {
+            used++;
+        }
+    }
+    if (airQueue?.current && isDockedAircraftKey(airQueue.current)) used++;
+    for (const key of airQueue?.queued ?? []) {
+        if (isDockedAircraftKey(key)) used++;
+    }
+    return { total, used };
+}
+
+function spawnUnit(
+    key: string, player: PlayerState, producers: BuildingEntity[], state: GameState, createdEntities: Entity[]
+): { unit: UnitEntity; base?: BuildingEntity } | null {
+    if (isDockedAircraftKey(key)) {
+        // A base could have been lost since queueing. Reserve pads for returning aircraft.
+        const { used, total } = getAirPads(state.entities, player.id);
+        if (used >= total) return null;
+        for (const base of producers) {
+            if (!isAirBase(base)) continue;
+            const dockedSlot = base.airBase.slots.indexOf(null);
+            if (dockedSlot < 0) continue;
+            const unit = createEntity(base.pos.x, base.pos.y, player.id, 'UNIT', key, state);
+            if (!isAirUnit(unit)) throw new Error(`Missing aircraft state for ${key}`);
+            const slots = [...base.airBase.slots];
+            slots[dockedSlot] = unit.id;
+            return {
+                unit: { ...unit, airUnit: { ...unit.airUnit, homeBaseId: base.id, dockedSlot } },
+                base: { ...base, airBase: { ...base.airBase, slots } }
+            };
+        }
+        return null;
+    }
+
+    // Ground units and free-flying aircraft leave the producer under their own control.
+    const category = RULES.units[key].type;
+    const primaryId = category === 'air' ? null : player.primaryBuildings?.[category];
+    const factory = producers.find(b => b.id === primaryId) ?? producers[0];
+    const door = factory.pos.add(new Vector(0, factory.h / 2 + 20));
+    const unit = createEntity(door.x, door.y, player.id, 'UNIT', key, state);
+    if (!isUnit(unit)) throw new Error(`Expected a unit for ${key}`);
+    const offset = new Vector((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+    // Without a rally point collectors head off to ore and other units clear the door.
+    const rally = factory.building.rallyPoint ??
+        (isHarvester(unit) ? null : findFreeExitSlot(factory, unit.radius, state, createdEntities));
+    return {
+        unit: {
+            ...unit, pos: door.add(offset),
+            movement: rally ? { ...unit.movement, moveTarget: rally, finalDest: rally } : unit.movement
+        }
+    };
+}
 
 export function updateProduction(player: PlayerState, _entities: Record<EntityId, Entity>, state: GameState, cache: EntityCache): { player: PlayerState, createdEntities: Entity[], modifiedEntities: Record<EntityId, Entity> } {
     let nextPlayer = { ...player, queues: { ...player.queues } };
@@ -33,277 +103,75 @@ export function updateProduction(player: PlayerState, _entities: Record<EntityId
         return { player: nextPlayer, createdEntities, modifiedEntities };
     }
 
-    // Calculate power (cached per tick) - pass cache for optimized lookup
-    const power = calculatePower(player.id, cache, state.tick);
-    const speedFactor = (power.out < power.in) ? 0.25 : 1.0;
+    if (player.readyToPlace && !isRosterItem(player.factionId, player.readyToPlace, 'building')) {
+        const stale = RULES.buildings[player.readyToPlace];
+        nextPlayer = {
+            ...nextPlayer,
+            readyToPlace: null,
+            credits: nextPlayer.credits + (stale && !stale.hidden ? stale.cost ?? 0 : 0)
+        };
+    }
 
+    const power = calculatePower(player.id, cache);
+    const speedFactor = power.out < power.in ? 0.25 : 1;
+    const difficultySpeed = player.isAi ? getDifficultyModifiers(player.difficulty).buildSpeedBonus : 1;
 
-    for (const key in nextPlayer.queues) {
-        const cat = key as keyof typeof nextPlayer.queues;
+    for (const cat of ['building', 'infantry', 'vehicle', 'air'] as const) {
         const q = nextPlayer.queues[cat];
         if (!q.current) continue;
 
+        // Revalidate after losing production buildings, or loading obsolete queues.
         const data = getRuleData(q.current);
-        if (!data) continue;
-
-        // Check if player still has the required production building for a category
-        // If not, cancel production and refund invested credits
-        if (!canBuild(q.current, cat, player.id, cache)) {
+        if (!data || !canBuild(q.current, cat, player.id, cache, player.factionId)) {
             nextPlayer = {
                 ...nextPlayer,
                 credits: nextPlayer.credits + (q.invested || 0),
-                queues: {
-                    ...nextPlayer.queues,
-                    [cat]: { current: null, progress: 0, invested: 0, queued: [] }
-                }
+                queues: { ...nextPlayer.queues, [cat]: { current: null, progress: 0, invested: 0, queued: [] } }
             };
             continue;
         }
 
-        const totalCost = data.cost;
+        // Each additional producer increases speed by 50%.
+        const validBuildings = RULES.productionBuildings[cat];
+        const producers = playerBuildings.filter((b): b is BuildingEntity => isBuilding(b) && validBuildings.includes(b.key));
+        const speed = (1 + (producers.length - 1) * 0.5) * speedFactor * difficultySpeed;
+        const costPerTick = data.cost / getBuildTicks(q.current) * speed;
+        const invested = q.invested ?? 0;
+        // A completed aircraft may have to wait for a pad. Never bill it a second time.
+        const remaining = Math.max(0, data.cost - invested);
+        const spent = q.progress >= 100 ? 0 : Math.min(costPerTick, remaining, nextPlayer.credits);
+        const complete = q.progress >= 100 || remaining - spent < 1e-8;
+        if (!complete && spent <= 0) continue;
+        const progress = complete ? 100 : q.progress + spent / data.cost * 100;
+        nextPlayer = {
+            ...nextPlayer,
+            credits: nextPlayer.credits - spent,
+            queues: { ...nextPlayer.queues, [cat]: { ...q, progress, invested: invested + spent } }
+        };
+        if (!complete) continue;
 
-        // Calculate production speed multiplier based on number of production buildings
-        // Each additional production building of the relevant type adds 50% speed
-        const validBuildings: string[] = RULES.productionBuildings?.[cat] || [];
-        const productionBuildingCount = playerBuildings.filter(e =>
-            validBuildings.includes(e.key)
-        ).length || 1;
-        // Speed multiplier: 1.0 for 1 building, 1.5 for 2, 2.0 for 3, etc.
-        const speedMult = 1 + (productionBuildingCount - 1) * 0.5;
-
-        // Apply difficulty build speed bonus for AI players
-        const difficultySpeedMult = player.isAi ? getDifficultyModifiers(player.difficulty).buildSpeedBonus : 1.0;
-
-        const costPerTick = (totalCost / getBuildTicks(q.current)) * speedMult * speedFactor * difficultySpeedMult;
-
-        // Linear cost deduction: spend only what we can afford
-        const affordableCost = Math.min(costPerTick, nextPlayer.credits);
-
-        if (affordableCost > 0) {
-            nextPlayer = {
-                ...nextPlayer,
-                credits: nextPlayer.credits - affordableCost,
-                queues: {
-                    ...nextPlayer.queues,
-                    [cat]: {
-                        ...q,
-                        progress: q.progress + (affordableCost / totalCost) * 100,
-                        invested: (q.invested || 0) + affordableCost
-                    }
-                }
-            };
-
-            if (nextPlayer.queues[cat].progress >= 100) {
-                if (cat === 'building') {
-                    if (import.meta.env?.DEV) {
-                        DebugEvents.emit('production', {
-                            tick: state.tick,
-                            playerId: player.id,
-                            data: {
-                                action: 'completed',
-                                category: cat,
-                                key: q.current,
-                                queueLength: 0
-                            }
-                        });
-                    }
-                    nextPlayer = {
-                        ...nextPlayer,
-                        readyToPlace: q.current,
-                        queues: {
-                            ...nextPlayer.queues,
-                            [cat]: { current: null, progress: 0, invested: 0, queued: [] }
-                        }
-                    };
-                } else {
-                    // Unit complete. Spawn it.
-                    const unitType = RULES.units[q.current]?.type || 'infantry';
-
-                    if (unitType === 'air') {
-                        // Air unit production: find Air-Force Command with available slot
-                        const airBases = playerBuildings.filter(isAirBase);
-
-                        let foundSlot = false;
-                        for (const airBase of airBases) {
-                            const slotIndex = airBase.airBase.slots.findIndex((s: EntityId | null) => s === null);
-                            if (slotIndex !== -1) {
-                                // Create harrier in docked state at this base/slot
-                                const unitData = RULES.units[q.current];
-                                const maxAmmo = unitData?.ammo || 1;
-
-                                const newHarrier = createEntity(
-                                    airBase.pos.x, airBase.pos.y,
-                                    player.id, 'UNIT', q.current!, state
-                                ) as AirUnit;
-
-                                // Set harrier as docked at this base
-                                const dockedHarrier: AirUnit = {
-                                    ...newHarrier,
-                                    airUnit: {
-                                        ...newHarrier.airUnit,
-                                        state: 'docked',
-                                        homeBaseId: airBase.id,
-                                        dockedSlot: slotIndex,
-                                        ammo: maxAmmo,
-                                        maxAmmo: maxAmmo
-                                    },
-                                    movement: {
-                                        ...newHarrier.movement,
-                                        vel: new Vector(0, 0),
-                                        moveTarget: null
-                                    }
-                                };
-
-                                createdEntities.push(dockedHarrier);
-
-                                // Update air base slots to include this harrier
-                                const newSlots = [...airBase.airBase.slots];
-                                newSlots[slotIndex] = dockedHarrier.id;
-                                modifiedEntities[airBase.id] = {
-                                    ...airBase,
-                                    airBase: {
-                                        ...airBase.airBase,
-                                        slots: newSlots
-                                    }
-                                } as BuildingEntity;
-
-                                // Emit production completed event for air unit
-                                if (import.meta.env?.DEV) {
-                                    DebugEvents.emit('production', {
-                                        tick: state.tick,
-                                        playerId: player.id,
-                                        entityId: dockedHarrier.id,
-                                        data: {
-                                            action: 'completed',
-                                            category: cat,
-                                            key: q.current,
-                                            queueLength: (nextPlayer.queues[cat].queued || []).length
-                                        }
-                                    });
-                                }
-
-                                foundSlot = true;
-                                break;
-                            }
-                        }
-
-                        if (!foundSlot) {
-                            // No slot available - keep at 100% progress, don't complete
-                            // Production is effectively paused until a slot opens
-                            continue;
-                        }
-
-                        // Start next unit in queue if available
-                        const currentQueue = nextPlayer.queues[cat];
-                        const queuedItems = currentQueue.queued || [];
-                        const nextInQueue = queuedItems[0] || null;
-                        const remainingQueue = queuedItems.slice(1);
-
-                        nextPlayer = {
-                            ...nextPlayer,
-                            queues: {
-                                ...nextPlayer.queues,
-                                [cat]: {
-                                    current: nextInQueue,
-                                    progress: 0,
-                                    invested: 0,
-                                    queued: remainingQueue
-                                }
-                            }
-                        };
-                    } else {
-                        // Ground unit production (infantry/vehicle)
-                        const spawnBuildingKey = unitType === 'infantry' ? 'barracks' : 'factory';
-                        const primaryCategory = unitType === 'infantry' ? 'infantry' : 'vehicle';
-
-                        let spawnPos = new Vector(100, 100); // Default fallback
-                        let rallyPoint: Vector | null = null;
-                        let exitFactory: BuildingEntity | null = null;
-
-                        const factories = playerBuildings.filter(e => e.key === spawnBuildingKey);
-                        if (factories.length > 0) {
-                            // Use primary building if set and still valid, otherwise use first
-                            const primaryId = player.primaryBuildings?.[primaryCategory];
-                            const primaryFactory = primaryId
-                                ? factories.find(f => f.id === primaryId)
-                                : null;
-                            const factory = (primaryFactory || factories[0]) as BuildingEntity;
-                            spawnPos = factory.pos.add(new Vector(0, factory.h / 2 + 20));
-                            // Check for rally point
-                            if (factory.building.rallyPoint) {
-                                rallyPoint = factory.building.rallyPoint;
-                            } else {
-                                exitFactory = factory;
-                            }
-                        } else {
-                            // Fallback to conyard
-                            const conyards = playerBuildings.filter(e => e.key === 'conyard');
-                            if (conyards.length > 0) spawnPos = conyards[0].pos.add(new Vector(0, 60));
-                        }
-
-                        const newUnit = createEntity(spawnPos.x, spawnPos.y, player.id, 'UNIT', q.current!, state);
-                        const offset = new Vector((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
-                        let movedUnit = { ...newUnit, pos: newUnit.pos.add(offset) };
-
-                        // Without a rally point, drive out to a free spot in front of the door
-                        // so consecutive units don't pile up on the spawn point.
-                        // Harvesters head off to ore on their own.
-                        if (!rallyPoint && exitFactory && movedUnit.type === 'UNIT' && movedUnit.key !== 'harvester') {
-                            rallyPoint = findFreeExitSlot(exitFactory, movedUnit.radius, state, createdEntities);
-                        }
-
-                        // Apply rally point if set
-                        if (rallyPoint && movedUnit.type === 'UNIT' && 'movement' in movedUnit) {
-                            movedUnit = {
-                                ...movedUnit,
-                                movement: {
-                                    ...movedUnit.movement,
-                                    moveTarget: rallyPoint,
-                                    finalDest: rallyPoint
-                                }
-                            };
-                        }
-
-                        createdEntities.push(movedUnit);
-
-                        // Emit production completed event for ground unit
-                        if (import.meta.env?.DEV) {
-                            DebugEvents.emit('production', {
-                                tick: state.tick,
-                                playerId: player.id,
-                                entityId: movedUnit.id,
-                                data: {
-                                    action: 'completed',
-                                    category: cat,
-                                    key: q.current,
-                                    queueLength: (nextPlayer.queues[cat].queued || []).length - 1
-                                }
-                            });
-                        }
-
-                        // Start next unit in queue if available
-                        const currentQueue = nextPlayer.queues[cat];
-                        const queuedItems = currentQueue.queued || [];
-                        const nextInQueue = queuedItems[0] || null;
-                        const remainingQueue = queuedItems.slice(1);
-
-                        nextPlayer = {
-                            ...nextPlayer,
-                            queues: {
-                                ...nextPlayer.queues,
-                                [cat]: {
-                                    current: nextInQueue,
-                                    progress: 0,
-                                    invested: 0,
-                                    queued: remainingQueue
-                                }
-                            }
-                        };
-                    }
-                }
-            }
+        let entityId: EntityId | undefined;
+        if (cat === 'building') {
+            nextPlayer = { ...nextPlayer, readyToPlace: q.current };
+        } else {
+            const result = spawnUnit(q.current, player, producers, state, createdEntities);
+            if (!result) continue;
+            createdEntities.push(result.unit);
+            entityId = result.unit.id;
+            if (result.base) modifiedEntities[result.base.id] = result.base;
         }
-        // When credits are 0, production simply pauses (no change to queue)
+
+        const [current = null, ...queued] = q.queued ?? [];
+        nextPlayer = {
+            ...nextPlayer,
+            queues: { ...nextPlayer.queues, [cat]: { current, progress: 0, invested: 0, queued } }
+        };
+        if (import.meta.env?.DEV) {
+            DebugEvents.emit('production', {
+                tick: state.tick, playerId: player.id, entityId,
+                data: { action: 'completed', category: cat, key: q.current, queueLength: queued.length }
+            });
+        }
     }
     return { player: nextPlayer, createdEntities, modifiedEntities };
 }
@@ -318,21 +186,8 @@ export function startBuild(state: GameState, payload: { category: string; key: s
         return queueUnit(state, { category, key, playerId, count: 1 });
     }
 
-    const q = player.queues[category as keyof typeof player.queues];
-    if (q.current) return state;
-    if (category === 'building' && player.readyToPlace) return state;
-
-    // Validate the key exists in rules (no credit check - costs are deducted linearly during production)
-    if (category === 'building') {
-        if (!RULES.buildings[key]) return state;
-    } else {
-        if (!RULES.units[key]) return state;
-    }
-
-    // Check prerequisites and production building requirements
-    if (!canBuild(key, category, playerId, state.entities)) {
-        return state;
-    }
+    if (category !== 'building' || player.queues.building.current || player.readyToPlace) return state;
+    if (!canBuild(key, category, playerId, state.entities, player.factionId)) return state;
 
     // Emit production started event
     if (import.meta.env?.DEV) {
@@ -371,55 +226,17 @@ export function queueUnit(state: GameState, payload: { category: string; key: st
     // Only infantry, vehicle, and air can be queued
     if (category !== 'infantry' && category !== 'vehicle' && category !== 'air') return state;
 
-    // Validate the key exists
-    if (!RULES.units[key]) return state;
+    if (!Number.isInteger(count) || count <= 0) return state;
+    if (!canBuild(key, category, playerId, state.entities, player.factionId)) return state;
 
-    // Check prerequisites and production building requirements
-    if (!canBuild(key, category, playerId, state.entities)) {
-        return state;
-    }
-
-    const q = player.queues[category as keyof typeof player.queues];
-    const existingQueued = q.queued || [];
-
-    // Special slot limit for air units (harriers)
-    // Cannot build more than total available slots across all Air-Force Commands
-    if (category === 'air') {
-        const playerEntities = Object.values(state.entities).filter(e => e.owner === playerId && !e.dead);
-        const airBases = playerEntities.filter(e => e.type === 'BUILDING' && e.key === 'airforce_command' && isAirBase(e));
-        const totalSlots = airBases.length * 6;
-
-        // Count existing harriers (valid ones only)
-        // We exclude "ghost" harriers that think they are docked but are not in the base's slot array
-        const existingHarriers = playerEntities.filter(e => {
-            if (e.type !== 'UNIT' || e.key !== 'harrier') return false;
-
-            // Check for ghost docked harriers
-            if (e.airUnit?.state === 'docked' && e.airUnit.homeBaseId) {
-                const homeBase = state.entities[e.airUnit.homeBaseId];
-
-                // If home base is missing, it's a ghost
-                if (!homeBase) return false;
-
-                // If home base claims to be the base but doesn't have the harrier in slots, it's a ghost
-                if (homeBase.type === 'BUILDING' && homeBase.airBase && !homeBase.airBase.slots.includes(e.id)) {
-                    return false;
-                }
-            }
-            return true;
-        }).length;
-
-        // Count harriers in queue (current + queued)
-        const harrisersInQueue = (q.current === 'harrier' ? 1 : 0) +
-            existingQueued.filter(k => k === 'harrier').length;
-
-        const availableSlots = totalSlots - existingHarriers - harrisersInQueue;
-        if (availableSlots <= 0) return state;
-    }
-
-    // Calculate how many we can add (max 99 total including current)
+    const q = player.queues[category];
+    const existingQueued = q.queued ?? [];
     const currentTotal = (q.current ? 1 : 0) + existingQueued.length;
-    const addCount = Math.min(count, 99 - currentTotal);
+    let addCount = Math.min(count, 99 - currentTotal);
+    if (isDockedAircraftKey(key)) {
+        const { total, used } = getAirPads(state.entities, playerId, q);
+        addCount = Math.min(addCount, total - used);
+    }
     if (addCount <= 0) return state;
 
     // Create array of items to add
@@ -569,8 +386,9 @@ export function cancelBuild(state: GameState, payload: { category: string; playe
     const player = state.players[playerId];
     if (!player) return state;
 
+    if (category !== 'building' && category !== 'infantry' && category !== 'vehicle' && category !== 'air') return state;
     let refund = 0;
-    let newQueue = { ...player.queues[category as keyof typeof player.queues] };
+    let newQueue = { ...player.queues[category] };
     let newReadyToPlace = player.readyToPlace;
     let newPlacingBuilding = state.placingBuilding;
 
@@ -579,7 +397,7 @@ export function cancelBuild(state: GameState, payload: { category: string; playe
         if (data) refund = data.cost;
         newReadyToPlace = null;
         // Also clear placement mode if we're canceling the building being placed
-        if (state.placingBuilding === player.readyToPlace) {
+        if (!player.isAi && state.placingBuilding === player.readyToPlace) {
             newPlacingBuilding = null;
         }
     } else if (newQueue.current) {

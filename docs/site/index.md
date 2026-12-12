@@ -10,12 +10,15 @@ hero:
       text: Play Now
       link: https://egeozcan.github.io/unnamed_rts/game/
     - theme: alt
+      text: Meet the Tidebound
+      link: /guide/tidebound
+    - theme: alt
       text: Learn to Play
       link: /guide/getting-started
 
 features:
-  - title: 22 Units
-    details: Infantry, vehicles, and aircraft with unique abilities and counters
+  - title: Two factions, 36 units
+    details: Command Vanguard armor or sail the dry seabed with the Tidebound.
   - title: Build & Conquer
     details: Construct bases, harvest resources, and expand your territory
   - title: Challenge AI

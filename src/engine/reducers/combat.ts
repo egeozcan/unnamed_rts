@@ -107,9 +107,12 @@ export function updateCombatUnitBehavior(
 
     // Check if we're in attack-move mode
     const isAttackMove = !!nextEntity.combat.attackMoveTarget;
+    // A regular move must remain a retreat or fly-by. Do not assign a pursuit
+    // target. Attack-move deliberately stops to fight and resumes after combat.
+    const fireOnMove = data.canAttackWhileMoving && nextEntity.movement.moveTarget && !isAttackMove;
 
     // Auto-acquire target based on stance
-    if (!nextEntity.combat.targetId && (data.damage || isEngineer || isHijacker)) {
+    if (!fireOnMove && !nextEntity.combat.targetId && (data.damage || isEngineer || isHijacker)) {
         const shouldAutoAcquire = shouldAutoAcquireTarget(nextEntity, stance, isAttackMove);
 
         if (shouldAutoAcquire) {
@@ -176,8 +179,18 @@ export function updateCombatUnitBehavior(
             nextEntity = clearTargetAndReturnHome(nextEntity, isAttackMove);
         }
     } else if (nextEntity.movement.moveTarget) {
-        // No target, just moving (regular move or attack-move in progress)
-        nextEntity = moveToward(nextEntity, nextEntity.movement.moveTarget, entityList) as CombatUnit;
+        if (fireOnMove) {
+            const found = findCombatTarget(nextEntity, data, spatialGrid, range, state);
+            const target = found && allEntities[found.id];
+            nextEntity = { ...nextEntity, combat: { ...nextEntity.combat, autoTargetId: target?.id ?? null } };
+            if (target && !target.dead) {
+                const result = fireIfReady(nextEntity, target, data.rate);
+                nextEntity = result.entity;
+                projectile = result.projectile;
+            }
+        }
+        // Follow the order even on the tick we fire.
+        nextEntity = moveToward(nextEntity, nextEntity.movement.moveTarget!, entityList);
         nextEntity = trackMoveProgress(nextEntity);
         const givenUp = isMoveHopeless(nextEntity);
         if (givenUp || nextEntity.pos.dist(nextEntity.movement.moveTarget!) < 10) {
@@ -245,7 +258,7 @@ export function updateCombatUnitBehavior(
         // Defensive stance: return to home position when idle
         const homePos = nextEntity.combat.stanceHomePos;
         if (nextEntity.pos.dist(homePos) > 20) {
-            nextEntity = moveToward(nextEntity, homePos, entityList) as CombatUnit;
+            nextEntity = moveToward(nextEntity, homePos, entityList);
         } else {
             // Close enough to home, clear it
             nextEntity = {
@@ -659,7 +672,7 @@ function handleCombatTarget(
             };
         }
 
-        return { entity: moveToward(unit, target.pos, entityList) as CombatUnit, projectile: null };
+        return { entity: moveToward(unit, target.pos, entityList), projectile: null };
     }
 
     // Check if this unit can actually attack the target type (air vs ground)
@@ -720,7 +733,6 @@ function handleCombatTarget(
     }
 
     let nextUnit = unit;
-    let projectile: Projectile | null = null;
 
     // Engineer special behavior
     if (isEngineer && target.type === 'BUILDING') {
@@ -759,7 +771,7 @@ function handleCombatTarget(
             return { entity: nextUnit, projectile: null };
         } else {
             // Move to building
-            return { entity: moveToward(unit, target.pos, entityList) as CombatUnit, projectile: null };
+            return { entity: moveToward(unit, target.pos, entityList), projectile: null };
         }
     }
 
@@ -783,7 +795,7 @@ function handleCombatTarget(
                 return { entity: nextUnit, projectile: null };
             } else {
                 // Move to vehicle
-                return { entity: moveToward(unit, target.pos, entityList) as CombatUnit, projectile: null };
+                return { entity: moveToward(unit, target.pos, entityList), projectile: null };
             }
         }
     }
@@ -800,17 +812,21 @@ function handleCombatTarget(
             };
         }
 
-        if (unit.combat.cooldown <= 0 && isAimedAt(unit, unit.combat.turretAngle, target.pos)) {
-            projectile = createProjectile(unit, target);
-            nextUnit = {
-                ...nextUnit,
-                combat: { ...nextUnit.combat, cooldown: data.rate || 30 }
-            };
-        }
+        return fireIfReady(nextUnit, target, data.rate);
     } else {
         // Move toward target
-        nextUnit = moveToward(unit, target.pos, entityList) as CombatUnit;
+        nextUnit = moveToward(unit, target.pos, entityList);
     }
 
-    return { entity: nextUnit, projectile };
+    return { entity: nextUnit, projectile: null };
+}
+
+function fireIfReady(unit: CombatUnit, target: Entity, rate?: number) {
+    if (unit.combat.cooldown > 0 || !isAimedAt(unit, unit.combat.turretAngle, target.pos)) {
+        return { entity: unit, projectile: null };
+    }
+    return {
+        entity: { ...unit, combat: { ...unit.combat, cooldown: rate || 30 } },
+        projectile: createProjectile(unit, target)
+    };
 }

@@ -237,12 +237,10 @@ export function updateAirBase(
 // ============ TYPE GUARDS ============
 
 export function isAirUnit(entity: Entity): entity is AirUnit {
-    return entity.type === 'UNIT' && entity.key === 'harrier';
+    return entity.type === 'UNIT' && 'airUnit' in entity;
 }
 
-export function isHarvester(entity: Entity): entity is HarvesterUnit {
-    return entity.type === 'UNIT' && entity.key === 'harvester';
-}
+export { isHarvester } from './type-guards.js';
 
 export function isUnit(entity: Entity): entity is UnitEntity {
     return entity.type === 'UNIT';

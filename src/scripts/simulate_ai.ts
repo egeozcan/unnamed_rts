@@ -12,7 +12,7 @@
 import { deriveGameSeed, withSeededRandom, createGameState, runGame } from './sim_runner.js';
 
 // Ensure AI implementations are registered
-import { getAIImplementations } from '../engine/ai/registry.js';
+import { getAIFaction, getAIImplementations } from '../engine/ai/registry.js';
 import {
     CliArgError,
     DENSITY_CHOICES,
@@ -201,8 +201,8 @@ function main() {
 
     console.log(`\nAI vs AI Simulation`);
     console.log(`==================`);
-    console.log(`AI 1 (Player 0): ${runConfig.ai1}`);
-    console.log(`AI 2 (Player 1): ${runConfig.ai2}`);
+    console.log(`AI 1 (Player 0): ${runConfig.ai1} (${getAIFaction(runConfig.ai1)})`);
+    console.log(`AI 2 (Player 1): ${runConfig.ai2} (${getAIFaction(runConfig.ai2)})`);
     console.log(`Difficulty: ${runConfig.difficulty}`);
     console.log(`Games: ${runConfig.games}`);
     console.log(`Max ticks: ${runConfig.maxTicks}`);

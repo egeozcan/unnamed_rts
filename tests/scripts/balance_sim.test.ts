@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkMatrix, compFromBudget, compValue, parseComp, runFight, runMatchup } from '../../src/scripts/balance_sim';
+import { checkMatrix, compFromBudget, compValue, createFightState, parseComp, runFight, runMatchup } from '../../src/scripts/balance_sim';
 
 describe('balance_sim', () => {
     it('parses compositions and spends a budget exactly', () => {
@@ -8,6 +8,21 @@ describe('balance_sim', () => {
         const floor = compFromBudget({ heavy: 1 }, 6000, 'floor');
         expect(Number.isInteger(floor.heavy)).toBe(true);
         expect(compValue(floor)).toBeLessThanOrEqual(6000);
+    });
+
+    it('varies deployment reproducibly without changing the army', () => {
+        function positions(seed: number, variedFormation: boolean) {
+            const army = { units: { rifle: 8, light: 7 }, variedFormation };
+            const { entities } = createFightState({ seed, left: army, right: army });
+            return Object.values(entities).map(e => [e.owner, e.key, e.pos.x, e.pos.y]);
+        }
+        const varied = positions(7, true);
+        const standard = positions(7, false);
+        expect(varied).toEqual(positions(7, true));
+        expect(varied).not.toEqual(positions(8, true));
+        expect(varied).not.toEqual(standard);
+        const roster = (rows: ReturnType<typeof positions>) => rows.map(([owner, key]) => [owner, key]).sort();
+        expect(roster(varied)).toEqual(roster(standard));
     });
 
     it('runs a small mirror fight to elimination and scores it symmetrically', () => {

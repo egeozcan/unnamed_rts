@@ -80,9 +80,88 @@
     },
     "meta": {
         "version": "1.0",
-        "factions": [
-            "default"
-        ],
+        "factions": {
+            "default": {
+                "name": "Vanguard",
+                "description": "Field a versatile army with specialists, mobile bases and aircraft.",
+                "collector": "harvester",
+                "units": [
+                    "rifle",
+                    "rocket",
+                    "engineer",
+                    "medic",
+                    "sniper",
+                    "flamer",
+                    "grenadier",
+                    "commando",
+                    "harvester",
+                    "jeep",
+                    "apc",
+                    "light",
+                    "heavy",
+                    "flame_tank",
+                    "stealth",
+                    "artillery",
+                    "mlrs",
+                    "mammoth",
+                    "heli",
+                    "harrier",
+                    "mcv",
+                    "induction_rig",
+                    "demo_truck",
+                    "hijacker"
+                ],
+                "buildings": [
+                    "power",
+                    "refinery",
+                    "barracks",
+                    "factory",
+                    "turret",
+                    "sam_site",
+                    "pillbox",
+                    "obelisk",
+                    "tech",
+                    "airforce_command",
+                    "service_depot"
+                ]
+            },
+            "tidebound": {
+                "name": "Tidebound",
+                "description": "Move to charge Wake. Spend it on a stronger shot or Stand Ground to repair. Tuners and full ore deliveries recharge your fleet.",
+                "collector": "dredger",
+                "buildingDescriptions": {
+                    "refinery": "Includes a Dredger. A full delivery grants nearby crews 30% Wake. Leave room at the dock.",
+                    "factory": "Builds Dredgers, fast skimmers and Veils. Add a Tech Center for Breakers and Chimes.",
+                    "tech": "Unlocks Lancers, Breakers, Chimes and Petrels. Build an Air-Force Command to launch gliders.",
+                    "airforce_command": "Produces Petrel gliders once you have a Tech Center. Petrels fly continuously without rearming."
+                },
+                "units": [
+                    "skipper",
+                    "needle",
+                    "censer",
+                    "tuner",
+                    "lancer",
+                    "dredger",
+                    "skipjack",
+                    "manta",
+                    "veil",
+                    "breaker",
+                    "chime",
+                    "petrel"
+                ],
+                "buildings": [
+                    "power",
+                    "refinery",
+                    "barracks",
+                    "factory",
+                    "turret",
+                    "sam_site",
+                    "pillbox",
+                    "tech",
+                    "airforce_command"
+                ]
+            }
+        },
         "buildingCategories": {
             "base": [
                 "conyard",
@@ -851,6 +930,288 @@
             ],
             "description": "Specialist infiltrator. Enters enemy vehicles to steal them. Weak vs infantry fire, resilient vs vehicles.",
             "sightRange": 160
+        },
+        "skipper": {
+            "name": "Skipper",
+            "type": "infantry",
+            "cost": 170,
+            "hp": 86,
+            "w": 15,
+            "armor": "infantry",
+            "speed": 2.55,
+            "range": 127,
+            "damage": 10,
+            "rate": 26,
+            "prerequisites": [
+                "barracks"
+            ],
+            "sightRange": 220,
+            "description": "Fast sail crew. Screens Needles and chases exposed infantry. Avoid armor.",
+            "weaponType": "bullet",
+            "wake": {
+                "distance": 240,
+                "bonus": 0.45
+            }
+        },
+        "needle": {
+            "name": "Needle",
+            "type": "infantry",
+            "cost": 370,
+            "hp": 86,
+            "w": 15,
+            "armor": "infantry",
+            "speed": 1.8,
+            "range": 242,
+            "damage": 31,
+            "rate": 62,
+            "prerequisites": [
+                "barracks"
+            ],
+            "sightRange": 282,
+            "description": "Long-range bolts against armor and aircraft. Keep a screen in front.",
+            "splash": 16,
+            "weaponType": "rocket",
+            "wake": {
+                "distance": 330,
+                "bonus": 0.3
+            }
+        },
+        "censer": {
+            "name": "Censer",
+            "type": "infantry",
+            "cost": 320,
+            "hp": 94,
+            "w": 16,
+            "armor": "infantry",
+            "speed": 2.05,
+            "range": 162,
+            "damage": 34,
+            "rate": 63,
+            "prerequisites": [
+                "barracks"
+            ],
+            "sightRange": 220,
+            "description": "Lobs a wide splash into dense infantry and light vehicles. Weak against tanks.",
+            "splash": 38,
+            "weaponType": "grenade",
+            "wake": {
+                "distance": 310,
+                "bonus": 0.25
+            }
+        },
+        "tuner": {
+            "name": "Tuner",
+            "type": "infantry",
+            "cost": 460,
+            "hp": 112,
+            "w": 16,
+            "armor": "infantry",
+            "speed": 2.0,
+            "range": 118,
+            "damage": 3,
+            "rate": 45,
+            "prerequisites": [
+                "barracks"
+            ],
+            "sightRange": 220,
+            "description": "Portable beacon. Stand Ground to recharge nearby crews and skimmers. Keep behind the line.",
+            "beaconRadius": 145,
+            "weaponType": "bullet"
+        },
+        "lancer": {
+            "name": "Lancer",
+            "type": "infantry",
+            "cost": 650,
+            "hp": 82,
+            "w": 16,
+            "armor": "infantry",
+            "speed": 2.35,
+            "range": 316,
+            "damage": 52,
+            "rate": 94,
+            "prerequisites": [
+                "barracks",
+                "tech"
+            ],
+            "sightRange": 356,
+            "description": "Tech ambusher with an exceptional opening shot. Withdraw and recharge between passes.",
+            "weaponType": "laser",
+            "wake": {
+                "distance": 360,
+                "bonus": 0.7
+            }
+        },
+        "dredger": {
+            "name": "Dredger",
+            "type": "vehicle",
+            "cost": 1450,
+            "hp": 780,
+            "w": 32,
+            "armor": "medium",
+            "speed": 1.65,
+            "range": 0,
+            "damage": 0,
+            "rate": 30,
+            "prerequisites": [
+                "refinery",
+                "factory"
+            ],
+            "sightRange": 220,
+            "description": "Unarmed ore skimmer. A full delivery recharges your nearby escorts. Protect the route.",
+            "capacity": 375,
+            "deliveryRadius": 175,
+            "accelTicks": 24
+        },
+        "skipjack": {
+            "name": "Skipjack",
+            "type": "vehicle",
+            "cost": 525,
+            "hp": 180,
+            "w": 23,
+            "armor": "light",
+            "speed": 4.5,
+            "range": 155,
+            "damage": 14,
+            "rate": 18,
+            "prerequisites": [
+                "factory"
+            ],
+            "sightRange": 220,
+            "description": "Twin-hull outrider. Fires on the move at light armor and aircraft. Circle heavy lines.",
+            "canAttackWhileMoving": true,
+            "accelTicks": 6,
+            "weaponType": "ap_bullet",
+            "wake": {
+                "distance": 480,
+                "bonus": 0.35
+            }
+        },
+        "manta": {
+            "name": "Manta",
+            "type": "vehicle",
+            "cost": 920,
+            "hp": 390,
+            "w": 29,
+            "armor": "medium",
+            "speed": 3.05,
+            "range": 211,
+            "damage": 47,
+            "rate": 57,
+            "prerequisites": [
+                "factory"
+            ],
+            "sightRange": 251,
+            "description": "Fast broad-winged line skimmer. Best in a moving flank. Vulnerable to massed anti-armor fire.",
+            "turretTurn": 15,
+            "accelTicks": 12,
+            "weaponType": "cannon",
+            "wake": {
+                "distance": 380,
+                "bonus": 0.4
+            }
+        },
+        "veil": {
+            "name": "Veil",
+            "type": "vehicle",
+            "cost": 870,
+            "hp": 310,
+            "w": 26,
+            "armor": "light",
+            "speed": 2.75,
+            "range": 312,
+            "damage": 42,
+            "rate": 37,
+            "prerequisites": [
+                "factory"
+            ],
+            "sightRange": 352,
+            "description": "Anti-air screen. Intercepts incoming missiles near the formation. Needs ground escorts.",
+            "interceptionAura": {
+                "radius": 150,
+                "dps": 85
+            },
+            "accelTicks": 10,
+            "weaponType": "aa_missile",
+            "wake": {
+                "distance": 360,
+                "bonus": 0.25
+            }
+        },
+        "breaker": {
+            "name": "Breaker",
+            "type": "vehicle",
+            "cost": 1750,
+            "hp": 875,
+            "w": 39,
+            "armor": "heavy",
+            "speed": 1.92,
+            "range": 184,
+            "damage": 98,
+            "rate": 86,
+            "prerequisites": [
+                "factory",
+                "tech"
+            ],
+            "sightRange": 224,
+            "description": "Armored breacher. Cracks fortified lines up close. Escort against infantry and aircraft.",
+            "turretTurn": 9,
+            "accelTicks": 24,
+            "weaponType": "heavy_cannon",
+            "wake": {
+                "distance": 400,
+                "bonus": 0.5
+            }
+        },
+        "chime": {
+            "name": "Chime",
+            "type": "vehicle",
+            "cost": 1080,
+            "hp": 225,
+            "w": 30,
+            "armor": "light",
+            "speed": 1.7,
+            "range": 503,
+            "damage": 90,
+            "rate": 116,
+            "prerequisites": [
+                "factory",
+                "tech"
+            ],
+            "sightRange": 543,
+            "description": "Resonance mortar. Breaks parked groups and structures. Fragile under a dive.",
+            "turretTurn": 10,
+            "accelTicks": 14,
+            "splash": 66,
+            "weaponType": "shell",
+            "wake": {
+                "distance": 420,
+                "bonus": 0.25
+            }
+        },
+        "petrel": {
+            "name": "Petrel",
+            "type": "air",
+            "cost": 1320,
+            "hp": 216,
+            "w": 26,
+            "armor": "air",
+            "speed": 5.6,
+            "range": 205,
+            "damage": 41,
+            "rate": 38,
+            "prerequisites": [
+                "airforce_command",
+                "tech"
+            ],
+            "sightRange": 245,
+            "description": "Free-flying glider that dives on armor and structures. Cannot hit aircraft. Avoid anti-air screens.",
+            "fly": true,
+            "canAttackWhileMoving": true,
+            "weaponType": "air_missile",
+            "wake": {
+                "distance": 540,
+                "bonus": 0.3
+            }
         }
     },
     "armorTypes": {

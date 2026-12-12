@@ -1,4 +1,5 @@
 import { panel, SPRITE_SCALE, unitSprite } from './shared';
+import { tideboundVehicles } from './tidebound';
 
 // Each pair is drawn once at asset creation. Keep moving turrets off these hulls.
 function pair(detail: string): string {
@@ -28,6 +29,7 @@ const cab = `
     <path d="M93 25V31M93 69V75" stroke="#ffe597" stroke-width="4"/>`;
 
 export const vehicles: Record<string, string> = {
+    ...tideboundVehicles,
     light: unitSprite(`
         ${tracks(8, 85, 15)}
         ${panel('M12 28H60L83 40V60L60 72H12Z')}

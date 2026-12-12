@@ -43,6 +43,7 @@ describe('scoreboard toggle and final refresh', () => {
         const toggle = document.querySelector('.scoreboard-toggle') as HTMLButtonElement;
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
         expect(document.querySelector('.scoreboard-legend')?.textContent).toMatch(/Military[\s\S]*Economy/);
+        expect(document.querySelector('.score-faction')?.textContent).toBe('Vanguard');
         expect(document.querySelector('.score-ai-name')?.textContent).toBe('Hard · Classic');
 
         toggle.click();

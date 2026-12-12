@@ -1,6 +1,7 @@
 import { type GameState } from '../engine/types.js';
 import { calculatePlayerScores, type PlayerScore } from '../engine/scores.js';
-import { DEFAULT_AI_IMPLEMENTATION_ID, getAIImplementation } from '../engine/ai/index.js';
+import { getAIImplementation, resolveAIImplementationId } from '../engine/ai/index.js';
+import { getFaction } from '../engine/factions.js';
 import { shouldRunCadencedUpdate } from './cadence.js';
 
 let scoreboardContainer: HTMLElement | null = null;
@@ -73,6 +74,8 @@ export function initScoreboard() {
 
     // Create container if it doesn't exist (or was removed, e.g. by a test resetting the DOM)
     if (!scoreboardContainer || !scoreboardContainer.isConnected) {
+        // HMR may replace this module while leaving its previous DOM in place.
+        document.getElementById('scoreboard')?.remove();
         scoreboardContainer = document.createElement('div');
         scoreboardContainer.id = 'scoreboard';
         scoreboardContainer.className = 'scoreboard';
@@ -139,10 +142,11 @@ export function updateScoreboard(state: GameState, nowMs?: number, force = false
 }
 
 /** "Medium · Classic" for an AI player, '' for a human. */
-export function getPlayerAILabel(player: GameState['players'][number] | undefined): string {
+export function getPlayerAILabel(state: GameState, playerId: number): string {
+    const player = state.players[playerId];
     if (!player?.isAi) return '';
     const difficulty = DIFFICULTY_LABELS[player.difficulty] ?? '';
-    const aiName = getAINameLabel(player);
+    const aiName = getAIImplementation(resolveAIImplementationId(state, playerId))?.name;
     return [difficulty, aiName].filter(Boolean).join(' · ');
 }
 
@@ -154,8 +158,9 @@ function createPlayerRow(score: PlayerScore, maxScore: number, state: GameState)
     // The local player is the only human in a skirmish; call them out so they can find themselves
     const playerLabel = player && !player.isAi ? 'You' : `P${score.playerId + 1}`;
     const teamLabel = player?.team ? `(${player.team})` : '(FFA)';
-    const aiNameLabel = getPlayerAILabel(player);
-    const rowTitleParts = [playerLabel, teamLabel, aiNameLabel].filter(Boolean);
+    const factionName = getFaction(player?.factionId).name;
+    const aiNameLabel = getPlayerAILabel(state, score.playerId);
+    const rowTitleParts = [playerLabel, teamLabel, factionName, aiNameLabel].filter(Boolean);
     const militaryK = (score.military / 1000).toFixed(1) + 'k';
     const economyK = (score.economy / 1000).toFixed(1) + 'k';
 
@@ -166,6 +171,7 @@ function createPlayerRow(score: PlayerScore, maxScore: number, state: GameState)
                 <div class="score-meta">
                     <span class="score-player">${escapeHtml(playerLabel)}</span>
                     <span class="score-team">${escapeHtml(teamLabel)}</span>
+                    <span class="score-faction">${escapeHtml(factionName)}</span>
                     ${aiNameLabel ? `<span class="score-ai-name">${escapeHtml(aiNameLabel)}</span>` : ''}
                 </div>
                 <div class="score-bars">
@@ -180,13 +186,6 @@ function createPlayerRow(score: PlayerScore, maxScore: number, state: GameState)
             <div class="total-score" title="Total score">${totalScoreK}</div>
         </div>
     `;
-}
-
-function getAINameLabel(player: GameState['players'][number] | undefined): string {
-    if (!player?.isAi) return '';
-
-    const implementationId = player.aiImplementationId || DEFAULT_AI_IMPLEMENTATION_ID;
-    return getAIImplementation(implementationId)?.name || implementationId;
 }
 
 export function escapeHtml(value: string): string {

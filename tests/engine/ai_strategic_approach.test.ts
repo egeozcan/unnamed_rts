@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { computeAiActions, resetAIState, _testUtils } from '../../src/engine/ai/index.js';
 import { INITIAL_STATE } from '../../src/engine/reducer';
-import { type GameState, Vector, type Entity, type EntityId, type UnitKey, type BuildingKey } from '../../src/engine/types';
+import { type GameState, Vector, type Entity, type EntityId, type CombatUnitKey, type BuildingKey } from '../../src/engine/types';
 import { findPath, refreshCollisionGrid, dangerGrids } from '../../src/engine/utils';
 import { createTestHarvester, createTestCombatUnit, createTestBuilding, createTestResource } from '../../src/engine/test-utils';
 
@@ -38,7 +38,7 @@ function createEntity(
         return createTestHarvester({ id, owner, x, y, hp: overrides?.hp, dead: overrides?.dead });
     } else {
         return createTestCombatUnit({
-            id, owner, key: key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>, x, y,
+            id, owner, key: key as CombatUnitKey, x, y,
             hp: overrides?.hp, maxHp: overrides?.maxHp, dead: overrides?.dead
         });
     }

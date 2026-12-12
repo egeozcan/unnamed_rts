@@ -23,7 +23,7 @@ describe('Pathfinding Issues', () => {
                 owner,
                 x,
                 y,
-                key: key as Exclude<import('../../src/engine/types').UnitKey, 'harvester' | 'harrier' | 'demo_truck'>
+                key: key as import('../../src/engine/types').CombatUnitKey
             });
             return addEntityToState(state, unit);
         }

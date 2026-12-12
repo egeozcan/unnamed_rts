@@ -6,6 +6,7 @@
  */
 
 import { type Entity, type EntityId, type GameState } from './types.js';
+import { isHarvester } from './type-guards.js';
 import { isEnemy } from './teams.js';
 import { isTransportedUnit } from './transport.js';
 
@@ -106,7 +107,7 @@ export function createEntityCache(entities: Record<EntityId, Entity>): EntityCac
             unitsByOwner.get(e.owner)!.push(e);
 
             // Categorize units by key for frequent AI queries
-            if (e.key === 'harvester') {
+            if (isHarvester(e)) {
                 harvesters.push(e);
             } else if (e.key === 'mcv') {
                 mcvs.push(e);
