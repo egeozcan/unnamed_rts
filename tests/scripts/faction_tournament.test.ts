@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { runTournament } from '../../src/scripts/tournament';
 import { runMatch } from '../../src/scripts/run_match';
 import { deriveGameSeed } from '../../src/scripts/sim_runner';
@@ -45,4 +45,18 @@ it('only runs cross-faction pairs on request and rejects an empty bracket', asyn
         ['hydra', 'anchorage'], ['anchorage', 'hydra']
     ]);
     await expect(runTournament(['--ais', 'classic,hydra', '--cross-faction'])).rejects.toThrow('No matchups');
+});
+
+it('uses scores only at the tick limit and preserves mutual elimination as a draw', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+        await runTournament(['--ais', 'classic,hydra', '--games-per-matchup', '1'], async ([first]) => ({
+            winner: null, reason: first === 'classic' ? 'draw' : 'timeout', ticks: 200,
+            scores: { 0: 12, 1: 9 }, lateArmy: {}, gameSeed: 17
+        }));
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('Game 1: Draw'));
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('Game 2: hydra won (tiebreak)'));
+    } finally {
+        log.mockRestore();
+    }
 });

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { firstMover, runAiFrame } from '../../src/engine/ai/turn';
+import { describe, expect, it, vi } from 'vitest';
+import { firstMover, runAiFrame, runAiTick } from '../../src/engine/ai/turn';
+import * as ai from '../../src/engine/ai';
+import * as reducer from '../../src/engine/reducer';
 import { resetAIImplementations, resetAIState } from '../../src/engine/ai';
 import { createGameState, withSeededRandom } from '../../src/scripts/sim_runner';
 
@@ -15,6 +17,26 @@ describe('AI initiative and accelerated frames', () => {
             // Over a tournament game each seat should be within 5% of its fair share.
             const share = Math.ceil(40000 / interval) / seats;
             for (const count of counts) expect(Math.abs(count - share)).toBeLessThan(share * 0.05);
+        }
+    });
+
+    it('interleaves unequal order lists from one snapshot and then advances the simulation', () => {
+        const state = createGameState('crosswind', 'classic', 'hard', 'small', 'low', 'low');
+        const decisions = vi.spyOn(ai, 'computeAiActions').mockImplementation((snapshot, id) => {
+            expect(snapshot).toBe(state);
+            return Array.from({ length: id === 0 ? 3 : 2 }, () => ({
+                type: 'COMMAND_STOP' as const, payload: { unitIds: [`harv_p${id}`] }
+            }));
+        });
+        const dispatch = vi.spyOn(reducer, 'update');
+        try {
+            runAiTick(state, [0, 1], 1);
+            const order = dispatch.mock.calls.map(([, action]) =>
+                action.type === 'COMMAND_STOP' ? action.payload.unitIds[0] : action.type);
+            expect(order).toEqual(['harv_p1', 'harv_p0', 'harv_p1', 'harv_p0', 'harv_p0', 'TICK']);
+        } finally {
+            dispatch.mockRestore();
+            decisions.mockRestore();
         }
     });
 

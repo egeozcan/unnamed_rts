@@ -189,7 +189,7 @@ export async function runTournament(args: string[], runMatch = runChild) {
         let winner = result.winner;
         let isTiebreak = false;
 
-        if (winner === null && result.scores) {
+        if (winner === null && result.reason === 'timeout' && result.scores) {
             const scoreA = result.scores[0] || 0;
             const scoreB = result.scores[1] || 0;
             if (scoreA > scoreB) {
