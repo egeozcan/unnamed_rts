@@ -61,7 +61,7 @@ describe('Tidebound command', () => {
     it.each([
         ['crosswind', ['power', 'refinery', 'barracks', 'factory'], 'skipper'],
         ['anchorage', ['power', 'refinery', 'barracks', 'turret'], 'tuner'],
-        ['high_tide', ['power', 'refinery', 'refinery', 'refinery'], 'needle']
+        ['high_tide', ['power', 'refinery', 'refinery', 'barracks'], 'needle']
     ] as const)('plays the %s opening through the reducer', (id, opening, signature) => {
         withSeededRandom(321, () => {
             let state = game(id, [createTestResource({ x: 750, y: 525, hp: 10000 })]);

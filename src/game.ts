@@ -193,7 +193,7 @@ function buildFrameTimingSummary(): FrameTimingSummary {
     };
 }
 
-function applyAiActionsForTick(state: GameState, initiativeSeed: number): GameState {
+function applyAiActionsForTick(state: GameState): GameState {
     const aiPlayerIds = Object.keys(state.players)
         .map(Number)
         .filter(pid => state.players[pid]?.isAi);
@@ -213,7 +213,7 @@ function applyAiActionsForTick(state: GameState, initiativeSeed: number): GameSt
         return state;
     }
 
-    const startIdx = initiativeSeed % activePlayerIds.length;
+    const startIdx = state.tick % activePlayerIds.length;
     const orderedPlayerIds = activePlayerIds
         .slice(startIdx)
         .concat(activePlayerIds.slice(0, startIdx));
@@ -1521,9 +1521,9 @@ function gameLoop(timestamp: number = 0) {
         // Determine how many ticks to run based on speed setting
         const ticksToRun = TICKS_PER_GAME_SPEED[gameSpeed];
 
-        for (let t = 0; t < ticksToRun; t++) {
+        for (let t = 0; t < ticksToRun && currentState.running; t++) {
             if (t > 0 && performance.now() - simStartMs > SIM_FRAME_BUDGET_MS) break;
-            currentState = applyAiActionsForTick(currentState, currentState.tick + t);
+            currentState = applyAiActionsForTick(currentState);
 
             currentState = update(currentState, { type: 'TICK' });
         }

@@ -173,11 +173,11 @@ export function runEconomy(fleet: Fleet): Action[] {
     const crew = fleet.troops.filter(u => RULES.units[u.key].type === 'infantry').length;
     const hulls = fleet.troops.length - crew;
     const screenLimit = plans[commander].screenLimit(hulls);
-    const screenFirst = threats.length > 0;
+    const screenFirst = threats.length > 0 && crew < screenLimit + threats.length;
     if (screenFirst) start('infantry', plan.infantry);
     if (expand) start('vehicle', 'dredger', true);
     else if (plan.firstVehicle) start('vehicle', plan.vehicle, !threats.length);
-    if (plan.investInAir) start('air', 'petrel');
+    if (plan.investInAir) start('air', 'petrel', !threats.length && !enemy.airCount);
     if (!expand && !plan.firstVehicle) start('vehicle', plan.vehicle);
     if (!screenFirst && crew < screenLimit) start('infantry', plan.infantry);
 

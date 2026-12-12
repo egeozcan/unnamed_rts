@@ -1048,7 +1048,7 @@
             "hp": 780,
             "w": 32,
             "armor": "medium",
-            "speed": 1.8,
+            "speed": 1.65,
             "range": 0,
             "damage": 0,
             "rate": 30,
@@ -1060,7 +1060,7 @@
             "description": "Unarmed ore skimmer. A full delivery recharges your nearby escorts. Protect the route.",
             "capacity": 375,
             "deliveryRadius": 175,
-            "accelTicks": 16
+            "accelTicks": 24
         },
         "skipjack": {
             "name": "Skipjack",

@@ -4,7 +4,7 @@ Each commander is registered separately in `../../registry.ts`. Crosswind is the
 
 - **Crosswind** rushes a factory with a small Skipper screen. A separate Skipjack wing approaches the nearest enemy ore route from the side, targets a collector and returns to the rally point.
 - **Anchorage** opens with a refinery, barracks and turret. Its first Tuner follows the leading Chime once the group commits. A second Tuner covers the base. Damaged units can stop and spend a full charge on Careen.
-- **High Tide** builds three refineries before its barracks. It saves credits for an air command and balances Petrels with Breakers.
+- **High Tide** builds two refineries before its barracks. It saves credits for an air command and balances Petrels with Breakers.
 
 `index.ts` builds a team-aware view of the current entities. Each implementation stores its own orders per player and clears them through the registry reset hook. Raid members are selected from living, owned, untransported units on every decision. The reducer controls production, movement, mining and all Wake effects.
 

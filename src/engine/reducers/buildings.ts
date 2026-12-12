@@ -529,10 +529,10 @@ export function updateWells(
                 let finalX = 0;
                 let finalY = 0;
 
+                // Start in a random direction so an unobstructed well has no preferred side.
+                const startAngle = Math.random() * Math.PI * 2;
                 for (let attempt = 0; attempt < maxAttempts; attempt++) {
-                    // Try evenly distributed angles with some randomness
-                    const baseAngle = (attempt / maxAttempts) * Math.PI * 2;
-                    const angle = baseAngle + (Math.random() - 0.5) * (Math.PI / maxAttempts);
+                    const angle = startAngle + (attempt / maxAttempts) * Math.PI * 2;
                     const dist = 30 + Math.random() * (wellConfig.oreSpawnRadius - 30);
                     const spawnX = well.pos.x + Math.cos(angle) * dist;
                     const spawnY = well.pos.y + Math.sin(angle) * dist;

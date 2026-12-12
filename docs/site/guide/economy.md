@@ -49,7 +49,7 @@ Deployed Induction Rigs glow on the minimap, making them easy to track.
 | Cost | 1400 | 1450 |
 | HP | 1000 | 780 |
 | Cargo capacity | 500 | 375 |
-| Speed | 1.5 | 1.8 |
+| Speed | 1.5 | 1.65 |
 
 Both find nearby ore and return to the nearest Refinery when full. Harvesters defend themselves at close range. Unarmed Dredgers can recharge nearby escorts on a full delivery. See [Homecoming](./tidebound#hold-a-line).
 

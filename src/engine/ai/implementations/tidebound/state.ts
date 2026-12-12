@@ -15,15 +15,15 @@ interface Opening {
 export const plans: Record<Commander, Opening> = {
     crosswind: {
         opening: ['power', 'refinery', 'barracks', 'factory', 'factory', 'turret', 'tech'],
-        collectors: 2, attackGroup: 13, screenLimit: hulls => 3 + Math.floor(hulls / 2)
+        collectors: 2, attackGroup: 15, screenLimit: hulls => 2 + Math.floor(hulls / 3)
     },
     anchorage: {
-        opening: ['power', 'refinery', 'barracks', 'turret', 'refinery', 'pillbox', 'factory', 'tech', 'turret', 'sam_site'],
-        collectors: 3, attackGroup: 15, screenLimit: hulls => 5 + hulls
+        opening: ['power', 'refinery', 'barracks', 'turret', 'pillbox', 'factory', 'tech', 'turret', 'refinery', 'sam_site'],
+        collectors: 2, attackGroup: 13, screenLimit: hulls => 3 + Math.floor(hulls / 2)
     },
     high_tide: {
-        opening: ['power', 'refinery', 'refinery', 'refinery', 'barracks', 'airforce_command', 'factory', 'tech', 'sam_site'],
-        collectors: 4, attackGroup: 14, screenLimit: hulls => 2 + hulls
+        opening: ['power', 'refinery', 'refinery', 'barracks', 'airforce_command', 'factory', 'tech', 'sam_site', 'turret'],
+        collectors: 3, attackGroup: 13, screenLimit: hulls => 2 + Math.floor(hulls / 3)
     }
 };
 
