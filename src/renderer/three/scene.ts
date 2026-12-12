@@ -181,6 +181,9 @@ interface ShotVisual {
 
 /** Per-instance team colour of owner-independent model geometry (see Shape.realizeTeamless). */
 const TEAM_ATTRIBUTE = 'instanceTeam';
+// Position, normal, colour, instance matrix (4) and tint use eight slots. Team mixing adds two
+// and ANGLE can reserve another for the unused UV input before assigning the team attributes.
+const TEAM_ATTRIBUTE_SLOTS = 11;
 
 /** Replaces three's color_vertex chunk: the vertex colour gets the instance's team colour mixed in. */
 const TEAM_COLOR_VERTEX = /* glsl */ `
@@ -354,7 +357,8 @@ export class Scene3D {
     private readonly teamLitMaterial = withTeamColor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.12 }));
     private readonly teamGlowMaterial = withTeamColor(new THREE.MeshBasicMaterial({ vertexColors: true }));
 
-    /** model key -> buckets per part (shared by every owner) */
+    /** When attribute slots are limited we bake team paint and batch each owner separately. */
+    private readonly useInstancedTeams: boolean;
     private readonly models = new Map<string, ModelBuckets>();
     /** Team colour per owner slot (owner + 1; slot 0 is neutral). */
     private readonly teamColors: THREE.Color[] = [];
@@ -467,6 +471,13 @@ export class Scene3D {
         // At 1.5x+ the extra pixels already smooth the edges: MSAA would multiply the fill cost for little gain
         const pixelRatio = scenePixelRatio();
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: pixelRatio < 1.5, powerPreference: 'high-performance' });
+        this.useInstancedTeams = this.renderer.capabilities.maxAttributes >= TEAM_ATTRIBUTE_SLOTS;
+        if (!this.useInstancedTeams) {
+            // Put colour before the unused UV input so all active inputs fit in locations 0–7.
+            for (const material of [this.litMaterial, this.glowMaterial]) {
+                Object.assign(material, { index0AttributeName: 'color' });
+            }
+        }
         this.renderer.setPixelRatio(this.resolution.pixelRatio(pixelRatio));
         this.renderer.setClearColor(0x14180f);
         this.renderer.shadowMap.enabled = true;
@@ -802,20 +813,24 @@ export class Scene3D {
     // Entities
     // -----------------------------------------------------------------------------------------
 
-    private getModelBuckets(key: string): ModelBuckets {
-        let entry = this.models.get(key);
+    private getModelBuckets(key: string, owner: number): ModelBuckets {
+        const cacheKey = this.useInstancedTeams ? key : `${key}:${owner}`;
+        let entry = this.models.get(cacheKey);
         if (!entry) {
             const def = getModelDef(key);
+            const bakedTeam = this.useInstancedTeams ? null : this.teamColor(owner);
+            const lit = this.useInstancedTeams ? this.teamLitMaterial : this.litMaterial;
+            const glow = this.useInstancedTeams ? this.teamGlowMaterial : this.glowMaterial;
             const buckets = def.parts.map(part => {
-                const geometry = part.shape.realizeTeamless();
+                const geometry = bakedTeam ? part.shape.realize(bakedTeam) : part.shape.realizeTeamless();
                 this.geometries.push(geometry);
                 const isGlow = part.material === 'glow';
-                const bucket = new InstanceBucket(this.scene, geometry, isGlow ? this.teamGlowMaterial : this.teamLitMaterial, !isGlow, true);
+                const bucket = new InstanceBucket(this.scene, geometry, isGlow ? glow : lit, !isGlow, this.useInstancedTeams);
                 this.allBuckets.push(bucket);
                 return bucket;
             });
             entry = { def, buckets };
-            this.models.set(key, entry);
+            this.models.set(cacheKey, entry);
         }
         return entry;
     }
@@ -832,11 +847,11 @@ export class Scene3D {
 
     /** Writes every part of a model for one instance. `bodyMatrix` places the model origin. */
     private pushModel(
-        entry: ModelBuckets, owner: number, bodyMatrix: THREE.Matrix4, bodyYaw: number, aimYaw: number, spinPhase: number,
+        key: string, owner: number, bodyMatrix: THREE.Matrix4, bodyYaw: number, aimYaw: number, spinPhase: number,
         tint: number, tintG = tint, tintB = tint, anim: PartAnim = STILL
-    ): void {
-        const team = this.teamColor(owner);
-        const { def, buckets } = entry;
+    ): ModelDef {
+        const team = this.useInstancedTeams ? this.teamColor(owner) : undefined;
+        const { def, buckets } = this.getModelBuckets(key, owner);
         for (let i = 0; i < def.parts.length; i++) {
             const part = def.parts[i];
             if (part.ammoSlot !== undefined && !(anim.loaded & (1 << part.ammoSlot))) continue;
@@ -865,6 +880,7 @@ export class Scene3D {
             }
             buckets[i].push(matrix, tint, tintG, tintB, team);
         }
+        return def;
     }
 
     /** Hull transform: position, heading, and the chassis' pitch (nose up) and roll (right side down). */
@@ -915,7 +931,7 @@ export class Scene3D {
         this.qRot.setFromAxisAngle(this.yAxis, yaw);
         this.vScale.setScalar(scale);
         this.mBody.compose(this.vPos, this.qRot, this.vScale);
-        this.pushModel(this.getModelBuckets(key), entity.owner, this.mBody, yaw, yaw, state.tick + (hash % 97), 1);
+        this.pushModel(key, entity.owner, this.mBody, yaw, yaw, state.tick + (hash % 97), 1);
     }
 
     /** Units and buildings: animated chassis, turrets, recoil, ammo, exhaust and damage smoke. */
@@ -927,7 +943,6 @@ export class Scene3D {
         const combat = entity.combat;
         const flash = (combat?.flash ?? 0) > 0 ? FLASH_TINT : 1;
         const altitude = getAltitude(entity);
-        const entry = this.getModelBuckets(entity.key);
 
         let yaw = 0;
         let aimYaw = 0;
@@ -954,10 +969,10 @@ export class Scene3D {
         anim.loaded = this.loadedSlots(entity, vs, tick);
         anim.tick = tick;
         anim.wreck = false;
-        this.pushModel(entry, entity.owner, this.mBody, yaw, aimYaw, tick + (this.hashId(entity.id) % 97), flash, flash, flash, anim);
+        const def = this.pushModel(entity.key, entity.owner, this.mBody, yaw, aimYaw, tick + (this.hashId(entity.id) % 97), flash, flash, flash, anim);
 
         if (dt > 0) {
-            this.emitFromModel(entry.def, vs, dt);
+            this.emitFromModel(def, vs, dt);
             this.emitDamage(entity, altitude, dt);
         }
 
@@ -1086,14 +1101,13 @@ export class Scene3D {
             this.qRot.setFromAxisAngle(this.yAxis, yaw);
             this.vScale.setScalar(0.75);
             this.mBody.compose(this.vPos, this.qRot, this.vScale);
-            const entry = this.getModelBuckets(harrier.key);
             const anim = this.anim;
             anim.recoil = 0;
             anim.loaded = (1 << harrier.airUnit.ammo) - 1;
             anim.tick = state.tick;
             anim.wreck = false;
-            if (reloading) this.pushModel(entry, harrier.owner, this.mBody, yaw, yaw, 0, 1.6, 0.55, 0.55, anim);
-            else this.pushModel(entry, harrier.owner, this.mBody, yaw, yaw, 0, 1, 1, 1, anim);
+            if (reloading) this.pushModel(harrier.key, harrier.owner, this.mBody, yaw, yaw, 0, 1.6, 0.55, 0.55, anim);
+            else this.pushModel(harrier.key, harrier.owner, this.mBody, yaw, yaw, 0, 1, 1, 1, anim);
         }
     }
 
@@ -1410,7 +1424,7 @@ export class Scene3D {
             const scaleY = w.building ? 1 - 0.68 * Math.min(1, age / 45) : 1;
             this.composeBody(w.x, w.altitude - sink * w.height, w.z, w.yaw, w.pitch, w.roll, this.mBody, scaleY);
             const fade = 1 - sink * 0.5;
-            this.pushModel(this.getModelBuckets(w.key), w.owner, this.mBody, w.yaw, w.aimYaw, 0,
+            this.pushModel(w.key, w.owner, this.mBody, w.yaw, w.aimYaw, 0,
                 WRECK_TINT[0] * fade, WRECK_TINT[1] * fade, WRECK_TINT[2] * fade, anim);
 
             if (dt > 0) {
