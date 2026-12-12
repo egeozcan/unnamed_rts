@@ -58,7 +58,7 @@ describe('faction catalogue', () => {
         const state = createGameState('classic', options[0].id, 'medium', 'small', 'medium', 'medium');
         const player = state.players[1];
         expect(player.factionId).toBe(id);
-        const base = createStartingBase(player, state.entities.cy_p1.pos);
+        const base = createStartingBase(player, [state.entities.cy_p0.pos, state.entities.cy_p1.pos], 1);
         expect(state.entities).toMatchObject(base);
         expect(base.harv_p1).toMatchObject({
             owner: 1, key: getFaction(id).collector, hp: RULES.units[getFaction(id).collector].hp,

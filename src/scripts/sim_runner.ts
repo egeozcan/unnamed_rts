@@ -33,7 +33,7 @@ export function createGameState(
     for (const { slot, color, aiImplementationId, factionId } of config.players) {
         const player = createPlayerState(slot, true, difficulty, color, aiImplementationId, null, factionId);
         players[slot] = player;
-        Object.assign(entities, createStartingBase(player, positions[slot]));
+        Object.assign(entities, createStartingBase(player, positions, slot));
     }
 
     return {

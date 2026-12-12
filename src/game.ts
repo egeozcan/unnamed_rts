@@ -645,7 +645,7 @@ function startGameWithConfig(config: SkirmishConfig) {
 
     // Create base entities for each player
     config.players.forEach((p, idx) => {
-        Object.assign(entities, createStartingBase(players[p.slot], positions[idx]));
+        Object.assign(entities, createStartingBase(players[p.slot], positions, idx));
     });
 
     // Initialize fog of war for human player only

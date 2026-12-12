@@ -66,7 +66,7 @@ describe('Skirmish factions', () => {
         for (const [index, id] of factionIds.entries()) {
             const faction = getFaction(id);
             const player = { ...createPlayerState(4, false), factionId: id };
-            const entities = createStartingBase(player, new Vector(300, 300));
+            const entities = createStartingBase(player, [new Vector(300, 300)], 0);
             const state = { ...INITIAL_STATE, players: { 0: ai, 4: player }, entities };
             if (index === 0) initUI(state, build, vi.fn());
             updateButtons(entities, player.queues, null, null, player.id, player.credits, id);

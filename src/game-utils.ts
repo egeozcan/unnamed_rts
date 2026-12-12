@@ -17,6 +17,10 @@ export function getStartingPositions(mapWidth: number, mapHeight: number, numPla
     const centerX = mapWidth / 2;
     const centerY = mapHeight / 2;
 
+    // Refineries and production exits always face south. Mirror left to right
+    // in duels so neither side has to go around its dock to reach the same ore.
+    if (numPlayers === 2) return [new Vector(margin, centerY), new Vector(mapWidth - margin, centerY)];
+
     // 8 positions: corners + mid-edges for maximum spacing
     const positions = [
         new Vector(margin, margin),                          // Top-left (0)
@@ -117,8 +121,8 @@ function generateMirroredTwoPlayerEntities(
         return false;
     }
 
-    function isPrimaryHalf(x: number, y: number): boolean {
-        return x < centerX || (x === centerX && y <= centerY);
+    function isPrimaryHalf(x: number): boolean {
+        return x < centerX;
     }
 
     function isWithinBounds(x: number, y: number, pad: number): boolean {
@@ -126,7 +130,7 @@ function generateMirroredTwoPlayerEntities(
     }
 
     function mirrorPos(x: number, y: number): Vector {
-        return new Vector(mapWidth - x, mapHeight - y);
+        return new Vector(mapWidth - x, y);
     }
 
     // ---- Resources (mirrored clusters) ----
@@ -154,7 +158,7 @@ function generateMirroredTwoPlayerEntities(
 
     function tryPlaceResourcePair(x: number, y: number): boolean {
         if (resourceId >= mirroredResourceTarget) return false;
-        if (!isPrimaryHalf(x, y) || !isWithinBounds(x, y, 100)) return false;
+        if (!isPrimaryHalf(x) || !isWithinBounds(x, y, 100) || isNearSpawnZone(x, y)) return false;
 
         const mirrored = mirrorPos(x, y);
         if (!isWithinBounds(mirrored.x, mirrored.y, 100)) return false;
@@ -173,7 +177,7 @@ function generateMirroredTwoPlayerEntities(
         for (let attempt = 0; attempt < 40; attempt++) {
             const cx = 500 + Math.random() * (mapWidth - 1000);
             const cy = 500 + Math.random() * (mapHeight - 1000);
-            if (!isPrimaryHalf(cx, cy)) continue;
+            if (!isPrimaryHalf(cx)) continue;
             clusterCenters.push(new Vector(cx, cy));
             found = true;
             break;
@@ -232,7 +236,7 @@ function generateMirroredTwoPlayerEntities(
 
     function tryPlaceRockPair(x: number, y: number, size: number): boolean {
         if (rocksPlaced >= mirroredRockTarget) return false;
-        if (!isPrimaryHalf(x, y) || !isWithinBounds(x, y, 300)) return false;
+        if (!isPrimaryHalf(x) || !isWithinBounds(x, y, 300)) return false;
         if (isNearSpawnZone(x, y)) return false;
 
         const mirrored = mirrorPos(x, y);
@@ -262,7 +266,6 @@ function generateMirroredTwoPlayerEntities(
 
     // ---- Wells (mirrored neutral economy) ----
     let nextWellId = 0;
-    let wellsPlaced = 0;
     const mirroredWellTarget = wellCount - (wellCount % 2);
     const placedWells: Vector[] = [];
 
@@ -293,31 +296,40 @@ function generateMirroredTwoPlayerEntities(
             well: createDefaultWellComponent()
         };
         entities[id] = well;
-        placedWells.push(pos);
     }
 
     function tryPlaceWellPair(x: number, y: number): boolean {
-        if (wellsPlaced >= mirroredWellTarget) return false;
-        if (!isPrimaryHalf(x, y)) return false;
+        if (placedWells.length >= mirroredWellTarget) return false;
+        if (!isPrimaryHalf(x)) return false;
 
         const pos = new Vector(x, y);
         const mirrored = mirrorPos(x, y);
-        if (Math.abs(mirrored.x - x) < 0.1 && Math.abs(mirrored.y - y) < 0.1) return false;
+        if (pos.dist(mirrored) < 400) return false;
         if (!canPlaceWell(pos) || !canPlaceWell(mirrored)) return false;
 
-        addWell(pos);
-        addWell(mirrored);
-        wellsPlaced += 2;
+        placedWells.push(pos, mirrored);
         return true;
     }
 
     let wellAttempts = 0;
-    while (wellsPlaced < mirroredWellTarget && wellAttempts < mirroredWellTarget * 50) {
+    while (placedWells.length < mirroredWellTarget && wellAttempts < mirroredWellTarget * 50) {
         wellAttempts++;
         const x = 500 + Math.random() * (centerX - 550);
         const y = 500 + Math.random() * (mapHeight - 1000);
         tryPlaceWellPair(x, y);
     }
+
+    // Two unlucky pairs can leave no room for the third on a dense small
+    // map. Fall back to equally spaced rows, still mirrored and 400+ apart.
+    if (placedWells.length < mirroredWellTarget) {
+        placedWells.length = 0;
+        const rows = mirroredWellTarget / 2;
+        for (let i = 0; i < rows; i++) {
+            const y = rows === 1 ? centerY : 500 + i * (mapHeight - 1000) / (rows - 1);
+            tryPlaceWellPair(mapWidth * 0.35, y);
+        }
+    }
+    placedWells.forEach(addWell);
 
     if (wellCount % 2 === 1) {
         const centerWell = new Vector(centerX, centerY);
