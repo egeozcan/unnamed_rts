@@ -59,14 +59,14 @@ describe('Tidebound command', () => {
     });
 
     it.each([
-        ['crosswind', ['power', 'refinery', 'barracks', 'factory'], 'skipper'],
+        ['crosswind', ['power', 'refinery', 'barracks', 'factory', 'factory'], 'skipper'],
         ['anchorage', ['power', 'refinery', 'barracks', 'turret'], 'tuner'],
-        ['high_tide', ['power', 'refinery', 'refinery', 'barracks'], 'needle']
+        ['high_tide', ['power', 'refinery', 'barracks', 'factory', 'tech', 'airforce_command'], 'needle']
     ] as const)('plays the %s opening through the reducer', (id, opening, signature) => {
         withSeededRandom(321, () => {
             let state = game(id, [createTestResource({ x: 750, y: 525, hp: 10000 })]);
             const placed: string[] = [];
-            while (state.tick < 3800) {
+            while (state.tick < 6000) {
                 for (const action of computeAiActionsForPlayer(state, 3)) {
                     const next = update(state, action);
                     if (action.type === 'PLACE_BUILDING') {
@@ -78,7 +78,7 @@ describe('Tidebound command', () => {
                 }
                 state = update(state, { type: 'TICK' });
             }
-            expect(placed.slice(0, 4)).toEqual(opening);
+            expect(placed.slice(0, opening.length)).toEqual(opening);
             expect(Object.values(state.entities).some(u => u.owner === 3 && u.key === signature)).toBe(true);
         });
     });

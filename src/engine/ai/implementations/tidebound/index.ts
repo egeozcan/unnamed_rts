@@ -64,4 +64,4 @@ export const crosswind = commanderAI('crosswind', 'Crosswind',
 export const anchorage = commanderAI('anchorage', 'Anchorage',
     'Holds a Tuner line and advances with screened Chime mortars.');
 export const highTide = commanderAI('high_tide', 'High Tide',
-    'Opens with two refineries to fund Breakers and Petrel strikes.');
+    'Rushes technology for Breakers and Petrel strikes before a second refinery.');

@@ -22,8 +22,8 @@ export const plans: Record<Commander, Opening> = {
         collectors: 2, attackGroup: 13, screenLimit: hulls => 3 + Math.floor(hulls / 2)
     },
     high_tide: {
-        opening: ['power', 'refinery', 'refinery', 'barracks', 'airforce_command', 'factory', 'tech', 'sam_site', 'turret'],
-        collectors: 3, attackGroup: 13, screenLimit: hulls => 2 + Math.floor(hulls / 3)
+        opening: ['power', 'refinery', 'barracks', 'factory', 'tech', 'airforce_command', 'refinery', 'sam_site', 'turret'],
+        collectors: 3, attackGroup: 10, screenLimit: hulls => 1 + Math.floor(hulls / 3)
     }
 };
 

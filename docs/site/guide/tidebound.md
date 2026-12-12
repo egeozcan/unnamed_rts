@@ -38,7 +38,7 @@ Only your own units with a Wake bar can benefit. Tuners and Dredgers carry no ch
 | --- | --- | --- |
 | Crosswind | Early crews and fast raiders on your ore route | Guard the route with cheap screens. Let them absorb the gold volleys before committing armor. |
 | Anchorage | A Tuner behind a stationary line, then Chimes | Target the fork marker first. Spread out against splash or raid a different approach while the line is parked. |
-| High Tide | Two early Refineries, armored **Breakers** and **Petrel** gliders | Disrupt deliveries early. Keep ranged units moving away from Breakers and cover them with anti-air fire. |
+| High Tide | Fast tech before the second Refinery, armored **Breakers** and **Petrel** gliders | Disrupt deliveries early. Keep ranged units moving away from Breakers and cover them with anti-air fire. |
 
 With a **Tech Center**, try a **Lancer** ambush against an exposed Tuner. Withdraw after the opening shot. A Lancer takes time to fire again, and a fast escort can close the gap.
 
