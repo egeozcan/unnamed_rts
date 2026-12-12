@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { INITIAL_STATE, createPlayerState } from '../../src/engine/reducer';
 import { type GameState, type SkirmishConfig, PLAYER_COLORS, DENSITY_SETTINGS } from '../../src/engine/types';
 import { getStartingPositions, generateMap } from '../../src/game-utils';
+import { isWell } from '../../src/engine/type-guards.js';
 import { withSeededRandom } from '../../src/scripts/seeds';
 import { createStartingBase } from '../../src/engine/starting-base';
 
@@ -172,7 +173,7 @@ describe('Skirmish Configuration', () => {
             const config = createSkirmishConfig(2, 'small');
             for (let seed = 0; seed < 16; seed++) {
                 const map = withSeededRandom(seed, () => generateMap({ ...config, resourceDensity: 'high' }));
-                const wells = Object.values(map.entities).filter(e => e.type === 'WELL');
+                const wells = Object.values(map.entities).filter(isWell);
                 expect(wells).toHaveLength(6);
                 for (const [i, well] of wells.entries()) {
                     for (const other of wells.slice(i + 1)) expect(well.pos.dist(other.pos)).toBeGreaterThanOrEqual(400);

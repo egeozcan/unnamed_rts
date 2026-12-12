@@ -41,3 +41,22 @@ Only your own units with a Wake bar can benefit. Tuners and Dredgers carry no ch
 | High Tide | Two early Refineries, armored **Breakers** and **Petrel** gliders | Disrupt deliveries early. Keep ranged units moving away from Breakers and cover them with anti-air fire. |
 
 With a **Tech Center**, try a **Lancer** ambush against an exposed Tuner. Withdraw after the opening shot. A Lancer takes time to fire again, and a fast escort can close the gap.
+
+## Fleet roster
+
+Select a portrait for stats, build requirements and counters.
+
+<nav class="rts-index" aria-label="Tidebound units">
+  <a class="rts-tile" href="../units/infantry.html#skipper"><img src="/img/cameos/skipper.png" loading="lazy" alt=""><b>Skipper</b><span>Screen</span></a>
+  <a class="rts-tile" href="../units/infantry.html#needle"><img src="/img/cameos/needle.png" loading="lazy" alt=""><b>Needle</b><span>Anti-armor</span></a>
+  <a class="rts-tile" href="../units/infantry.html#censer"><img src="/img/cameos/censer.png" loading="lazy" alt=""><b>Censer</b><span>Splash</span></a>
+  <a class="rts-tile" href="../units/infantry.html#tuner"><img src="/img/cameos/tuner.png" loading="lazy" alt=""><b>Tuner</b><span>Beacon</span></a>
+  <a class="rts-tile" href="../units/infantry.html#lancer"><img src="/img/cameos/lancer.png" loading="lazy" alt=""><b>Lancer</b><span>Ambush</span></a>
+  <a class="rts-tile" href="../units/vehicles.html#dredger"><img src="/img/cameos/dredger.png" loading="lazy" alt=""><b>Dredger</b><span>Ore</span></a>
+  <a class="rts-tile" href="../units/vehicles.html#skipjack"><img src="/img/cameos/skipjack.png" loading="lazy" alt=""><b>Skipjack</b><span>Raider</span></a>
+  <a class="rts-tile" href="../units/vehicles.html#manta"><img src="/img/cameos/manta.png" loading="lazy" alt=""><b>Manta</b><span>Front line</span></a>
+  <a class="rts-tile" href="../units/vehicles.html#veil"><img src="/img/cameos/veil.png" loading="lazy" alt=""><b>Veil</b><span>Air defense</span></a>
+  <a class="rts-tile" href="../units/vehicles.html#breaker"><img src="/img/cameos/breaker.png" loading="lazy" alt=""><b>Breaker</b><span>Breacher</span></a>
+  <a class="rts-tile" href="../units/vehicles.html#chime"><img src="/img/cameos/chime.png" loading="lazy" alt=""><b>Chime</b><span>Siege</span></a>
+  <a class="rts-tile" href="../units/aircraft.html#petrel"><img src="/img/cameos/petrel.png" loading="lazy" alt=""><b>Petrel</b><span>Glider</span></a>
+</nav>

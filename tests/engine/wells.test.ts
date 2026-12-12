@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { isResource } from '../../src/engine/type-guards.js';
 import { withSeededRandom } from '../../src/scripts/seeds.js';
 import { update, INITIAL_STATE } from '../../src/engine/reducer.js';
 import { createTestWell, createTestResource, createTestBuilding, createTestCombatUnit, addEntityToState, addEntitiesToState, resetTestEntityCounter } from '../../src/engine/test-utils.js';
@@ -37,7 +38,7 @@ describe('Ore Wells', () => {
             const state = addEntityToState(baseState, well);
             const offsets = Array.from({ length: 16 }, (_, seed) => withSeededRandom(seed, () => {
                 const next = update(state, { type: 'TICK' });
-                const ore = Object.values(next.entities).find(e => e.type === 'RESOURCE')!;
+                const ore = Object.values(next.entities).find(isResource)!;
                 return ore.pos.x - well.pos.x;
             }));
             expect(Math.min(...offsets)).toBeLessThan(0);

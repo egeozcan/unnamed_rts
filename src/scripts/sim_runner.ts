@@ -1,8 +1,8 @@
-import { type GameState, type PlayerState, type Action, type SkirmishConfig } from '../engine/types.js';
+import { type GameState, type PlayerState, type SkirmishConfig } from '../engine/types.js';
 import { INITIAL_STATE, update, createPlayerState } from '../engine/reducer.js';
 import { createStartingBase } from '../engine/starting-base.js';
 import { getAIFaction, computeAiActions, resetAIState, resetAIImplementations } from '../engine/ai/index.js';
-import { createEntityCache } from '../engine/perf.js';
+import { runAiTick } from '../engine/ai/turn.js';
 import { generateMap, getStartingPositions } from '../game-utils.js';
 import { calculatePlayerScores, clearScoreCache } from '../engine/scores.js';
 
@@ -67,9 +67,6 @@ export function runGame(
     const playerIds = Object.keys(state.players).map(s => parseInt(s, 10));
     const lateArmy: GameResult['lateArmy'] = {};
     const aiPlayerIds = playerIds.filter(pid => state.players[pid]?.isAi);
-    const actionListsByPlayer: (Action[] | null)[] = new Array(playerIds.length).fill(null);
-    const activeIndices: number[] = new Array(playerIds.length).fill(-1);
-
     // Start every game from a clean slate. resetAIState only clears the shared
     // core AI state; several implementations (aurora_sovereign, engineer_conyard_rush,
     // saboteur_circus, sentinel_opportunist) keep extra module-level runtime state
@@ -86,40 +83,10 @@ export function runGame(
                     state = update(state, action);
                 }
             }
+            state = update(state, { type: 'TICK' });
         } else {
-            const sharedEntityCache = createEntityCache(state.entities);
-            let activeCount = 0;
-            for (let i = 0; i < playerIds.length; i++) {
-                const pid = playerIds[i];
-                if (!state.players[pid]?.isAi) {
-                    actionListsByPlayer[i] = null;
-                    continue;
-                }
-                actionListsByPlayer[i] = computeAiActions(state, pid, sharedEntityCache);
-                activeIndices[activeCount++] = i;
-            }
-
-            if (activeCount > 0) {
-                const startOffset = (gameIndex + t) % activeCount;
-                let maxActions = 0;
-                for (let i = 0; i < activeCount; i++) {
-                    const actionList = actionListsByPlayer[activeIndices[i]];
-                    const count = actionList ? actionList.length : 0;
-                    if (count > maxActions) maxActions = count;
-                }
-
-                for (let actionIndex = 0; actionIndex < maxActions; actionIndex++) {
-                    for (let i = 0; i < activeCount; i++) {
-                        const orderedActiveIndex = (startOffset + i) % activeCount;
-                        const actions = actionListsByPlayer[activeIndices[orderedActiveIndex]];
-                        if (!actions || actionIndex >= actions.length) continue;
-                        state = update(state, actions[actionIndex]);
-                    }
-                }
-            }
+            state = runAiTick(state, aiPlayerIds, gameIndex);
         }
-
-        state = update(state, { type: 'TICK' });
 
         if (state.tick >= 10000 && (state.tick - 10000) % 600 === 0) {
             for (const id in state.entities) {

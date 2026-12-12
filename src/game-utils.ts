@@ -267,13 +267,14 @@ function generateMirroredTwoPlayerEntities(
     // ---- Wells (mirrored neutral economy) ----
     let nextWellId = 0;
     const mirroredWellTarget = wellCount - (wellCount % 2);
+    const minWellSpacing = 400;
     const placedWells: Vector[] = [];
 
     function canPlaceWell(pos: Vector): boolean {
         if (!isWithinBounds(pos.x, pos.y, 500)) return false;
         if (isNearSpawnZone(pos.x, pos.y)) return false;
         for (const existing of placedWells) {
-            if (pos.dist(existing) < 400) return false;
+            if (pos.dist(existing) < minWellSpacing) return false;
         }
         return true;
     }
@@ -304,7 +305,7 @@ function generateMirroredTwoPlayerEntities(
 
         const pos = new Vector(x, y);
         const mirrored = mirrorPos(x, y);
-        if (pos.dist(mirrored) < 400) return false;
+        if (pos.dist(mirrored) < minWellSpacing) return false;
         if (!canPlaceWell(pos) || !canPlaceWell(mirrored)) return false;
 
         placedWells.push(pos, mirrored);

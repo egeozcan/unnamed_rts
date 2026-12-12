@@ -242,6 +242,28 @@ describe('Tidebound command', () => {
         expect(update(next, { type: 'TICK' }).entities.screen.hp).toBeGreaterThan(guard.hp);
     });
 
+    it('limits emergency crew purchases to one reinforcement per intruder', () => {
+        const threat = createTestCombatUnit({ owner: 5, key: 'rifle', x: 700 });
+        const crew = Array.from({ length: 3 }, () => createTestCombatUnit({ owner: 3, key: 'skipper' }));
+        const buy = (n: number) => production(decide(game('crosswind', [...factories(), threat, ...crew.slice(0, n)])));
+        expect(buy(2)).toContain('censer');
+        expect(buy(3)).not.toContain('censer');
+    });
+
+    it('saves for the first Petrel unless hostile aircraft require an immediate screen', () => {
+        const opening = [...factories(), createTestBuilding({ owner: 3, key: 'power' }),
+            createTestBuilding({ owner: 3, key: 'tech' }),
+            createTestBuilding({ owner: 3, key: 'refinery' }),
+            createTestBuilding({ owner: 3, key: 'airforce_command' })];
+        function buy(enemy: Entity[]) {
+            const state = game('high_tide', [...opening, ...enemy]);
+            const player = { ...state.players[3], credits: 550 };
+            return production(decide({ ...state, players: { ...state.players, 3: player } }));
+        }
+        expect(buy([])).toEqual([]);
+        expect(buy([createTestCombatUnit({ owner: 5, key: 'heli', x: 2400 })])).toContain('veil');
+    });
+
     it('High Tide saves for a Breaker after a Petrel joins the fleet', () => {
         const state = game('high_tide', [...factories(),
             createTestHarvester({ owner: 3, key: 'dredger' }),

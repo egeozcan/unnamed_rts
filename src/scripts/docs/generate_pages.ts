@@ -264,8 +264,8 @@ function unitCard(key: string, u: Unit, all: [string, Unit][], poolLabel: string
     if (!c && u.weaponType !== 'heal' && !raw.explosionDamage && !cons.some(x => x.includes('Cannot attack'))) cons.push('Unarmed');
     if (pct(x => x.hp) >= 0.8) pros.push(`Tough for ${poolLabel} (${u.hp} HP)`);
     if (pct(x => x.hp) <= 0.2) cons.push(`Fragile (${u.hp} HP)`);
-    if (pct(x => x.speed) >= 0.85) pros.push(`Fast (${num(u.speed)})`);
-    if (pct(x => x.speed) <= 0.2) cons.push(`Slow (${num(u.speed)})`);
+    if (pct(x => x.speed) >= 0.85) pros.push(`Fast (${String(u.speed)})`);
+    if (pct(x => x.speed) <= 0.2) cons.push(`Slow (${String(u.speed)})`);
     if (pct(x => x.cost) <= 0.2) pros.push(`Cheap (${u.cost})`);
     if (pct(x => x.cost) >= 0.85) cons.push(`Expensive (${u.cost})`);
     if (u.prerequisites.includes('tech')) cons.push('Needs a <b>Tech Center</b>');
@@ -282,7 +282,7 @@ function unitCard(key: string, u: Unit, all: [string, Unit][], poolLabel: string
     const stats = [
         statCell('Cost', `${u.cost}`, 'Credits'),
         statCell('HP', `${u.hp}`),
-        statCell('Speed', num(u.speed)),
+        statCell('Speed', String(u.speed)),
         statCell('Sight', `${u.sightRange}`),
         ...(c && !c.burst ? [
             statCell('DPS', num(Math.round(c.dps * 10) / 10), `${u.damage} damage every ${u.rate} ticks`),
@@ -344,7 +344,7 @@ function unitPage(spec: UnitPageSpec): string {
     const index = all.map(([k, u]) => `<a class="rts-tile" href="#${k}">${img('cameos', k)}<b>${esc(u.name)}</b><span>${esc(unitFaction(k))} · ${u.cost}</span></a>`).join('');
     const rows = all.map(([k, u]) => {
         const c = combatOf(k, u);
-        return `<tr><td><a href="#${k}">${esc(u.name)}</a></td><td>${esc(unitFaction(k))}</td><td>${u.cost}</td><td>${u.hp}</td><td>${num(u.speed)}</td>`
+        return `<tr><td><a href="#${k}">${esc(u.name)}</a></td><td>${esc(unitFaction(k))}</td><td>${u.cost}</td><td>${u.hp}</td><td>${String(u.speed)}</td>`
             + `<td>${c && !c.burst ? num(Math.round(c.dps)) : '–'}</td><td>${c && !c.burst || u.weaponType === 'heal' ? u.range : '–'}</td>`
             + `<td>${u.prerequisites.map(nameOf).join(' + ')}</td></tr>`;
     }).join('');

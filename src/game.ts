@@ -1,5 +1,5 @@
 import { INITIAL_STATE, update, createPlayerState } from './engine/reducer.js';
-import { type GameState, Vector, type EntityId, type Entity, type SkirmishConfig, PLAYER_COLORS, type Action, type BuildingEntity, type HarvesterUnit, type CombatUnit, type AirUnit, type PlayerState } from './engine/types.js';
+import { type GameState, Vector, type EntityId, type Entity, type SkirmishConfig, PLAYER_COLORS, type BuildingEntity, type HarvesterUnit, type CombatUnit, type AirUnit, type PlayerState } from './engine/types.js';
 import { initPathfindingWorker } from './engine/utils.js';
 import { rebuildSpatialGrid } from './engine/spatial.js';
 
@@ -19,14 +19,14 @@ import { shouldRunCadencedUpdate } from './ui/cadence.js';
 import { initBirdsEye, renderBirdsEye, setBirdsEyeClickHandler, setBirdsEyeCloseHandler } from './ui/birdsEyeView.js';
 import { initPauseMenu, showPauseMenu, hidePauseMenu, isHelpVisible, showHelp, closeHelp } from './ui/pause-menu.js';
 import { initInput, clampCamera, getInputState, getDragSelection, getMiddleMouseScrollOrigin, handleCameraInput, handleZoomInput, getMinZoom, getWheelMode, setWheelMode, type WheelMode } from './input/index.js';
-import { computeAiActions, getAIImplementationOptions, resetAIState, resetAIImplementations, DEFAULT_AI_IMPLEMENTATION_ID } from './engine/ai/index.js';
+import { getAIImplementationOptions, resetAIState, resetAIImplementations, DEFAULT_AI_IMPLEMENTATION_ID } from './engine/ai/index.js';
 import { RULES, isUnitData } from './data/schemas/index.js';
 import { isUnit, isBuilding, isHarvester, isInductionRig, isWell } from './engine/type-guards.js';
 import { isAirUnit } from './engine/entity-helpers.js';
 import { isGarrisonableTransport, isInfantryUnit, isTransportedUnit } from './engine/transport.js';
 import { pickEntityAt, isHiddenByFog } from './engine/picking.js';
 import { createFogGrid } from './engine/reducers/fog.js';
-import { createEntityCache } from './engine/perf.js';
+import { runAiFrame } from './engine/ai/turn.js';
 import { applySkirmishSettingsToUI, collectSkirmishSettingsFromUI, loadSkirmishSettingsFromStorage, saveSkirmishSettingsToStorage } from './skirmish/persistence.js';
 import { getStartingPositions as getStartingPositionsForMap, generateMap as generateSkirmishMap, validateSkirmishConfig, saveRematchConfig, takeRematchConfig } from './game-utils.js';
 import { renderEndResults, showEndScreen } from './ui/end-screen.js';
@@ -191,49 +191,6 @@ function buildFrameTimingSummary(): FrameTimingSummary {
         uiMs: summarizeRollingTiming(uiTimingWindow),
         frameMs: summarizeRollingTiming(frameTimingWindow)
     };
-}
-
-function applyAiActionsForTick(state: GameState): GameState {
-    const aiPlayerIds = Object.keys(state.players)
-        .map(Number)
-        .filter(pid => state.players[pid]?.isAi);
-
-    if (aiPlayerIds.length === 0) {
-        return state;
-    }
-
-    const sharedEntityCache = createEntityCache(state.entities);
-    const actionListsByPlayer = new Map<number, Action[]>();
-    for (const pid of aiPlayerIds) {
-        actionListsByPlayer.set(pid, computeAiActions(state, pid, sharedEntityCache));
-    }
-
-    const activePlayerIds = aiPlayerIds.filter(pid => (actionListsByPlayer.get(pid)?.length ?? 0) > 0);
-    if (activePlayerIds.length === 0) {
-        return state;
-    }
-
-    const startIdx = state.tick % activePlayerIds.length;
-    const orderedPlayerIds = activePlayerIds
-        .slice(startIdx)
-        .concat(activePlayerIds.slice(0, startIdx));
-
-    let maxActions = 0;
-    for (const pid of orderedPlayerIds) {
-        const count = actionListsByPlayer.get(pid)?.length ?? 0;
-        if (count > maxActions) maxActions = count;
-    }
-
-    let nextState = state;
-    for (let actionIndex = 0; actionIndex < maxActions; actionIndex++) {
-        for (const pid of orderedPlayerIds) {
-            const playerActions = actionListsByPlayer.get(pid);
-            if (!playerActions || actionIndex >= playerActions.length) continue;
-            nextState = update(nextState, playerActions[actionIndex]);
-        }
-    }
-
-    return nextState;
 }
 
 function setGameSpeed(speed: GameSpeed) {
@@ -1521,12 +1478,7 @@ function gameLoop(timestamp: number = 0) {
         // Determine how many ticks to run based on speed setting
         const ticksToRun = TICKS_PER_GAME_SPEED[gameSpeed];
 
-        for (let t = 0; t < ticksToRun && currentState.running; t++) {
-            if (t > 0 && performance.now() - simStartMs > SIM_FRAME_BUDGET_MS) break;
-            currentState = applyAiActionsForTick(currentState);
-
-            currentState = update(currentState, { type: 'TICK' });
-        }
+        currentState = runAiFrame(currentState, ticksToRun, () => performance.now() - simStartMs <= SIM_FRAME_BUDGET_MS);
     }
     const simMs = performance.now() - simStartMs;
     // Ticks don't advance (game over, debug freeze): throttle the cadenced UI on time alone
