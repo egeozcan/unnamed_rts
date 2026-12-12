@@ -877,7 +877,7 @@ export function updateUnit(
                     }
                     return { entity: updatedHarv, projectile: result.projectile, creditsEarned: result.creditsEarned, resourceDamage: result.resourceDamage };
                 } else {
-                    const movedHarv = moveToward(harvester, target.pos, entityList) as HarvesterUnit;
+                    const movedHarv = moveToward(harvester, target.pos, entityList);
                     return { entity: movedHarv, projectile: result.projectile, creditsEarned: result.creditsEarned, resourceDamage: result.resourceDamage };
                 }
             } else {
@@ -895,7 +895,7 @@ export function updateUnit(
 
         // Handle harvester manual move target
         if (result.entity.movement.moveTarget) {
-            let nextEntity = moveToward(result.entity, result.entity.movement.moveTarget, entityList) as HarvesterUnit;
+            let nextEntity = moveToward(result.entity, result.entity.movement.moveTarget, entityList);
 
             const clearDistance = 30;
             const harvesterFleeTimeout = 40;

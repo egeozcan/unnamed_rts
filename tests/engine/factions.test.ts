@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RULES, RulesSchema, type Rules } from '../../src/data/schemas';
+import { computeAiActionsForPlayer } from '../../src/engine/ai/controller';
 import { getAIImplementationOptions, registerAIImplementation } from '../../src/engine/ai/registry';
 import { factionIds, getFaction, isRosterItem, resolveFactionId } from '../../src/engine/factions';
 import { createEntity } from '../../src/engine/reducers/helpers';
@@ -29,6 +30,10 @@ describe('faction catalogue', () => {
         ['unknown', r => r.meta.factions.port.units.push('unknown')],
         ['wrong collector', r => { r.meta.factions.port.collector = 'harvester'; }],
         ['hidden structure', r => r.meta.factions.port.buildings.push('conyard')],
+        ['inherited building', r => r.meta.factions.port.buildings.push('constructor')],
+        ['invalid aircraft producer', r => { r.productionBuildings.air = ['factory']; }],
+        ['missing pads', r => { delete r.buildings.airforce_command.landingSlots; }],
+        ['extra unknown producer', r => r.productionBuildings.vehicle.push('unknown')],
         ['cycle', r => r.buildings.power.prerequisites.push('refinery')],
         ['missing producer', r => { r.productionBuildings.vehicle = ['nonexistent']; }],
     ])('rejects %s', (_, mutate) => {
@@ -81,8 +86,7 @@ it('runs arrival deployment through the same TICK action in headless games', () 
     expect(deployed).toBe(true);
 });
 
-it('drops stale actors after ownership changes and keeps legitimate targets and orders', async () => {
-    const { computeAiActionsForPlayer } = await import('../../src/engine/ai/controller');
+it('drops stale actors after ownership changes and keeps legitimate targets and orders', () => {
     const id = 'ownership_probe';
     registerAIImplementation({
         id, name: id, computeActions: () => [
@@ -95,6 +99,8 @@ it('drops stale actors after ownership changes and keeps legitimate targets and 
         ]
     });
     const state = createGameState(id, id, 'easy', 'small', 'medium', 'medium');
+    const practice = { ...state, players: { ...state.players, 0: { ...state.players[0], difficulty: 'dummy' as const } } };
+    expect(computeAiActionsForPlayer(practice, 0)).toEqual([]);
     expect(computeAiActionsForPlayer(state, 0)).toEqual([
         { type: 'COMMAND_ATTACK', payload: { unitIds: ['harv_p0'], targetId: 'cy_p1' } }
     ]);

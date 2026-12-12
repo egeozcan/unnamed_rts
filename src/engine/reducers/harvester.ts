@@ -81,9 +81,10 @@ export function updateHarvesterBehavior(
         }
         // Otherwise, fall through to generic move logic (allow fleeing with low cargo)
     }
-    // 1. If full, return to refinery
-    else if (nextEntity.harvester.cargo >= capacity) {
-        nextEntity = handleFullCargo(nextEntity, allEntities, entityList, mapConfig, spatialGrid, refineryOwners);
+    // Honor an explicit refinery order even if a partial load could still gather nearby ore.
+    else if (nextEntity.harvester.cargo >= capacity ||
+        (nextEntity.harvester.cargo > 0 && nextEntity.harvester.baseTargetId)) {
+        nextEntity = returnToRefinery(nextEntity, allEntities, entityList, mapConfig, spatialGrid, refineryOwners);
         if (nextEntity.harvester.cargo === 0) {
             creditsEarned = Math.floor(harvester.harvester.cargo);
             // Unloaded: back to automatic harvesting, even after a player's move order
@@ -97,16 +98,15 @@ export function updateHarvesterBehavior(
         const result = handleGathering(nextEntity, allEntities, entityList, currentTick, harvesterCounts, spatialGrid, refineryOwners);
         nextEntity = result.entity;
         resourceDamage = result.resourceDamage;
-        creditsEarned = result.creditsEarned;
     }
 
     return { entity: nextEntity, projectile, creditsEarned, resourceDamage };
 }
 
 /**
- * Handle harvester returning to refinery with full cargo
+ * Handle harvester returning to a refinery
  */
-function handleFullCargo(
+function returnToRefinery(
     harvester: HarvesterUnit,
     allEntities: Record<EntityId, Entity>,
     entityList: Entity[],
@@ -180,7 +180,7 @@ function handleFullCargo(
                     Math.max(0, Math.min(mapConfig.height - 1, rawApproachPos.y))
                 );
                 if (nextHarvester.pos.dist(approachPos) > 25) {
-                    return moveToward(nextHarvester, approachPos, entityList, true) as HarvesterUnit;
+                    return moveToward(nextHarvester, approachPos, entityList, true);
                 }
             }
 
@@ -234,7 +234,7 @@ function handleFullCargo(
             } else {
                 // Move toward dock
                 const skipWhiskers = ourDist < 80;
-                return moveToward(nextHarvester, dockPos, entityList, skipWhiskers) as HarvesterUnit;
+                return moveToward(nextHarvester, dockPos, entityList, skipWhiskers);
             }
         } else {
             return {
@@ -258,11 +258,10 @@ function handleGathering(
     harvesterCounts?: Record<EntityId, number>,
     spatialGrid?: ReturnType<typeof getSpatialGrid>,
     refineryOwners?: ReadonlySet<number>
-): { entity: HarvesterUnit, resourceDamage: { id: string, amount: number } | null, creditsEarned: number } {
+): { entity: HarvesterUnit, resourceDamage: { id: string, amount: number } | null } {
 
     let nextHarvester = harvester;
     let resourceDamage: { id: string, amount: number } | null = null;
-    let creditsEarned = 0;
     const grid = spatialGrid || getSpatialGrid();
 
     // Only skip resource finding if manualMode is explicitly true
@@ -333,37 +332,12 @@ function handleGathering(
                 };
                 // Move toward the refinery dock
                 const dockPos = bestRef.pos.add(new Vector(0, 100));
-                nextHarvester = moveToward(nextHarvester, dockPos, entityList) as HarvesterUnit;
-            }
-        }
-        // If we have baseTargetId set (from previous tick or above), move toward it
-        else if (nextHarvester.harvester.cargo > 0 && nextHarvester.harvester.baseTargetId) {
-            const ref = allEntities[nextHarvester.harvester.baseTargetId];
-            if (ref && ref.key === 'refinery' && ref.owner === nextHarvester.owner && !ref.dead) {
-                const dockPos = ref.pos.add(new Vector(0, 100));
-                const dist = nextHarvester.pos.dist(dockPos);
-                if (dist < 20) {
-                    // At dock - unload and earn credits for partial cargo
-                    creditsEarned = Math.floor(nextHarvester.harvester.cargo);
-                    nextHarvester = {
-                        ...nextHarvester,
-                        harvester: { ...nextHarvester.harvester, cargo: 0, baseTargetId: null }
-                    };
-                } else {
-                    // Move toward dock
-                    nextHarvester = moveToward(nextHarvester, dockPos, entityList) as HarvesterUnit;
-                }
-            } else {
-                // Refinery destroyed - clear target
-                nextHarvester = {
-                    ...nextHarvester,
-                    harvester: { ...nextHarvester.harvester, baseTargetId: null }
-                };
+                nextHarvester = moveToward(nextHarvester, dockPos, entityList);
             }
         }
     }
 
-    return { entity: nextHarvester, resourceDamage, creditsEarned };
+    return { entity: nextHarvester, resourceDamage };
 }
 
 /**
@@ -671,7 +645,7 @@ function handleMoveToOre(
     }
 
     // Normal movement toward ore
-    let nextEntity = moveToward(harvester, ore.pos, entityList) as HarvesterUnit;
+    let nextEntity = moveToward(harvester, ore.pos, entityList);
 
     if (madeProgress) {
         nextEntity = {

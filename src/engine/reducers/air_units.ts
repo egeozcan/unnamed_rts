@@ -62,7 +62,7 @@ export function updateAirUnitState(
                         nextEntity = updateAirUnit(nextEntity, { state: 'attacking' });
                     } else {
                         // Move toward target
-                        nextEntity = moveToward(nextEntity, target.pos, entityList) as AirUnit;
+                        nextEntity = moveToward(nextEntity, target.pos, entityList);
                     }
                 } else {
                     // Target dead or gone, return to base
@@ -120,7 +120,7 @@ export function updateAirUnitState(
             if (homeBase && !homeBase.dead && homeBase.owner === entity.owner && isAirBase(homeBase)) {
                 const dist = entity.pos.dist(homeBase.pos);
                 if (dist < 50) return dockAtBase(entity, homeBase, allEntities);
-                nextEntity = moveToward(nextEntity, homeBase.pos, entityList) as AirUnit;
+                nextEntity = moveToward(nextEntity, homeBase.pos, entityList);
             } else {
                 // Base destroyed - find a new base
                 nextEntity = findNewHomeBase(nextEntity, allEntities);

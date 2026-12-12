@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import { realpathSync } from 'node:fs';
 import { writeFileSync } from 'node:fs';
 import { getAIFaction, getAIImplementations } from '../engine/ai/registry.js';
 import { execFile } from 'child_process';
@@ -25,8 +27,7 @@ interface TournamentConfig {
     report?: string;
 }
 
-function parseArgs(): TournamentConfig {
-    const args = process.argv.slice(2);
+function parseArgs(args: string[]): TournamentConfig {
     const config: TournamentConfig = {
         gamesPerMatchup: 2, // 2 games per side per matchup (4 total for each pair)
         maxTicks: 40000,
@@ -69,8 +70,14 @@ function updateElo(ratingA: number, ratingB: number, scoreA: number): [number, n
     return [newRatingA, newRatingB];
 }
 
-async function main() {
-    const config = parseArgs();
+async function runChild(args: string[]) {
+    const { stdout } = await execFilePromise('npx', ['tsx', 'src/scripts/run_match.ts', ...args], { maxBuffer: 16 * 1024 * 1024 });
+    const lines = stdout.trim().split('\n');
+    return JSON.parse(lines[lines.length - 1]);
+}
+
+export async function runTournament(args: string[], runMatch = runChild) {
+    const config = parseArgs(args);
     const implementations = getAIImplementations().filter(ai => !config.ais || config.ais.includes(ai.id));
     const elos: Record<string, number> = {};
     const stats: Record<string, { wins: number, losses: number, draws: number }> = {};
@@ -121,15 +128,11 @@ async function main() {
 
                 tasks.push(async () => {
                     const cmdArgs = [
-                        'tsx', 'src/scripts/run_match.ts',
                         p0_ai, p1_ai, config.difficulty, config.mapSize,
                         String(config.maxTicks), String(g), String(effectiveSeed), String(mapIndex)
                     ];
                     try {
-                        // execFile (no shell) so AI ids can never be interpreted as shell syntax.
-                        const { stdout } = await execFilePromise('npx', cmdArgs, { maxBuffer: 16 * 1024 * 1024 });
-                        const lines = stdout.trim().split('\n');
-                        const result = JSON.parse(lines[lines.length - 1]);
+                        const result = await runMatch(cmdArgs);
                         results.push({ p0_ai, p1_ai, gameCounter: gc, turnIndex: g, result });
                     } catch (e) {
                         failures.push(`game ${gc} (${p0_ai} vs ${p1_ai})`);
@@ -234,4 +237,6 @@ async function main() {
     }
 }
 
-runCli(main);
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+    runCli(() => runTournament(process.argv.slice(2)));
+}

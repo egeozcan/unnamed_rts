@@ -45,6 +45,18 @@ describe('Faction-specific collectors', () => {
         expect(unit.harvester.cargo).toBe(50);
     });
 
+    it('delivers a partial load on command even beside a live ore field', () => {
+        const ore = createTestResource({ id: 'ore', x: 530, hp: 100 });
+        const ordered = update({
+            ...INITIAL_STATE, running: true,
+            entities: { base, enemyBase, collector: collector(0, 20), ore }
+        }, { type: 'COMMAND_ATTACK', payload: { unitIds: ['collector'], targetId: base.id } });
+        const delivered = update(ordered, { type: 'TICK' });
+        expect(delivered.players[0].credits - ordered.players[0].credits).toBe(20);
+        expect(delivered.entities.ore.hp).toBe(100);
+        expect(delivered.entities.collector).toMatchObject({ harvester: { cargo: 0, baseTargetId: null } });
+    });
+
     it('cannot pay twice for the same final load mined on a shared tick', () => {
         const ore = createTestResource({ id: 'ore', hp: 10 });
         const other = createTestHarvester({ id: 'other', owner: 1, x: 530 });

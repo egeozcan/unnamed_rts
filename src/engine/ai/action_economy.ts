@@ -1,5 +1,5 @@
 import { getFaction } from '../factions.js';
-import { isAirBase, isAirUnit } from '../entity-helpers.js';
+import { getAirPads } from '../reducers/production.js';
 import { isHarvester } from '../type-guards.js';
 import { type GameState, type Action, type Entity, type PlayerState, type BuildingEntity, Vector, type UnitEntity, type HarvesterUnit, type ResourceEntity } from '../types.js';
 import { type EntityCache } from '../perf.js';
@@ -819,14 +819,11 @@ export function handleEconomy(
         const hasAirforce = hasProductionBuildingFor('air', buildings);
         const airQueueEmpty = !player.queues.air.current;
 
-        // Flying strike aircraft keep a reservation for their return.
-        const totalSlots = buildings.reduce((slots, b) =>
-            slots + (isAirBase(b) && !b.dead ? b.airBase.slots.length : 0), 0);
-        const hasAvailableSlots = ownedUnits.filter(isAirUnit).length < totalSlots;
+        const pads = hasAirforce && airQueueEmpty ? getAirPads(state.entities, playerId, player.queues.air) : null;
         const strikeKey = getFaction(player.factionId).units.find(key => RULES.units[key].ammo);
 
         // Lower threshold for harrier production (800 instead of 1500) to build air power faster
-        if (strikeKey && hasAirforce && airQueueEmpty && hasAvailableSlots && !isPanic && creditsRemaining > creditBuffer + 800) {
+        if (strikeKey && pads && pads.used < pads.total && !isPanic && creditsRemaining > creditBuffer + 800) {
             const harrierData = RULES.units[strikeKey];
             const harrierReqsMet = checkPrerequisites(strikeKey, buildings);
             const cost = harrierData?.cost || 0;

@@ -101,7 +101,7 @@ export const BuildingSchema = z.object({
   // Weapon inertia: turret traverse in degrees per tick; the weapon only fires once aimed (omit = instant)
   turretTurn: z.number().positive().optional(),
   // Air base fields
-  landingSlots: z.number().positive().optional(),
+  landingSlots: z.number().int().positive().optional(),
   reloadTicks: z.number().positive().optional(),
   // Service depot fields
   repairRadius: z.number().positive().optional(),
@@ -204,6 +204,12 @@ export const RulesSchema = z.object({
   weaponTargeting: z.record(z.string(), WeaponTargetingSchema).optional(),
 }).superRefine(({ meta, units, buildings, productionBuildings }, ctx) => {
   const claimed = new Set<string>();
+  const knownBuilding = (key: string) => Object.prototype.hasOwnProperty.call(buildings, key);
+  for (const [category, producers] of Object.entries(productionBuildings)) {
+    if (!ProductionCategorySchema.safeParse(category).success || !producers.every(knownBuilding)) {
+      ctx.addIssue({ code: 'custom', path: ['productionBuildings', category], message: 'Invalid producer list' });
+    }
+  }
   const issue = (message: string, ...path: string[]) =>
     ctx.addIssue({ code: 'custom', path: ['meta', 'factions', ...path], message });
   if (!meta.factions.default) issue('Missing default faction');
@@ -217,7 +223,7 @@ export const RulesSchema = z.object({
     for (let pass = 0; pass < faction.buildings.length; pass++) {
       const size = reachable.size;
       for (const key of faction.buildings) {
-        const data = buildings[key];
+        const data = knownBuilding(key) && buildings[key];
         if (data && !data.hidden && hasProducer('building') &&
             data.prerequisites.every(req => reachable.has(req))) reachable.add(key);
       }
@@ -232,12 +238,15 @@ export const RulesSchema = z.object({
     for (const key of faction.units) {
       if (claimed.has(key)) issue('Unit already assigned ' + key, id, 'units');
       claimed.add(key);
-      const data = units[key];
+      const data = Object.prototype.hasOwnProperty.call(units, key) && units[key];
       if (!data || buildings[key] || !hasProducer(data.type) ||
           data.prerequisites.some(req => !reachable.has(req))) {
         issue('Invalid or unreachable unit ' + key, id, 'units');
       } else if ((data.capacity && data.type !== 'vehicle') || (data.ammo && (data.type !== 'air' || !data.fly))) {
         issue('Invalid unit capabilities for ' + key, id, 'units');
+      } else if (data.ammo && (!reachable.has('airforce_command') ||
+          !productionBuildings.air.includes('airforce_command') || !buildings.airforce_command?.landingSlots)) {
+        issue('Missing docking facilities for ' + key, id, 'buildings');
       }
     }
   }

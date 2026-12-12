@@ -9,8 +9,9 @@ import { isDockedAircraftKey, isRosterItem } from '../factions';
 import { DebugEvents } from '../debug/events';
 
 /**
- * Docking aircraft reserve a pad even while flying. Ignore stale dock records in old saves.
- * Requests and tooltips include queued aircraft. Completion only counts living units.
+ * Requests and tooltips may queue against a stale slot in a loaded game.
+ * Before spawning, reserve a pad for every living aircraft, including any
+ * waiting for the air unit phase to repair its dock record or find a new base.
  */
 export function getAirPads(
     entities: Record<EntityId, Entity>, playerId: number,
@@ -24,7 +25,7 @@ export function getAirPads(
         if (isAirBase(entity)) {
             total += entity.airBase.slots.length;
         } else if (isAirUnit(entity)) {
-            if (entity.airUnit.state === 'docked' && entity.airUnit.homeBaseId) {
+            if (airQueue && entity.airUnit.state === 'docked' && entity.airUnit.homeBaseId) {
                 const home = entities[entity.airUnit.homeBaseId];
                 if (!home || home.dead || home.owner !== playerId || !isAirBase(home) || !home.airBase.slots.includes(id)) continue;
             }

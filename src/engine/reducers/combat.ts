@@ -177,7 +177,7 @@ export function updateCombatUnitBehavior(
         }
     } else if (nextEntity.movement.moveTarget) {
         // No target, just moving (regular move or attack-move in progress)
-        nextEntity = moveToward(nextEntity, nextEntity.movement.moveTarget, entityList) as CombatUnit;
+        nextEntity = moveToward(nextEntity, nextEntity.movement.moveTarget, entityList);
         nextEntity = trackMoveProgress(nextEntity);
         const givenUp = isMoveHopeless(nextEntity);
         if (givenUp || nextEntity.pos.dist(nextEntity.movement.moveTarget!) < 10) {
@@ -245,7 +245,7 @@ export function updateCombatUnitBehavior(
         // Defensive stance: return to home position when idle
         const homePos = nextEntity.combat.stanceHomePos;
         if (nextEntity.pos.dist(homePos) > 20) {
-            nextEntity = moveToward(nextEntity, homePos, entityList) as CombatUnit;
+            nextEntity = moveToward(nextEntity, homePos, entityList);
         } else {
             // Close enough to home, clear it
             nextEntity = {
@@ -659,7 +659,7 @@ function handleCombatTarget(
             };
         }
 
-        return { entity: moveToward(unit, target.pos, entityList) as CombatUnit, projectile: null };
+        return { entity: moveToward(unit, target.pos, entityList), projectile: null };
     }
 
     // Check if this unit can actually attack the target type (air vs ground)
@@ -759,7 +759,7 @@ function handleCombatTarget(
             return { entity: nextUnit, projectile: null };
         } else {
             // Move to building
-            return { entity: moveToward(unit, target.pos, entityList) as CombatUnit, projectile: null };
+            return { entity: moveToward(unit, target.pos, entityList), projectile: null };
         }
     }
 
@@ -783,7 +783,7 @@ function handleCombatTarget(
                 return { entity: nextUnit, projectile: null };
             } else {
                 // Move to vehicle
-                return { entity: moveToward(unit, target.pos, entityList) as CombatUnit, projectile: null };
+                return { entity: moveToward(unit, target.pos, entityList), projectile: null };
             }
         }
     }
@@ -809,7 +809,7 @@ function handleCombatTarget(
         }
     } else {
         // Move toward target
-        nextUnit = moveToward(unit, target.pos, entityList) as CombatUnit;
+        nextUnit = moveToward(unit, target.pos, entityList);
     }
 
     return { entity: nextUnit, projectile };

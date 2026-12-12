@@ -548,7 +548,7 @@ export function tick(state: GameState): GameState {
         entities: finalEntities,
         selection: state.selection.filter(id => {
             const entity = finalEntities[id];
-            if (!entity || entity.dead) return false;
+            if (!entity || entity.dead || state.entities[id]?.owner !== entity.owner) return false;
             return entity.type !== 'UNIT' || !isTransportedUnit(entity);
         }),
         players: nextPlayers,

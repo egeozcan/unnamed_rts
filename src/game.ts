@@ -1258,7 +1258,7 @@ function handleTap(wx: number, wy: number) {
 function getCommandableSelection(): EntityId[] {
     return currentState.selection.filter(id => {
         const entity = currentState.entities[id];
-        if (!entity || entity.dead) return false;
+        if (!entity || entity.dead || entity.owner !== humanPlayerId) return false;
         return entity.type !== 'UNIT' || !isTransportedUnit(entity);
     });
 }
@@ -1348,38 +1348,12 @@ function handleRightClick(wx: number, wy: number, groundOnly = false) {
         }
     }
 
-    // Special handling for Air-Force Command: launch all docked harriers with ammo
     if (targetId) {
-        const harrierIds: EntityId[] = [];
-        for (const id of selectedIds) {
-            const entity = currentState.entities[id];
-            if (entity && entity.type === 'BUILDING' && entity.key === 'airforce_command' && isBuilding(entity) && entity.airBase) {
-                // Find all docked harriers with ammo in this air base
-                for (const slotId of entity.airBase.slots) {
-                    if (slotId) {
-                        const harrier = currentState.entities[slotId];
-                        if (harrier && !harrier.dead && isAirUnit(harrier) &&
-                            harrier.airUnit.state === 'docked' && harrier.airUnit.ammo > 0) {
-                            harrierIds.push(slotId);
-                        }
-                    }
-                }
-            }
-        }
-
-        // If we have harriers to launch, issue attack command for them
-        if (harrierIds.length > 0) {
-            currentState = update(currentState, {
-                type: 'COMMAND_ATTACK',
-                payload: { unitIds: harrierIds, targetId }
-            });
-        } else {
-            // Normal attack command for other units
-            currentState = update(currentState, {
-                type: 'COMMAND_ATTACK',
-                payload: { unitIds: selectedIds, targetId, x: wx, y: wy }
-            });
-        }
+        // The reducer expands air bases to their currently owned aircraft.
+        currentState = update(currentState, {
+            type: 'COMMAND_ATTACK',
+            payload: { unitIds: selectedIds, targetId, x: wx, y: wy }
+        });
     } else {
         currentState = update(currentState, {
             type: 'COMMAND_MOVE',

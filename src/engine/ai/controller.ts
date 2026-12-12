@@ -56,6 +56,11 @@ export function computeAiActionsForPlayer(state: GameState, playerId: number, sh
     const accepted: Action[] = [];
     for (const action of actions) {
         if (!('payload' in action)) continue;
+        // Practice opponents produce and repair a base but issue no offensive orders,
+        // even if the chosen personality normally rushes at tick zero.
+        if (player.difficulty === 'dummy' &&
+            (action.type === 'COMMAND_ATTACK' || action.type === 'COMMAND_ATTACK_MOVE' ||
+             action.type === 'COMMAND_MOVE' || action.type === 'SET_RALLY_POINT')) continue;
         const payload = action.payload;
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) continue;
         if ('playerId' in payload && payload.playerId !== playerId) continue;

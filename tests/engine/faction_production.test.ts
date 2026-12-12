@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RULES } from '../../src/data/schemas';
 import { factionIds, getFaction } from '../../src/engine/factions';
 import { createEntityCache } from '../../src/engine/perf';
-import { createEntity, createPlayerState, INITIAL_STATE, update } from '../../src/engine/reducer';
+import { calculatePower, createEntity, createPlayerState, INITIAL_STATE, update } from '../../src/engine/reducer';
 import { getAirPads, updateProduction } from '../../src/engine/reducers/production';
 import { createTestAirforceCommand, createTestHarrier } from '../../src/engine/test-utils';
 import type { Entity, FactionId, GameState } from '../../src/engine/types';
@@ -54,6 +54,13 @@ describe.each(factionIds)('production as %s', factionId => {
     });
 });
 
+it('keeps power calculations isolated across simulations at the same tick', () => {
+    const { entities } = base();
+    const empty = createEntityCache({});
+    expect(calculatePower(0, createEntityCache(entities), 0).out).toBeGreaterThan(0);
+    expect(calculatePower(0, empty, 0)).toEqual({ in: 0, out: 0 });
+});
+
 it('rejects malformed or unavailable production and placement commands', () => {
     const state = base();
     for (const [category, key] of [
@@ -70,6 +77,18 @@ it('rejects malformed or unavailable production and placement commands', () => {
 });
 
 describe('aircraft capacity', () => {
+    it('reserves separate slots for simultaneous returns and a stale dock record', () => {
+        const state = base();
+        const home = createTestAirforceCommand({ id: 'home', slots: [null, null, null] });
+        const first = createTestHarrier({ id: 'first', state: 'returning', homeBaseId: home.id });
+        const second = createTestHarrier({ id: 'second', state: 'returning', homeBaseId: home.id });
+        const stale = createTestHarrier({ id: 'stale', state: 'docked', homeBaseId: home.id, dockedSlot: 0 });
+        const next = update({ ...state, entities: { home, first, second, stale } }, { type: 'TICK' });
+        expect(next.entities.home).toMatchObject({ airBase: { slots: ['first', 'second', 'stale'] } });
+        expect(next.entities.stale).toMatchObject({ airUnit: { dockedSlot: 2 } });
+        expect(home.airBase?.slots).toEqual([null, null, null]);
+    });
+
     it('reserves pads for flights and batches, never for free-flying helicopters', () => {
         const state = base();
         const entities = {
@@ -90,17 +109,21 @@ describe('aircraft capacity', () => {
         expect(result.player.queues.air.current).toBe('harrier');
     });
 
-    it('resumes a fully paid order without further charges when a pad opens', () => {
+    it.each(['returning', 'docked'] as const)('reserves the last pad before completing a paid aircraft (%s)', status => {
         const state = base();
         const entities = {
             ...state.entities,
             airforce_command: createTestAirforceCommand({ id: 'airforce_command', slots: [null] }),
-            flight: createTestHarrier({ id: 'flight', state: 'returning', homeBaseId: 'airforce_command' })
+            flight: createTestHarrier({ id: 'flight', state: status, homeBaseId: 'airforce_command' })
         };
         const air = { current: 'harrier', progress: 100, invested: RULES.units.harrier.cost };
         const player = { ...state.players[0], queues: { ...state.players[0].queues, air } };
         const blocked = produce({ ...state, entities, players: { 0: player } });
         expect(blocked.createdEntities).toHaveLength(0);
+        const next = update({ ...state, entities, players: { 0: player } }, { type: 'TICK' });
+        expect(next.entities.flight).toMatchObject({ dead: false, airUnit: { state: 'docked' } });
+        expect(next.entities.airforce_command).toMatchObject({ airBase: { slots: ['flight'] } });
+        expect(next.players[0].queues.air.current).toBe('harrier');
         expect(blocked.player.credits).toBe(player.credits);
         const released = produce({ ...state, players: { 0: { ...blocked.player, credits: 0 } } });
         expect(released.createdEntities[0]).toMatchObject({ airUnit: { state: 'docked', homeBaseId: 'airforce_command' } });

@@ -20,7 +20,7 @@ function ensureVector(v: Vector | { x: number; y: number } | null): Vector | nul
  * Move a unit toward a target position with pathfinding and collision avoidance.
  * Extracted to its own module to avoid circular dependencies.
  */
-export function moveToward(entity: UnitEntity, targetParam: Vector, _allEntities: Entity[], skipWhiskerAvoidance = false): UnitEntity {
+export function moveToward<T extends UnitEntity>(entity: T, targetParam: Vector, _allEntities: Entity[], skipWhiskerAvoidance = false): T {
     // Ensure target is a proper Vector (may be plain object from JSON save)
     const target = ensureVector(targetParam)!;
 
