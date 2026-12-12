@@ -1,0 +1,46 @@
+armyA,armyB,winsA,winsB,draws,non_eliminations,mean_margin_A,mean_ticks
+Raid,Raid,8,8,0,0,0,895.2
+Raid,Skimmers,16,0,0,0,0.30727,1069.9
+Raid,Heavy siege,12,4,0,0,0.08532,1056.3
+Raid,Mechanized,1,15,0,0,-0.19934,1123.4
+Raid,Armor,8,8,0,0,0.00685,2023.1
+Raid,Infantry,0,16,0,0,-0.39788,833.6
+Raid,Pikes,16,0,0,0,0.42765,742.7
+Raid,Breach,16,0,0,0,0.46815,1011.8
+Raid,Crews,15,1,0,0,0.21816,837.9
+Skimmers,Skimmers,8,8,0,0,0,1229.2
+Skimmers,Heavy siege,11,5,0,0,0.10963,1299.4
+Skimmers,Mechanized,0,16,0,0,-0.46348,800.3
+Skimmers,Armor,16,0,0,0,0.28239,1518.9
+Skimmers,Infantry,0,16,0,0,-0.70849,890.8
+Skimmers,Pikes,16,0,0,0,0.49038,768.6
+Skimmers,Breach,16,0,0,0,0.32977,1072.1
+Skimmers,Crews,0,16,0,0,-0.55306,786.7
+Heavy siege,Heavy siege,8,8,0,0,0,1502.9
+Heavy siege,Mechanized,0,16,0,0,-0.26897,1309.9
+Heavy siege,Armor,0,16,0,0,-0.45068,1440.3
+Heavy siege,Infantry,15,1,0,0,0.37591,1120.4
+Heavy siege,Pikes,16,0,0,0,0.48933,929.5
+Heavy siege,Breach,4,12,0,0,-0.103,1594.9
+Heavy siege,Crews,16,0,0,0,0.53586,857.6
+Mechanized,Mechanized,8,8,0,0,0,1207.9
+Mechanized,Armor,15,1,0,0,0.22631,1905.9
+Mechanized,Infantry,3,13,0,0,-0.28063,1147.4
+Mechanized,Pikes,16,0,0,0,0.49651,702.6
+Mechanized,Breach,16,0,0,0,0.58393,811.1
+Mechanized,Crews,15,1,0,0,0.27161,931.1
+Armor,Armor,8,8,0,0,0,1403.2
+Armor,Infantry,0,16,0,0,-0.71102,1357.1
+Armor,Pikes,0,16,0,0,-0.31939,1247.5
+Armor,Breach,0,16,0,0,-0.37573,1266
+Armor,Crews,0,16,0,0,-0.64785,1147.8
+Infantry,Infantry,8,8,0,0,0,1314.1
+Infantry,Pikes,16,0,0,0,0.78414,683.3
+Infantry,Breach,16,0,0,0,0.77796,718.2
+Infantry,Crews,16,0,0,0,0.52213,681.9
+Pikes,Pikes,8,8,0,0,0,1633.4
+Pikes,Breach,0,16,0,0,-0.31528,1103
+Pikes,Crews,0,16,0,0,-0.73907,602.2
+Breach,Breach,8,8,0,0,0,1223.8
+Breach,Crews,0,16,0,0,-0.72068,701
+Crews,Crews,8,8,0,0,0,1063

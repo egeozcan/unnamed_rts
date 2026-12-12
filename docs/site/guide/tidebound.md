@@ -42,6 +42,10 @@ Only your own units with a Wake bar can benefit. Tuners and Dredgers carry no ch
 
 With a **Tech Center**, try a **Lancer** ambush against an exposed Tuner. Withdraw after the opening shot. A Lancer takes time to fire again, and a fast escort can close the gap.
 
+## Break up a mechanized push
+
+When Light Tanks and Rangers advance with infantry, mix roughly equal numbers of **Mantas**, **Censers** and **Skippers**. Start your approach well before they reach the Refinery. That gives the crews time to charge and lets the faster vehicles make contact first. If you have to fight at the dock, gather around a Tuner or a returning Dredger before the attack. An empty Wake bar is a serious disadvantage at close range.
+
 ## Fleet roster
 
 Select a portrait for stats, build requirements and counters.

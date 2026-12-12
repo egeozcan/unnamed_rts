@@ -343,7 +343,7 @@ Each AI brings its own faction to simulations. A tournament plays each map twice
 nice -n 15 npm run ai:tournament -- --games-per-matchup 2 --max-ticks 40000 --ais classic,hydra,crosswind,anchorage,high_tide --cross-faction --seed 42 --report results.json
 ```
 
-[Adding a faction](docs/plans/faction-platform.md) covers the catalogue, starting assets, roster checks and AI registration.
+[Adding a faction](docs/plans/faction-platform.md) covers the catalogue, starting assets, roster checks and AI registration. See the [Tidebound design](docs/plans/tidebound.md) for a worked example and the [balance report](docs/plans/faction-balance.md) for tournament results, army counters and reproduction commands.
 
 ## Configuration
 
