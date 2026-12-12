@@ -46,8 +46,13 @@ export function chooseOpening(commander: Commander, buildings: BuildingEntity[],
     if (!target) return plans.crosswind;
     const routes = docks.filter(b => b.owner === target.owner);
     if (routes.length >= 3 && home.dist(target.pos) > RULES.units.skipjack.speed * 450) return expandBehindRaid;
-    const guards = enemies.filter(e => e.owner === target.owner &&
-        ((isCombatUnit(e) && RULES.units[e.key].damage > 0) || (isBuilding(e) && RULES.buildings[e.key].isDefense)));
+    const guards = enemies.filter(e => {
+        if (e.owner !== target.owner) return false;
+        const weapon = isCombatUnit(e) ? RULES.units[e.key]
+            : isBuilding(e) && RULES.buildings[e.key].isDefense ? RULES.buildings[e.key] : undefined;
+        if (!weapon || (weapon.damage ?? 0) <= 0) return false;
+        return RULES.weaponTargeting?.[weapon.weaponType ?? 'bullet']?.canTargetGround !== false;
+    });
     const guarded = routes.every(dock => guards.some(g => g.pos.dist(dock.pos) < 510));
     return guarded ? expandBehindRaid : plans.crosswind;
 }

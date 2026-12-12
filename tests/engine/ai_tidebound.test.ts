@@ -221,6 +221,8 @@ describe('Tidebound command', () => {
         const build = (...units: Entity[]) => production(decide(game('crosswind', [...factories(), dock, ...units])))[0];
         expect(build()).toBe('factory');
         expect(build(guard)).toBe('refinery');
+        expect(build(createTestBuilding({ owner: 5, key: 'sam_site', x: 2150 }))).toBe('factory');
+        expect(build(createTestCombatUnit({ owner: 5, key: 'veil', x: 2150 }))).toBe('factory');
         expect(build({ ...guard, owner: 1 })).toBe('factory');
         expect(build({ ...guard, pos: new Vector(1300, 1700) })).toBe('factory');
         const alternative = createTestBuilding({ owner: 5, key: 'refinery', x: 2750 });
