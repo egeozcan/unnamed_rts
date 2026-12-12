@@ -3,6 +3,7 @@
  * human was eliminated) - game time, per-player scores and who won.
  */
 import { type GameState } from '../engine/types.js';
+import { getFaction } from '../engine/factions.js';
 import { calculatePlayerScores } from '../engine/scores.js';
 import { formatGameTime } from '../game-utils.js';
 import { escapeHtml, getPlayerAILabel } from './scoreboard.js';
@@ -46,9 +47,9 @@ export function buildEndResultsHtml(state: GameState, options: EndResultsOptions
         const player = state.players[score.playerId];
         const isLocal = options.localPlayerId === score.playerId;
         const name = isLocal ? 'You' : `Player ${score.playerId + 1}`;
-        const aiLabel = getPlayerAILabel(player);
+        const aiLabel = getPlayerAILabel(state, score.playerId);
         const team = player?.team ? `Team ${player.team}` : '';
-        const detail = [team, aiLabel].filter(Boolean).join(' · ');
+        const detail = [team, getFaction(player?.factionId).name, aiLabel].filter(Boolean).join(' · ');
         let status = '';
         if (winners.has(score.playerId)) status = '<span class="end-status won">Winner</span>';
         else if (score.isEliminated) status = '<span class="end-status out">Eliminated</span>';

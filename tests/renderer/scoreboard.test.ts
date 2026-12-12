@@ -10,8 +10,8 @@ vi.mock('../../src/engine/scores.js', () => ({
     calculatePlayerScores: calculatePlayerScoresMock
 }));
 
-vi.mock('../../src/engine/ai/index.js', () => ({
-    DEFAULT_AI_IMPLEMENTATION_ID: 'classic',
+vi.mock('../../src/engine/ai/index.js', async () => ({
+    resolveAIImplementationId: (await import('../../src/engine/ai/controller.js')).resolveAIImplementationId,
     getAIImplementation: getAIImplementationMock,
     getAIState: getAIStateMock
 }));

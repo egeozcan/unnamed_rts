@@ -1038,7 +1038,7 @@ export class Scene3D {
             damping = 0.35;
             maxPitch = 0.35;
             maxRoll = 0.7;
-            if (entity.key === 'harrier') {
+            if (isAirUnit(entity)) {
                 rollTarget = clamp(yawRate * 20, 0.65);
             } else {
                 // Helicopters dip their nose to fly forward and bank into turns
@@ -1086,7 +1086,7 @@ export class Scene3D {
             this.qRot.setFromAxisAngle(this.yAxis, yaw);
             this.vScale.setScalar(0.75);
             this.mBody.compose(this.vPos, this.qRot, this.vScale);
-            const entry = this.getModelBuckets('harrier');
+            const entry = this.getModelBuckets(harrier.key);
             const anim = this.anim;
             anim.recoil = 0;
             anim.loaded = (1 << harrier.airUnit.ammo) - 1;

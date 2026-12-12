@@ -1,3 +1,5 @@
+import { isCollectorKey } from './factions.js';
+import { RULES } from '../data/schemas/index.js';
 import {
     Vector,
     type EntityId,
@@ -10,7 +12,7 @@ import {
     type CombatUnit,
     type AirUnit,
     type DemoTruckUnit,
-    type UnitKey,
+    type CombatUnitKey,
     type BuildingKey,
     type GameState
 } from './types.js';
@@ -40,6 +42,7 @@ export function createTestId(prefix: string = 'e'): EntityId {
 // ============ HARVESTER UNIT BUILDER ============
 
 export interface HarvesterOptions {
+    key?: HarvesterUnit['key'];
     id?: EntityId;
     owner?: number;
     x?: number;
@@ -61,13 +64,14 @@ export function createTestHarvester(options: HarvesterOptions = {}): HarvesterUn
     const id = options.id ?? createTestId('harv');
     const x = options.x ?? 500;
     const y = options.y ?? 500;
-    const maxHp = 1000; // From rules.json
+    const key = options.key ?? 'harvester';
+    const maxHp = RULES.units[key].hp;
 
     return {
         id,
         owner: options.owner ?? 0,
         type: 'UNIT',
-        key: 'harvester',
+        key,
         pos: new Vector(x, y),
         prevPos: new Vector(x, y),
         hp: options.hp ?? maxHp,
@@ -102,7 +106,7 @@ export function createTestHarvester(options: HarvesterOptions = {}): HarvesterUn
 export interface CombatUnitOptions {
     id?: EntityId;
     owner?: number;
-    key?: Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>;
+    key?: CombatUnitKey;
     x?: number;
     y?: number;
     hp?: number;
@@ -543,8 +547,9 @@ export interface GenericEntityOptions {
 export function createTestEntity(options: GenericEntityOptions): Entity {
     switch (options.type) {
         case 'UNIT':
-            if (options.key === 'harvester') {
+            if (isCollectorKey(options.key)) {
                 return createTestHarvester({
+                    key: options.key,
                     id: options.id,
                     owner: options.owner,
                     x: options.x,
@@ -562,7 +567,7 @@ export function createTestEntity(options: GenericEntityOptions): Entity {
                 return createTestCombatUnit({
                     id: options.id,
                     owner: options.owner,
-                    key: options.key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>,
+                    key: options.key as CombatUnitKey,
                     x: options.x,
                     y: options.y,
                     hp: options.hp,

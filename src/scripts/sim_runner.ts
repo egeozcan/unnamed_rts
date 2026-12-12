@@ -1,6 +1,7 @@
-import { type GameState, Vector, type PlayerState, type BuildingEntity, type HarvesterUnit, type Action, type SkirmishConfig } from '../engine/types.js';
-import { INITIAL_STATE, update, createPlayerState, tick } from '../engine/reducer.js';
-import { computeAiActions, resetAIState, resetAIImplementations } from '../engine/ai/index.js';
+import { type GameState, type PlayerState, type Action, type SkirmishConfig } from '../engine/types.js';
+import { INITIAL_STATE, update, createPlayerState } from '../engine/reducer.js';
+import { createStartingBase } from '../engine/starting-base.js';
+import { getAIFaction, computeAiActions, resetAIState, resetAIImplementations } from '../engine/ai/index.js';
 import { createEntityCache } from '../engine/perf.js';
 import { generateMap, getStartingPositions } from '../game-utils.js';
 import { calculatePlayerScores, clearScoreCache } from '../engine/scores.js';
@@ -40,8 +41,8 @@ export function createGameState(
 ): GameState {
     const config: SkirmishConfig = {
         players: [
-            { slot: 0, type: difficulty, color: '#4488ff', aiImplementationId: ai1Id },
-            { slot: 1, type: difficulty, color: '#ff4444', aiImplementationId: ai2Id },
+            { slot: 0, type: difficulty, color: '#4488ff', aiImplementationId: ai1Id, factionId: getAIFaction(ai1Id) },
+            { slot: 1, type: difficulty, color: '#ff4444', aiImplementationId: ai2Id, factionId: getAIFaction(ai2Id) },
         ],
         mapSize,
         resourceDensity,
@@ -51,44 +52,11 @@ export function createGameState(
     const { entities, mapWidth, mapHeight } = generateMap(config);
     const positions = getStartingPositions(mapWidth, mapHeight, 2);
 
-    const players: Record<number, PlayerState> = {
-        0: createPlayerState(0, true, difficulty, '#4488ff', ai1Id),
-        1: createPlayerState(1, true, difficulty, '#ff4444', ai2Id),
-    };
-
-    for (let slot = 0; slot < 2; slot++) {
-        const pos = positions[slot];
-
-        const cyId = `cy_p${slot}`;
-        const conyardEntity: BuildingEntity = {
-            id: cyId, owner: slot, type: 'BUILDING', key: 'conyard',
-            pos, prevPos: pos,
-            hp: 3000, maxHp: 3000, w: 90, h: 90, radius: 45, dead: false,
-            building: { isRepairing: false, placedTick: 0 }
-        };
-        entities[cyId] = conyardEntity;
-
-        const harvId = `harv_p${slot}`;
-        const harvPos = pos.add(new Vector(80, 50));
-        const harvesterEntity: HarvesterUnit = {
-            id: harvId, owner: slot, type: 'UNIT', key: 'harvester',
-            pos: harvPos, prevPos: harvPos,
-            hp: 1000, maxHp: 1000, w: 35, h: 35, radius: 17, dead: false,
-            movement: {
-                vel: new Vector(0, 0), rotation: 0,
-                moveTarget: null, path: null, pathIdx: 0,
-                finalDest: null, stuckTimer: 0,
-                unstuckDir: null, unstuckTimer: 0
-            },
-            combat: {
-                targetId: null, lastAttackerId: null,
-                cooldown: 0, flash: 0, turretAngle: 0
-            },
-            harvester: {
-                cargo: 0, resourceTargetId: null, baseTargetId: null
-            }
-        };
-        entities[harvId] = harvesterEntity;
+    const players: Record<number, PlayerState> = {};
+    for (const { slot, color, aiImplementationId, factionId } of config.players) {
+        const player = createPlayerState(slot, true, difficulty, color, aiImplementationId, null, factionId);
+        players[slot] = player;
+        Object.assign(entities, createStartingBase(player, positions[slot]));
     }
 
     return {
@@ -171,7 +139,7 @@ export function runGame(
             }
         }
 
-        state = tick(state);
+        state = update(state, { type: 'TICK' });
 
         if (verbose && t % 1000 === 0 && t > 0) {
             const units = [0, 0];

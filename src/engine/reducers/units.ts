@@ -4,10 +4,10 @@ import {
 import { isUnitData } from '../../data/schemas/index';
 import { getRuleData, createProjectile, createEntity } from './helpers';
 import { isAirUnit } from '../entity-helpers';
-import { isDemoTruck } from '../type-guards';
+import { isDemoTruck, isHarvester } from '../type-guards';
 import { isEnemy } from '../teams';
 import { getTransportCapacity, getTransportPassengers, isGarrisonableTransport, isInfantryUnit, isTransportedUnit } from '../transport';
-import { updateHarvesterBehavior } from './harvester';
+import { canCollectorTarget, updateHarvesterBehavior } from './harvester';
 import { updateCombatUnitBehavior } from './combat';
 import { updateDemoTruckBehavior, setDetonationTarget } from './demo_truck';
 import { moveToward, trackMoveProgress, isMoveHopeless } from './movement';
@@ -91,7 +91,7 @@ export function commandMove(state: GameState, payload: { unitIds: EntityId[]; x:
     for (const unit of movableUnits) {
         const formationTarget = assignedPositions.get(unit.id) || target;
 
-        if (unit.key === 'harvester') {
+        if (isHarvester(unit)) {
             // Harvester: clear harvesting targets and enable manual mode
             nextEntities[unit.id] = {
                 ...unit,
@@ -161,13 +161,12 @@ export function commandStop(state: GameState, payload: { unitIds: EntityId[] }):
             deployWellId: null
         };
         let stopped: UnitEntity;
-        if (unit.key === 'harvester') {
-            const harv = unit as HarvesterUnit;
+        if (isHarvester(unit)) {
             stopped = {
-                ...harv,
+                ...unit,
                 movement,
-                combat: { ...harv.combat, targetId: null },
-                harvester: { ...harv.harvester, resourceTargetId: null, baseTargetId: null, manualMode: true }
+                combat: { ...unit.combat, targetId: null },
+                harvester: { ...unit.harvester, resourceTargetId: null, baseTargetId: null, manualMode: true }
             };
         } else if (isDemoTruck(unit)) {
             stopped = {
@@ -360,8 +359,9 @@ export function commandAttack(state: GameState, payload: { unitIds: EntityId[]; 
     if (selectedBaseIds.length > 0) {
         for (const id in state.entities) {
             const ent = state.entities[id];
-            if (ent.type === 'UNIT' && ent.key === 'harrier' && !ent.dead && isAirUnit(ent)) {
-                if (ent.airUnit.homeBaseId && selectedBaseIds.includes(ent.airUnit.homeBaseId)) {
+            if (!ent.dead && isAirUnit(ent)) {
+                if (ent.airUnit.homeBaseId && selectedBaseIds.includes(ent.airUnit.homeBaseId) &&
+                    state.entities[ent.airUnit.homeBaseId].owner === ent.owner) {
                     if (!expandedUnitIds.includes(id)) {
                         expandedUnitIds.push(id);
                     }
@@ -375,7 +375,7 @@ export function commandAttack(state: GameState, payload: { unitIds: EntityId[]; 
     for (const id of expandedUnitIds) {
         const entity = state.entities[id];
         if (entity && entity.owner !== -1 && entity.type === 'UNIT' &&
-            entity.key !== 'harvester' && !isAirUnit(entity) && !isTransportedUnit(entity) &&
+            !isHarvester(entity) && !isAirUnit(entity) && !isTransportedUnit(entity) &&
             target.owner !== entity.owner) {
             attackers.push(entity);
         }
@@ -405,7 +405,7 @@ export function commandAttack(state: GameState, payload: { unitIds: EntityId[]; 
         if (entity && entity.owner !== -1 && entity.type === 'UNIT' && !isTransportedUnit(entity)) {
             // Special handling for harvesters: right-clicking on resources or refineries
             // enables auto-harvesting mode
-            if (entity.key === 'harvester' && target) {
+            if (isHarvester(entity) && target) {
                 if (target.type === 'RESOURCE') {
                     // Right-click on ore: enable auto-harvesting and set resource target
                     nextEntities[id] = {
@@ -838,26 +838,27 @@ export function updateUnit(
     const data = getRuleData(nextEntity.key);
 
     // Handle harvester units
-    if (nextEntity.key === 'harvester') {
+    if (isHarvester(nextEntity)) {
         // Human players' move orders are carried out in full; the AI's flee orders time out
         const isPlayerOrder = state?.players[nextEntity.owner]?.isAi === false;
         const result = updateHarvesterBehavior(
-            nextEntity as HarvesterUnit,
+            nextEntity,
             allEntities,
             entityList,
             mapConfig,
             currentTick,
             harvesterCounts,
             isPlayerOrder,
-            tickContext?.refineryOwners
+            tickContext?.refineryOwners,
+            state
         );
 
         // Handle harvester attacking with explicit targetId (rare case - AI commanded attack)
-        if ((result.entity as HarvesterUnit).combat.targetId) {
-            const harvester = result.entity as HarvesterUnit;
-            const target = allEntities[harvester.combat.targetId!];
-            if (target && !target.dead) {
-                const harvData = getRuleData('harvester');
+        const harvester = result.entity;
+        if (harvester.combat.targetId) {
+            const target = allEntities[harvester.combat.targetId];
+            if (target && canCollectorTarget(harvester, target, state)) {
+                const harvData = getRuleData(harvester.key);
                 const dist = harvester.pos.dist(target.pos);
                 const range = harvData?.range ?? 60;
 
@@ -1048,7 +1049,7 @@ export function commandAttackMove(state: GameState, payload: { unitIds: EntityId
     for (const id of unitIds) {
         const entity = state.entities[id];
         if (entity && entity.owner !== -1 && entity.type === 'UNIT' &&
-            entity.key !== 'harvester' && entity.key !== 'mcv' && !isAirUnit(entity) && !isTransportedUnit(entity)) {
+            !isHarvester(entity) && entity.key !== 'mcv' && !isAirUnit(entity) && !isTransportedUnit(entity)) {
             movableUnits.push(entity);
         }
     }
@@ -1112,7 +1113,7 @@ export function setStance(state: GameState, payload: { unitIds: EntityId[]; stan
         const entity = (nextEntities ?? state.entities)[id];
         if (entity && entity.type === 'UNIT' && entity.combat && !isTransportedUnit(entity)) {
             // Only apply stance to combat units (exclude harvesters and MCVs)
-            if (entity.key !== 'harvester' && entity.key !== 'mcv') {
+            if (!isHarvester(entity) && entity.key !== 'mcv') {
                 if (entity.combat.stance === stance && entity.combat.stanceHomePos === null) continue;
                 nextEntities ??= { ...state.entities };
                 nextEntities[id] = {

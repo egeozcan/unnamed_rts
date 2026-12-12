@@ -1,14 +1,11 @@
 import {
     type GameState, type Entity, type EntityId, type PlayerState, Vector, PLAYER_COLORS,
-    type UnitKey, type BuildingKey, type Projectile, type ProjectileArchetype
+    type CombatUnitKey, type BuildingKey, type Projectile, type ProjectileArchetype, type FactionId
 } from '../types';
+import { isCollectorKey, isDockedAircraftKey, isRosterItem, resolveFactionId } from '../factions';
 import { RULES, type Building, type Unit, isBuildingData, isUnitData } from '../../data/schemas/index';
 import { createDefaultMovement, createDefaultCombat, createDefaultHarvester, createDefaultBuildingState, createDefaultAirUnit, createDefaultAirBase, createDefaultDemoTruck } from '../entity-helpers';
 import { type EntityCache } from '../perf';
-
-// Power calculation cache - keyed by tick to auto-invalidate
-const powerCache: Map<number, { in: number, out: number }> = new Map();
-let powerCacheTick = -1;
 
 /**
  * Check if prerequisites are met for a building or unit.
@@ -36,7 +33,12 @@ function hasProductionBuilding(category: string, playerBuildings: Entity[]): boo
  * Check if a player can build a specific item (has prerequisites and production building).
  * Accepts EntityCache for optimized lookups.
  */
-export function canBuild(key: string, category: string, playerId: number, entities: Record<EntityId, Entity> | EntityCache): boolean {
+export function canBuild(
+    key: string, category: string, playerId: number,
+    entities: Record<EntityId, Entity> | EntityCache, factionId?: FactionId
+): boolean {
+    if (!isRosterItem(factionId, key, category)) return false;
+
     // Support both EntityCache and entities record for backward compatibility
     const isEntityCache = 'buildingsByOwner' in entities && entities.buildingsByOwner instanceof Map;
     const playerBuildings = isEntityCache
@@ -83,13 +85,15 @@ export function createPlayerState(
     difficulty: 'easy' | 'medium' | 'hard' | 'dummy' = 'medium',
     color: string = PLAYER_COLORS[id] || '#888888',
     aiImplementationId: string = 'classic',
-    team: 'A' | 'B' | 'C' | 'D' | null = null
+    team: 'A' | 'B' | 'C' | 'D' | null = null,
+    factionId?: FactionId
 ): PlayerState {
     return {
         id,
         isAi,
         difficulty,
         aiImplementationId,
+        factionId: resolveFactionId(factionId),
         color,
         credits: isAi ? 10000 : 3000,
         maxPower: 0,
@@ -106,20 +110,9 @@ export function createPlayerState(
     };
 }
 
-export function calculatePower(playerId: number, entities: Record<EntityId, Entity> | EntityCache, tick?: number): { in: number, out: number } {
-    // Use cache if available for current tick
-    if (tick !== undefined) {
-        if (tick !== powerCacheTick) {
-            // New tick - clear cache
-            powerCache.clear();
-            powerCacheTick = tick;
-        }
-        const cached = powerCache.get(playerId);
-        if (cached) {
-            return cached;
-        }
-    }
-
+// Called once per player per tick. The per-tick cache already indexes their buildings.
+// A global cache keyed by tick would erroneously share power across rematches and simulations.
+export function calculatePower(playerId: number, entities: Record<EntityId, Entity> | EntityCache, _tick?: number): { in: number, out: number } {
     const p = { in: 0, out: 0 };
 
     // Support both EntityCache and entities record
@@ -148,11 +141,6 @@ export function calculatePower(playerId: number, entities: Record<EntityId, Enti
         }
     }
 
-    // Cache the result if tick is provided
-    if (tick !== undefined) {
-        powerCache.set(playerId, p);
-    }
-
     return p;
 }
 
@@ -179,9 +167,10 @@ export function getBuildTicks(key: string): number {
     return Math.min(900, Math.max(180, 120 + 0.3 * data.cost));
 }
 
-export function createEntity(x: number, y: number, owner: number, type: 'UNIT' | 'BUILDING' | 'RESOURCE', key: string, state: GameState): Entity {
-    const id = 'e_' + state.tick + '_' + Math.floor(Math.random() * 100000);
-
+export function createEntity(
+    x: number, y: number, owner: number, type: 'UNIT' | 'BUILDING' | 'RESOURCE', key: string,
+    state: Pick<GameState, 'tick'>, id = 'e_' + state.tick + '_' + Math.floor(Math.random() * 100000)
+): Entity {
     const data = getRuleData(key);
     const isResource = type === 'RESOURCE';
 
@@ -204,25 +193,24 @@ export function createEntity(x: number, y: number, owner: number, type: 'UNIT' |
     };
 
     if (type === 'UNIT') {
-        if (key === 'harvester') {
+        if (isCollectorKey(key)) {
             return {
                 ...baseProps,
                 type: 'UNIT' as const,
-                key: 'harvester' as const,
+                key,
                 movement: createDefaultMovement(),
                 combat: createDefaultCombat(),
                 harvester: createDefaultHarvester()
             };
-        } else if (key === 'harrier') {
-            // Harrier is created through production system which assigns home base
-            // This is a fallback for direct creation (shouldn't normally happen)
+        } else if (isDockedAircraftKey(key)) {
+            // Production assigns the home base and slot when it reserves a pad.
             return {
                 ...baseProps,
                 type: 'UNIT' as const,
-                key: 'harrier' as const,
+                key,
                 movement: createDefaultMovement(),
                 combat: createDefaultCombat(),
-                airUnit: createDefaultAirUnit(null as unknown as string, -1, 1)
+                airUnit: createDefaultAirUnit(null, null, RULES.units[key].ammo)
             };
         } else if (key === 'demo_truck') {
             return {
@@ -237,7 +225,7 @@ export function createEntity(x: number, y: number, owner: number, type: 'UNIT' |
             return {
                 ...baseProps,
                 type: 'UNIT' as const,
-                key: key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>,
+                key: key as CombatUnitKey,
                 movement: createDefaultMovement(),
                 combat: createDefaultCombat(),
                 engineer: key === 'engineer' ? { captureTargetId: null, repairTargetId: null } : undefined,
@@ -245,8 +233,7 @@ export function createEntity(x: number, y: number, owner: number, type: 'UNIT' |
             };
         }
     } else if (type === 'BUILDING') {
-        const isDefense = ['turret', 'sam_site', 'pillbox', 'obelisk'].includes(key);
-        const isAirBase = key === 'airforce_command';
+        const { isDefense, landingSlots } = RULES.buildings[key] ?? {};
         return {
             ...baseProps,
             type: 'BUILDING' as const,
@@ -256,7 +243,7 @@ export function createEntity(x: number, y: number, owner: number, type: 'UNIT' |
                 ...createDefaultBuildingState(),
                 placedTick: state.tick
             },
-            airBase: isAirBase ? createDefaultAirBase(6) : undefined
+            airBase: landingSlots ? createDefaultAirBase(landingSlots) : undefined
         };
     } else {
         // RESOURCE

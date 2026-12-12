@@ -1,9 +1,26 @@
 import {
-    type EntityId, type Entity, Vector, type HarvesterUnit, type Projectile
+    type EntityId, type Entity, Vector, type HarvesterUnit, type Projectile, type GameState
 } from '../types';
-import { getRuleData, createProjectile } from './helpers';
+import { createProjectile } from './helpers';
+import { RULES } from '../../data/schemas/index';
+import { isHarvester } from '../type-guards';
+import { isAirUnit } from '../entity-helpers';
+import { isEnemy } from '../teams';
+import { isTransportedUnit } from '../transport';
 import { getSpatialGrid, ownerBit } from '../spatial';
 import { moveToward } from './movement';
+
+export function canCollectorTarget(unit: HarvesterUnit, target: Entity, state?: GameState): boolean {
+    if (target.dead || target.owner === -1 || target.owner === unit.owner || isTransportedUnit(target)) return false;
+    if (state && !isEnemy(state, unit.owner, target.owner)) return false;
+    if (isAirUnit(target) && target.airUnit.state === 'docked') return false;
+    const data = RULES.units[unit.key];
+    if (data.damage <= 0) return false;
+    const targeting = RULES.weaponTargeting?.[data.weaponType ?? 'bullet'];
+    return target.type === 'UNIT' && RULES.units[target.key]?.fly
+        ? targeting?.canTargetAir === true
+        : targeting?.canTargetGround !== false;
+}
 
 /**
  * Update harvester unit behavior - handles auto-attack, cargo management, 
@@ -19,7 +36,8 @@ export function updateHarvesterBehavior(
     currentTick: number,
     harvesterCounts?: Record<EntityId, number>,
     keepMoveOrderWhenFull = false,
-    refineryOwners?: ReadonlySet<number>
+    refineryOwners?: ReadonlySet<number>,
+    state?: GameState
 ): { entity: HarvesterUnit, projectile?: Projectile | null, creditsEarned: number, resourceDamage?: { id: string, amount: number } | null } {
 
     let nextEntity: HarvesterUnit = { ...harvester };
@@ -28,19 +46,17 @@ export function updateHarvesterBehavior(
     let resourceDamage: { id: string, amount: number } | null = null;
 
     const spatialGrid = getSpatialGrid();
-    const capacity = 500;
+    const harvData = RULES.units[harvester.key];
+    const capacity = harvData.capacity!;
 
     // 0a. Harvester auto-attack: Fire at enemies in range (before harvesting)
-    if (harvester.combat.cooldown <= 0 && !harvester.movement.moveTarget) {
-        const harvData = getRuleData('harvester');
-        const harvRange = harvData?.range ?? 60;
-
+    if (harvData.damage > 0 && harvester.combat.cooldown <= 0 && !harvester.movement.moveTarget) {
         // Find closest enemy in range using Spatial Grid
         const closestEnemy = spatialGrid.findNearest(
             harvester.pos.x,
             harvester.pos.y,
-            harvRange,
-            e => e.owner !== -1 && e.owner !== harvester.owner && !e.dead
+            harvData.range,
+            e => canCollectorTarget(harvester, e, state)
         );
 
         // Fire at enemy without setting targetId (no chasing)
@@ -48,7 +64,7 @@ export function updateHarvesterBehavior(
             projectile = createProjectile(harvester, closestEnemy);
             nextEntity = {
                 ...nextEntity,
-                combat: { ...nextEntity.combat, cooldown: harvData?.rate ?? 30 }
+                combat: { ...nextEntity.combat, cooldown: harvData.rate ?? 30 }
             };
         }
     }
@@ -69,7 +85,7 @@ export function updateHarvesterBehavior(
     else if (nextEntity.harvester.cargo >= capacity) {
         nextEntity = handleFullCargo(nextEntity, allEntities, entityList, mapConfig, spatialGrid, refineryOwners);
         if (nextEntity.harvester.cargo === 0) {
-            creditsEarned = 500;
+            creditsEarned = Math.floor(harvester.harvester.cargo);
             // Unloaded: back to automatic harvesting, even after a player's move order
             if (nextEntity.harvester.manualMode) {
                 nextEntity = { ...nextEntity, harvester: { ...nextEntity.harvester, manualMode: false } };
@@ -146,7 +162,7 @@ function handleFullCargo(
 
     if (nextHarvester.harvester.baseTargetId) {
         const ref = allEntities[nextHarvester.harvester.baseTargetId];
-        if (ref && !ref.dead) {
+        if (ref && ref.key === 'refinery' && ref.owner === nextHarvester.owner && !ref.dead) {
             const refineryTop = ref.pos.y - ref.h / 2;
             const horizontalBlockBand = ref.w / 2 + nextHarvester.radius + 8;
             const isAboveRefineryFace =
@@ -183,14 +199,12 @@ function handleFullCargo(
             let positionInQueue = 0;
             for (const other of harvestersNearby) {
                 if (other.id !== nextHarvester.id &&
-                    other.type === 'UNIT' &&
-                    other.key === 'harvester' &&
+                    isHarvester(other) &&
                     other.owner === nextHarvester.owner &&
                     !other.dead) {
-                    const otherHarv = other as HarvesterUnit;
-                    if (otherHarv.harvester.cargo > 0 &&
-                        otherHarv.harvester.baseTargetId === nextHarvester.harvester.baseTargetId &&
-                        otherHarv.movement.moveTarget === null) {
+                    if (other.harvester.cargo > 0 &&
+                        other.harvester.baseTargetId === nextHarvester.harvester.baseTargetId &&
+                        other.movement.moveTarget === null) {
                         const otherDist = other.pos.dist(dockPos);
                         if (otherDist < ourDist) {
                             positionInQueue++;
@@ -263,7 +277,7 @@ function handleGathering(
     // Handle moving to and harvesting from resource
     if (nextHarvester.harvester.resourceTargetId) {
         const ore = allEntities[nextHarvester.harvester.resourceTargetId];
-        if (ore && !ore.dead) {
+        if (ore && ore.type === 'RESOURCE' && !ore.dead) {
             const result = handleHarvestingFromOre(nextHarvester, ore, entityList, currentTick, harvesterCounts, grid);
             nextHarvester = result.entity;
             resourceDamage = result.resourceDamage;
@@ -325,7 +339,7 @@ function handleGathering(
         // If we have baseTargetId set (from previous tick or above), move toward it
         else if (nextHarvester.harvester.cargo > 0 && nextHarvester.harvester.baseTargetId) {
             const ref = allEntities[nextHarvester.harvester.baseTargetId];
-            if (ref && !ref.dead) {
+            if (ref && ref.key === 'refinery' && ref.owner === nextHarvester.owner && !ref.dead) {
                 const dockPos = ref.pos.add(new Vector(0, 100));
                 const dist = nextHarvester.pos.dist(dockPos);
                 if (dist < 20) {
@@ -370,14 +384,12 @@ function findResourceTarget(
 
     if (!harvesterCounts) {
         for (const other of entityList) {
-            if (other.type === 'UNIT' &&
-                other.key === 'harvester' &&
+            if (isHarvester(other) &&
                 !other.dead &&
                 other.id !== harvester.id) {
-                const otherHarv = other as HarvesterUnit;
-                if (otherHarv.harvester.resourceTargetId) {
-                    harvestersPerOre[otherHarv.harvester.resourceTargetId] =
-                        (harvestersPerOre[otherHarv.harvester.resourceTargetId] || 0) + 1;
+                if (other.harvester.resourceTargetId) {
+                    harvestersPerOre[other.harvester.resourceTargetId] =
+                        (harvestersPerOre[other.harvester.resourceTargetId] || 0) + 1;
                 }
             }
         }
@@ -531,7 +543,8 @@ function handleHarvestingFromOre(
     if (distToOre < 40) {
         if (harvester.combat.cooldown <= 0) {
             const harvestAmount = 25;
-            const actualHarvest = Math.min(harvestAmount, ore.hp);
+            const space = RULES.units[harvester.key].capacity! - harvester.harvester.cargo;
+            const actualHarvest = Math.min(harvestAmount, ore.hp, space);
 
             return {
                 entity: {
@@ -581,11 +594,9 @@ function handleMoveToOre(
 
     for (const other of nearbyHarvesters) {
         if (other.id !== harvester.id &&
-            other.type === 'UNIT' &&
-            other.key === 'harvester' &&
+            isHarvester(other) &&
             !other.dead) {
-            const otherHarv = other as HarvesterUnit;
-            if (otherHarv.harvester.resourceTargetId === ore.id) {
+            if (other.harvester.resourceTargetId === ore.id) {
                 const otherDistToOre = other.pos.dist(ore.pos);
                 if (otherDistToOre < distToOre) {
                     const distToOther = harvester.pos.dist(other.pos);

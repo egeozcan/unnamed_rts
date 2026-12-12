@@ -1,3 +1,4 @@
+import type rules from '../data/rules.json';
 import {
     type MovementComponent,
     type CombatComponent,
@@ -63,11 +64,15 @@ export class Vector {
 // ============ KEY TYPES ============
 // Type-safe keys for each entity category
 
-export type UnitKey =
-    | 'harvester'
-    | 'rifle' | 'rocket' | 'engineer' | 'medic' | 'sniper' | 'flamer' | 'grenadier' | 'commando' | 'hijacker'
-    | 'jeep' | 'apc' | 'light' | 'heavy' | 'flame_tank' | 'stealth' | 'artillery' | 'mlrs' | 'mammoth'
-    | 'heli' | 'harrier' | 'mcv' | 'induction_rig' | 'demo_truck';
+export type FactionId = keyof typeof rules.meta.factions;
+type UnitRules = typeof rules.units;
+export type UnitKey = keyof UnitRules;
+type KeysWith<Field extends string> = {
+    [K in UnitKey]: Field extends keyof UnitRules[K] ? K : never
+}[UnitKey];
+export type CollectorKey = KeysWith<'capacity'>;
+export type DockedAircraftKey = KeysWith<'ammo'>;
+export type CombatUnitKey = Exclude<UnitKey, CollectorKey | DockedAircraftKey | 'demo_truck'>;
 
 export type BuildingKey =
     | 'conyard' | 'power' | 'refinery' | 'barracks' | 'factory'
@@ -101,7 +106,7 @@ export interface BaseEntity {
 // Combat units (all units except harvester, harrier, and demo_truck which have their own interfaces)
 export interface CombatUnit extends BaseEntity {
     readonly type: 'UNIT';
-    readonly key: Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>;
+    readonly key: CombatUnitKey;
     readonly movement: MovementComponent;
     readonly combat: CombatComponent;
     readonly engineer?: EngineerComponent; // Only for engineer units
@@ -111,7 +116,7 @@ export interface CombatUnit extends BaseEntity {
 // Harvester units (special unit with harvesting capability)
 export interface HarvesterUnit extends BaseEntity {
     readonly type: 'UNIT';
-    readonly key: 'harvester';
+    readonly key: CollectorKey;
     readonly movement: MovementComponent;
     readonly combat: CombatComponent;
     readonly harvester: HarvesterComponent;
@@ -120,7 +125,7 @@ export interface HarvesterUnit extends BaseEntity {
 // Air units (harriers that dock and reload)
 export interface AirUnit extends BaseEntity {
     readonly type: 'UNIT';
-    readonly key: 'harrier';  // Can be extended for more air unit types later
+    readonly key: DockedAircraftKey;
     readonly movement: MovementComponent;
     readonly combat: CombatComponent;
     readonly airUnit: AirUnitComponent;
@@ -296,6 +301,7 @@ export interface SkirmishConfig {
         type: PlayerType;
         color: string;
         aiImplementationId?: AIImplementationId;
+        factionId?: FactionId;
         team?: 'A' | 'B' | 'C' | 'D' | null;
     }>;
     readonly mapSize: 'small' | 'medium' | 'large' | 'huge';
@@ -309,6 +315,7 @@ export interface PlayerState {
     readonly isAi: boolean;
     readonly difficulty: 'dummy' | 'easy' | 'medium' | 'hard';
     readonly aiImplementationId?: AIImplementationId;
+    readonly factionId?: FactionId;
     readonly color: string;
     readonly credits: number;
     readonly maxPower: number;

@@ -16,6 +16,7 @@
  * - Hard: Full coordination with optimal thresholds
  */
 
+import { RULES } from '../../../data/schemas/index.js';
 import { type EntityId, type HarvesterUnit, type BuildingEntity, type ResourceEntity } from '../../types.js';
 import {
     type HarvesterAIState,
@@ -27,8 +28,8 @@ const { MAX_HARVESTERS_PER_ORE, MAX_HARVESTERS_PER_REFINERY } = HARVESTER_AI_CON
 
 // Thresholds for role assignment
 const HP_SAFE_THRESHOLD = 0.5;        // Below 50% HP -> safe role
-const CARGO_SAFE_THRESHOLD = 400;     // Above 400 cargo -> safe role
-const CARGO_RISK_THRESHOLD = 100;     // Below 100 cargo when desperate -> risk-taker
+const CARGO_SAFE_THRESHOLD = 0.8;     // Above 80% capacity -> safe role
+const CARGO_RISK_THRESHOLD = 0.2;     // Below 20% capacity when desperate -> risk-taker
 const DESPERATION_HIGH_THRESHOLD = 70;  // Above 70 -> risk-taker eligible
 const DESPERATION_MEDIUM_LOW = 40;      // Below 40 -> standard
 const DESPERATION_MEDIUM_HIGH = 70;     // 40-70 -> opportunist
@@ -41,8 +42,8 @@ const MEDIUM_REFINERY_THRESHOLD = 3;
  *
  * Role assignment logic (in priority order):
  * 1. HP < 50%: 'safe' - Prioritize survival
- * 2. cargo > 400: 'safe' - Protect valuable cargo
- * 3. desperation > 70 && cargo < 100: 'risk-taker' - Take risks when desperate
+ * 2. cargo > 80%: 'safe' - Protect valuable cargo
+ * 3. desperation > 70 && cargo < 20%: 'risk-taker' - Take risks when desperate
  * 4. desperation 40-70: 'opportunist' - Moderate risk tolerance
  * 5. else: 'standard' - Normal behavior
  *
@@ -73,7 +74,7 @@ function determineHarvesterRole(
     desperationScore: number
 ): HarvesterRole {
     const hpPercent = harvester.hp / harvester.maxHp;
-    const cargo = harvester.harvester.cargo;
+    const cargo = harvester.harvester.cargo / RULES.units[harvester.key].capacity!;
 
     // Priority 1: Low HP -> safe
     if (hpPercent < HP_SAFE_THRESHOLD) {

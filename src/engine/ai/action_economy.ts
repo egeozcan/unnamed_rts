@@ -1,3 +1,6 @@
+import { getFaction } from '../factions.js';
+import { isAirBase, isAirUnit } from '../entity-helpers.js';
+import { isHarvester } from '../type-guards.js';
 import { type GameState, type Action, type Entity, type PlayerState, type BuildingEntity, Vector, type UnitEntity, type HarvesterUnit, type ResourceEntity } from '../types.js';
 import { type EntityCache } from '../perf.js';
 import { getAIEntityIndex, getOwnedEntities, getOwnedUnits } from './tick_memo.js';
@@ -41,7 +44,7 @@ const TANK_ADVANTAGE_STRONG_ABSOLUTE_LEAD = 2;
 const TANK_ADVANTAGE_STRONG_RATIO = 1.6;
 
 function isArmoredCombatUnit(entity: Entity): boolean {
-    if (entity.type !== 'UNIT' || entity.dead) {
+    if (entity.type !== 'UNIT' || entity.dead || isHarvester(entity)) {
         return false;
     }
 
@@ -110,7 +113,8 @@ export function handleEconomy(
     // ===== INVESTMENT PRIORITY HANDLING =====
 
     // Count current harvesters and refineries
-    const harvesters = ownedUnits.filter(e => e.key === 'harvester');
+    const collector = getFaction(player.factionId).collector;
+    const harvesters = ownedUnits.filter(isHarvester);
     const refineries = buildings.filter(b => b.key === 'refinery' && !b.dead);
     const hasFactory = hasProductionBuildingFor('vehicle', buildings);
     const buildingQueueEmpty = !player.queues.building.current;
@@ -205,10 +209,10 @@ export function handleEconomy(
         const idealHarvesters = Math.max(Math.ceil(refineries.length * harvRatio), 2);
         const canBuildHarvester = refineries.length > 0; // Need refinery for harvesters
         if (harvesters.length < idealHarvesters && hasFactory && vehicleQueueEmpty && canBuildHarvester) {
-            const harvData = RULES.units['harvester'];
-            const harvReqsMet = checkPrerequisites('harvester', buildings);
+            const harvData = RULES.units[collector];
+            const harvReqsMet = checkPrerequisites(collector, buildings);
             if (harvData && harvReqsMet && player.credits >= harvData.cost) {
-                actions.push({ type: 'START_BUILD', payload: { category: 'vehicle', key: 'harvester', playerId } });
+                actions.push({ type: 'START_BUILD', payload: { category: 'vehicle', key: collector, playerId } });
                 if (import.meta.env?.DEV) {
                     DebugEvents.emit('decision', {
                         tick: state.tick,
@@ -217,7 +221,7 @@ export function handleEconomy(
                             category: 'economy',
                             action: 'queue-build',
                             reason: 'economy-priority-harvester',
-                            unit: 'harvester',
+                            unit: collector,
                             currentHarvesters: harvesters.length,
                             idealHarvesters
                         }
@@ -393,7 +397,7 @@ export function handleEconomy(
         if (serviceDepotReqsMet && serviceDepotData) {
             // Count damaged combat units (below 70% HP)
             const damagedUnits = ownedUnits.filter(e =>
-                e.key !== 'harvester' &&
+                !isHarvester(e) &&
                 e.hp < e.maxHp * 0.7
             );
 
@@ -415,12 +419,12 @@ export function handleEconomy(
         const canBuildHarvester = refineries.length > 0;
 
         if (harvesters.length < idealHarvesters && hasFactory && vehicleQueueEmpty && canBuildHarvester) {
-            const harvData = RULES.units['harvester'];
-            const harvReqsMet = checkPrerequisites('harvester', buildings);
+            const harvData = RULES.units[collector];
+            const harvReqsMet = checkPrerequisites(collector, buildings);
             // Use a higher credit threshold for peacetime - only spend surplus
             const peacetimeCreditThreshold = 800;
             if (harvData && harvReqsMet && player.credits >= harvData.cost + peacetimeCreditThreshold) {
-                actions.push({ type: 'START_BUILD', payload: { category: 'vehicle', key: 'harvester', playerId } });
+                actions.push({ type: 'START_BUILD', payload: { category: 'vehicle', key: collector, playerId } });
                 // Don't return
             }
         }
@@ -815,21 +819,20 @@ export function handleEconomy(
         const hasAirforce = hasProductionBuildingFor('air', buildings);
         const airQueueEmpty = !player.queues.air.current;
 
-        // Count total slots available (6 per airforce command) and current harriers
-        const airforceCommands = buildings.filter(b => b.key === 'airforce_command' && !b.dead);
-        const totalSlots = airforceCommands.length * 6;
-        const currentHarriers = ownedUnits.filter(e => e.key === 'harrier').length;
-        const harriersInQueue = player.queues.air.current ? 1 : 0;
-        const hasAvailableSlots = (currentHarriers + harriersInQueue) < totalSlots;
+        // Flying strike aircraft keep a reservation for their return.
+        const totalSlots = buildings.reduce((slots, b) =>
+            slots + (isAirBase(b) && !b.dead ? b.airBase.slots.length : 0), 0);
+        const hasAvailableSlots = ownedUnits.filter(isAirUnit).length < totalSlots;
+        const strikeKey = getFaction(player.factionId).units.find(key => RULES.units[key].ammo);
 
         // Lower threshold for harrier production (800 instead of 1500) to build air power faster
-        if (hasAirforce && airQueueEmpty && hasAvailableSlots && !isPanic && creditsRemaining > creditBuffer + 800) {
-            const harrierData = RULES.units['harrier'];
-            const harrierReqsMet = checkPrerequisites('harrier', buildings);
+        if (strikeKey && hasAirforce && airQueueEmpty && hasAvailableSlots && !isPanic && creditsRemaining > creditBuffer + 800) {
+            const harrierData = RULES.units[strikeKey];
+            const harrierReqsMet = checkPrerequisites(strikeKey, buildings);
             const cost = harrierData?.cost || 0;
 
             if (harrierReqsMet && creditsRemaining >= cost && (creditsRemaining - cost) >= creditBuffer) {
-                actions.push({ type: 'START_BUILD', payload: { category: 'air', key: 'harrier', playerId } });
+                actions.push({ type: 'START_BUILD', payload: { category: 'air', key: strikeKey, playerId } });
                 aiState.lastProductionType = 'air';
                 creditsRemaining -= cost;
             }
@@ -993,7 +996,7 @@ export function handleEmergencySell(
 
     // Check for "Stalemate / Fire Sale" condition
     const harvesters = getOwnedEntities(_state, playerId).filter(e =>
-        e.owner === playerId && e.key === 'harvester' && !e.dead
+        e.owner === playerId && isHarvester(e) && !e.dead
     );
     const hasIncome = harvesters.length > 0 && hasRefinery;
     const isBroke = player.credits < 200;
@@ -1011,7 +1014,7 @@ export function handleEmergencySell(
     const combatUnits = getOwnedUnits(_state, playerId).filter(e =>
         e.owner === playerId &&
         e.type === 'UNIT' &&
-        e.key !== 'harvester' &&
+        !isHarvester(e) &&
         e.key !== 'mcv' &&
         !e.dead
     );
@@ -1214,7 +1217,7 @@ export function handleLastResortSell(
     const combatUnits = getOwnedUnits(state, playerId).filter(e =>
         e.owner === playerId &&
         e.type === 'UNIT' &&
-        e.key !== 'harvester' &&
+        !isHarvester(e) &&
         e.key !== 'mcv' &&
         !e.dead
     );
@@ -1222,7 +1225,7 @@ export function handleLastResortSell(
 
     // 4. No income (no harvesters OR no refinery)
     const harvesters = getOwnedEntities(state, playerId).filter(e =>
-        e.owner === playerId && e.key === 'harvester' && !e.dead
+        e.owner === playerId && isHarvester(e) && !e.dead
     );
     const hasRefinery = buildings.some(b => b.key === 'refinery' && !b.dead);
     if (harvesters.length > 0 && hasRefinery) return actions;
@@ -1301,7 +1304,7 @@ export function handleAllInSell(
         // Check if we still have combat units - if so, don't self-eliminate!
         const hasCombatUnits = getOwnedUnits(state, playerId).some(e =>
             e.owner === playerId && e.type === 'UNIT' &&
-            e.key !== 'harvester' && e.key !== 'mcv' && !e.dead
+            !isHarvester(e) && e.key !== 'mcv' && !e.dead
         );
         if (!hasCombatUnits) {
             // Sell all buildings, including production - this is the end

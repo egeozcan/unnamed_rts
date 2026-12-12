@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { INITIAL_STATE, update } from '../../src/engine/reducer';
-import { type GameState, type Entity, type EntityId, type HarvesterUnit, type BuildingEntity, type BuildingKey, type UnitKey } from '../../src/engine/types';
+import { type GameState, type Entity, type EntityId, type HarvesterUnit, type BuildingEntity, type BuildingKey, type CombatUnitKey } from '../../src/engine/types';
 import { createTestHarvester, createTestCombatUnit, createTestBuilding, createTestResource } from '../../src/engine/test-utils';
 
 /**
@@ -17,7 +17,7 @@ describe('Harvester Auto-Attack', () => {
     function spawnUnit(state: GameState, x: number, y: number, id: string, owner: number = 0, key: string = 'rifle'): GameState {
         const unit = key === 'harvester'
             ? createTestHarvester({ id, owner, x, y })
-            : createTestCombatUnit({ id, owner, key: key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>, x, y });
+            : createTestCombatUnit({ id, owner, key: key as CombatUnitKey, x, y });
         return {
             ...state,
             entities: {

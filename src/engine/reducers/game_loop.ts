@@ -1,5 +1,5 @@
 import {
-    type GameState, type EntityId, type Entity, type Projectile, type Particle, type UnitEntity, Vector, type HarvesterUnit,
+    type GameState, type EntityId, type Entity, type Projectile, type Particle, type UnitEntity, Vector,
     type ExplosionEvent, type VisualEvent, VISUAL_EVENT_TTL
 } from '../types';
 import { RULES, isUnitData } from '../../data/schemas/index';
@@ -13,7 +13,7 @@ import { updateUnit } from './units';
 import { updateAirUnitState, updateAirBase } from './air_units';
 import { getDifficultyModifiers } from '../ai/utils';
 import { isAirUnit } from '../entity-helpers';
-import { isDemoTruck } from '../type-guards';
+import { isDemoTruck, isHarvester } from '../type-guards';
 import { getTransportCapacity, getTransportPassengers, isGarrisonableTransport, isTransportedUnit } from '../transport';
 import { getDemoTruckExplosionStats } from './demo_truck';
 import { updateFogOfWar } from './fog';
@@ -715,11 +715,9 @@ export function updateEntities(
             }
             list.push({ owner: ent.owner, x: ent.pos.x, y: ent.pos.y });
         }
-        if (ent.type === 'UNIT' && ent.key === 'harvester') {
-            const h = ent as HarvesterUnit;
-            if (h.harvester.resourceTargetId) {
-                harvesterCounts[h.harvester.resourceTargetId] = (harvesterCounts[h.harvester.resourceTargetId] || 0) + 1;
-            }
+        if (isHarvester(ent) && ent.harvester.resourceTargetId) {
+            const targetId = ent.harvester.resourceTargetId;
+            harvesterCounts[targetId] = (harvesterCounts[targetId] || 0) + 1;
         }
     }
 
@@ -760,7 +758,8 @@ export function updateEntities(
         if (entity.type === 'UNIT') {
             // Check if this is an air unit (harrier) - use different state machine
             if (isAirUnit(entity)) {
-                const airRes = updateAirUnitState(entity, state.entities, entityList, state);
+                // Returning aircraft must see slots reserved earlier in this tick.
+                const airRes = updateAirUnitState(entity, nextEntities, entityList, state);
                 nextEntities[id] = airRes.entity;
                 if (airRes.projectile) newProjectiles.push(airRes.projectile);
                 // Apply modified entities (e.g., air base slots updated when harrier docks)
@@ -770,7 +769,9 @@ export function updateEntities(
                     }
                 }
             } else {
-                const res = updateUnit(entity, state.entities, entityList, state.config, state.tick, harvesterCounts, state, tickContext);
+                // Ore may have been depleted by a different collector earlier in this tick.
+                const entities = isHarvester(entity) ? nextEntities : state.entities;
+                const res = updateUnit(entity, entities, entityList, state.config, state.tick, harvesterCounts, state, tickContext);
                 nextEntities[id] = res.entity;
                 if (res.projectile) newProjectiles.push(res.projectile);
                 if (res.creditsEarned > 0) {
@@ -791,7 +792,7 @@ export function updateEntities(
 
             // Handle Engineer Capture/Repair (only for CombatUnit, not harvester or harrier)
             const ent = nextEntities[id] as UnitEntity;
-            if (ent.key !== 'harvester' && ent.key !== 'harrier' && 'engineer' in ent && ent.engineer?.captureTargetId) {
+            if ('engineer' in ent && ent.engineer?.captureTargetId) {
                 const engTargetId = ent.engineer.captureTargetId;
                 const engTarget = nextEntities[engTargetId];
                 if (engTarget && engTarget.type === 'BUILDING') {
@@ -807,7 +808,7 @@ export function updateEntities(
                         engineer: { ...ent.engineer, captureTargetId: null }
                     };
                 }
-            } else if (ent.key !== 'harvester' && ent.key !== 'harrier' && 'engineer' in ent && ent.engineer?.repairTargetId) {
+            } else if ('engineer' in ent && ent.engineer?.repairTargetId) {
                 // Engineer entered friendly building to repair - fully heal the building
                 const engTargetId = ent.engineer.repairTargetId;
                 const engTarget = nextEntities[engTargetId];

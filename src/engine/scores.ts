@@ -5,7 +5,7 @@
 
 import { type GameState, PLAYER_COLORS } from './types.js';
 import { RULES } from '../data/schemas/index.js';
-import { isUnit, isBuilding } from './type-guards.js';
+import { isUnit, isBuilding, isHarvester } from './type-guards.js';
 
 export interface PlayerScore {
     playerId: number;
@@ -59,10 +59,9 @@ export function calculatePlayerScores(state: GameState): PlayerScore[] {
 
                 const value = hpRatio * unitData.cost;
 
-                if (entity.key === 'harvester') {
+                if (isHarvester(entity)) {
                     // Harvesters contribute to economy, including their cargo
-                    const harvester = entity as import('./types.js').HarvesterUnit;
-                    economy += value + harvester.harvester.cargo;
+                    economy += value + entity.harvester.cargo;
                 } else if (entity.key === 'mcv') {
                     // MCV is economic (can become a conyard)
                     economy += value;

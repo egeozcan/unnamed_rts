@@ -9,10 +9,10 @@ import {
     runCli
 } from './cli_args.js';
 
-// Usage: run_match.ts <p0_ai> <p1_ai> <difficulty> <mapSize> <maxTicks> <gameCounter> <seed>
+// Usage: run_match.ts <p0_ai> <p1_ai> <difficulty> <mapSize> <maxTicks> <gameCounter> <seed> [mapIndex]
 // Invoked by tournament.ts; prints the GameResult as JSON on the last stdout line.
 function main(): void {
-    const [p0Raw, p1Raw, difficultyRaw, mapSizeRaw, maxTicksRaw, gameCounterRaw, seedRaw] = process.argv.slice(2);
+    const [p0Raw, p1Raw, difficultyRaw, mapSizeRaw, maxTicksRaw, gameCounterRaw, seedRaw, mapIndexRaw] = process.argv.slice(2);
 
     const knownAIs = getAIImplementations().map(ai => ai.id);
     const p0_ai = parseAIIdArg('<p0_ai>', p0Raw, knownAIs);
@@ -28,11 +28,12 @@ function main(): void {
         return runGame(state, maxTicks, false, gameCounter, true);
     };
 
-    const gameSeed = deriveGameSeed(effectiveSeed, gameCounter);
+    const mapIndex = mapIndexRaw === undefined ? gameCounter : parseIntegerArg('<mapIndex>', mapIndexRaw, 0);
+    const gameSeed = deriveGameSeed(effectiveSeed, mapIndex);
     const result = withSeededRandom(gameSeed, runOneGame);
 
     // Output the stringified JSON to parse in parent process
-    console.log(JSON.stringify(result));
+    console.log(JSON.stringify({ ...result, gameSeed }));
 }
 
 runCli(main);

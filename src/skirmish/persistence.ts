@@ -1,5 +1,7 @@
 import { DEFAULT_AI_IMPLEMENTATION_ID } from '../engine/ai/index.js';
-import { type PlayerType } from '../engine/types.js';
+import { type FactionId, type PlayerState, type PlayerType } from '../engine/types.js';
+import { resolveFactionId } from '../engine/factions.js';
+import { setSlotFaction } from '../ui/skirmish-setup.js';
 
 type MapSize = 'small' | 'medium' | 'large' | 'huge';
 type Density = 'low' | 'medium' | 'high';
@@ -7,7 +9,8 @@ type Density = 'low' | 'medium' | 'high';
 export interface PersistedSkirmishPlayerSlot {
     type: PlayerType;
     aiImplementationId: string;
-    team?: string | null;
+    factionId?: FactionId;
+    team?: PlayerState['team'];
 }
 
 export interface PersistedSkirmishSettings {
@@ -34,6 +37,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function asPlayerType(value: unknown): PlayerType | null {
     if (typeof value !== 'string') return null;
     return PLAYER_TYPES.includes(value as PlayerType) ? (value as PlayerType) : null;
+}
+
+function asTeam(value: unknown): PlayerState['team'] {
+    return value === 'A' || value === 'B' || value === 'C' || value === 'D' ? value : null;
 }
 
 function asMapSize(value: unknown): MapSize | null {
@@ -75,8 +82,8 @@ export function collectSkirmishSettingsFromUI(root: ParentNode = document): Pers
 
         const type = asPlayerType(typeSelect?.value) ?? defaultPlayerTypeForSlot(index);
         const aiImplementationId = (aiSelect?.value || '').trim() || DEFAULT_AI_IMPLEMENTATION_ID;
-        const teamValue = teamSelect?.value || '';
-        return { type, aiImplementationId, team: teamValue || null };
+        const factionId = resolveFactionId(slot.querySelector<HTMLSelectElement>('.player-faction')?.value);
+        return { type, aiImplementationId, factionId, team: asTeam(teamSelect?.value) };
     });
 
     const mapSizeSelect = root.querySelector('#map-size') as HTMLSelectElement | null;
@@ -112,6 +119,7 @@ export function normalizePersistedSkirmishSettings(
         if (!isRecord(rawSlot)) {
             return {
                 type: defaultType,
+                factionId: resolveFactionId(undefined),
                 aiImplementationId: DEFAULT_AI_IMPLEMENTATION_ID,
                 team: null
             };
@@ -122,7 +130,8 @@ export function normalizePersistedSkirmishSettings(
             aiImplementationId: typeof rawSlot.aiImplementationId === 'string' && rawSlot.aiImplementationId.trim().length > 0
                 ? rawSlot.aiImplementationId
                 : DEFAULT_AI_IMPLEMENTATION_ID,
-            team: typeof rawSlot.team === 'string' && ['A', 'B', 'C', 'D'].includes(rawSlot.team) ? rawSlot.team : null
+            factionId: resolveFactionId(rawSlot.factionId),
+            team: asTeam(rawSlot.team)
         };
     });
 
@@ -144,7 +153,6 @@ export function applySkirmishSettingsToUI(
 
     slots.forEach((slot, index) => {
         const typeSelect = slot.querySelector('.player-type') as HTMLSelectElement | null;
-        const aiSelect = slot.querySelector('.ai-implementation') as HTMLSelectElement | null;
         const slotSettings = settings.players[index];
 
         if (!slotSettings) return;
@@ -153,14 +161,7 @@ export function applySkirmishSettingsToUI(
             typeSelect.value = slotSettings.type;
         }
 
-        if (aiSelect) {
-            const aiValue = hasOption(aiSelect, slotSettings.aiImplementationId)
-                ? slotSettings.aiImplementationId
-                : DEFAULT_AI_IMPLEMENTATION_ID;
-            if (hasOption(aiSelect, aiValue)) {
-                aiSelect.value = aiValue;
-            }
-        }
+        setSlotFaction(slot, slotSettings.factionId, slotSettings.aiImplementationId);
 
         const teamSelect = slot.querySelector('.player-team') as HTMLSelectElement | null;
         if (teamSelect && slotSettings.team && hasOption(teamSelect, slotSettings.team)) {

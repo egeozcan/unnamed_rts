@@ -1,3 +1,5 @@
+import { DEFAULT_FACTION_ID } from '../factions.js';
+import type { FactionId } from '../types.js';
 import { type AIImplementation, type AIImplementationOption } from './contracts.js';
 import { classicAIImplementation } from './implementations/classic/index.js';
 import { ecoTankAllInAIImplementation } from './implementations/eco_tank_all_in/index.js';
@@ -35,12 +37,14 @@ export function getAIImplementations(): AIImplementation[] {
     return Array.from(aiImplementationRegistry.values());
 }
 
-export function getAIImplementationOptions(): AIImplementationOption[] {
-    return getAIImplementations().map(implementation => ({
-        id: implementation.id,
-        name: implementation.name,
-        description: implementation.description
-    }));
+export function getAIFaction(id: string): FactionId {
+    return getAIImplementation(id)?.factionId ?? DEFAULT_FACTION_ID;
+}
+
+export function getAIImplementationOptions(factionId?: FactionId): AIImplementationOption[] {
+    return getAIImplementations()
+        .filter(ai => !factionId || getAIFaction(ai.id) === factionId)
+        .map(({ id, name, description }) => ({ id, name, description, factionId: getAIFaction(id) }));
 }
 
 export function resetAIImplementations(playerId?: number): void {

@@ -14,7 +14,7 @@ import {
 } from '../types';
 import { RULES } from '../../data/schemas/index';
 import { getRuleData, createProjectile } from './helpers';
-import { isAirUnit, updateAirUnit } from '../entity-helpers';
+import { isAirBase, isAirUnit, updateAirUnit } from '../entity-helpers';
 import { moveToward } from './units';
 import { isEnemy } from '../teams';
 
@@ -31,14 +31,22 @@ export function updateAirUnitState(
     const data = getRuleData(entity.key);
     let nextEntity = entity;
     let projectile: Projectile | null = null;
-    let modifiedEntities: Record<EntityId, Entity> | undefined;
 
     switch (entity.airUnit.state) {
-        case 'docked':
-            // Docked harriers are invisible and handled by the base
-            // They don't move or do anything - just wait to be launched
-            // Reload is handled by the base building
+        case 'docked': {
+            // A captured, sold or destroyed base can no longer service these aircraft.
+            const home = entity.airUnit.homeBaseId && allEntities[entity.airUnit.homeBaseId];
+            if (!home || home.dead || home.owner !== entity.owner || !isAirBase(home)) {
+                nextEntity = findNewHomeBase(entity, allEntities);
+            } else {
+                // Older saves can have a docked fighter missing from the base's slots.
+                // Repair the aircraft's own record instead of scanning the map at every base.
+                const slot = home.airBase.slots.indexOf(entity.id);
+                if (slot < 0) return dockAtBase(entity, home, allEntities);
+                if (slot !== entity.airUnit.dockedSlot) nextEntity = updateAirUnit(entity, { dockedSlot: slot });
+            }
             break;
+        }
 
         case 'flying':
             // Flying toward target
@@ -107,50 +115,12 @@ export function updateAirUnitState(
 
         case 'returning': {
             // Head back to home base
-            const homeBase = entity.airUnit.homeBaseId
-                ? allEntities[entity.airUnit.homeBaseId] as BuildingEntity
-                : null;
+            const homeBase = entity.airUnit.homeBaseId && allEntities[entity.airUnit.homeBaseId];
 
-            if (homeBase && !homeBase.dead && homeBase.airBase) {
+            if (homeBase && !homeBase.dead && homeBase.owner === entity.owner && isAirBase(homeBase)) {
                 const dist = entity.pos.dist(homeBase.pos);
-                if (dist < 50) {
-                    // Arrived at base - find available slot and dock
-                    const slotIndex = homeBase.airBase.slots.findIndex(s => s === null);
-                    if (slotIndex !== -1) {
-                        nextEntity = {
-                            ...nextEntity,
-                            airUnit: {
-                                ...nextEntity.airUnit,
-                                state: 'docked',
-                                dockedSlot: slotIndex
-                            },
-                            combat: { ...nextEntity.combat, targetId: null },
-                            movement: {
-                                ...nextEntity.movement,
-                                vel: new Vector(0, 0),
-                                moveTarget: null
-                            }
-                        };
-                        // Update air base slots to include this harrier
-                        const newSlots = [...homeBase.airBase.slots];
-                        newSlots[slotIndex] = entity.id;
-                        modifiedEntities = {
-                            [homeBase.id]: {
-                                ...homeBase,
-                                airBase: {
-                                    ...homeBase.airBase,
-                                    slots: newSlots
-                                }
-                            }
-                        };
-                    } else {
-                        // No slot available at home base - try to find another base
-                        nextEntity = findNewHomeBase(nextEntity, allEntities);
-                    }
-                } else {
-                    // Move toward base
-                    nextEntity = moveToward(nextEntity, homeBase.pos, entityList) as AirUnit;
-                }
+                if (dist < 50) return dockAtBase(entity, homeBase, allEntities);
+                nextEntity = moveToward(nextEntity, homeBase.pos, entityList) as AirUnit;
             } else {
                 // Base destroyed - find a new base
                 nextEntity = findNewHomeBase(nextEntity, allEntities);
@@ -159,7 +129,29 @@ export function updateAirUnitState(
         }
     }
 
-    return { entity: nextEntity, projectile, modifiedEntities };
+    return { entity: nextEntity, projectile };
+}
+
+function dockAtBase(
+    entity: AirUnit,
+    base: BuildingEntity & { airBase: NonNullable<BuildingEntity['airBase']> },
+    allEntities: Record<EntityId, Entity>
+) {
+    const dockedSlot = base.airBase.slots.indexOf(null);
+    if (dockedSlot < 0) return { entity: findNewHomeBase(entity, allEntities), projectile: null };
+
+    const slots = [...base.airBase.slots];
+    slots[dockedSlot] = entity.id;
+    const docked: AirUnit = {
+        ...entity,
+        airUnit: { ...entity.airUnit, state: 'docked', dockedSlot },
+        combat: { ...entity.combat, targetId: null },
+        movement: { ...entity.movement, vel: new Vector(0, 0), moveTarget: null }
+    };
+    return {
+        entity: docked, projectile: null,
+        modifiedEntities: { [base.id]: { ...base, airBase: { ...base.airBase, slots } } }
+    };
 }
 
 /**
@@ -170,8 +162,7 @@ function findNewHomeBase(entity: AirUnit, allEntities: Record<EntityId, Entity>)
     // Find another Air-Force Command owned by same player with available slot
     for (const id in allEntities) {
         const e = allEntities[id];
-        if (e.type === 'BUILDING' && e.key === 'airforce_command' &&
-            e.owner === entity.owner && !e.dead && e.airBase) {
+        if (isAirBase(e) && e.owner === entity.owner && !e.dead) {
             // Check for available slot
             const availableSlot = e.airBase.slots.findIndex(s => s === null);
             if (availableSlot !== -1) {
@@ -181,6 +172,7 @@ function findNewHomeBase(entity: AirUnit, allEntities: Record<EntityId, Entity>)
                     airUnit: {
                         ...entity.airUnit,
                         homeBaseId: e.id,
+                        dockedSlot: null,
                         state: 'returning'
                     }
                 };
@@ -214,10 +206,16 @@ export function updateAirBase(
         return { entity, updatedHarriers: {} };
     }
 
-    const airBase = entity.airBase; // Extract to keep type narrowed
+    // Drop stale pad references after capture or destruction before checking for launches.
+    const slots = entity.airBase.slots.map(id => {
+        const unit = id && allEntities[id];
+        return unit && !unit.dead && unit.owner === entity.owner && isAirUnit(unit)
+            && unit.airUnit.homeBaseId === entity.id && unit.airUnit.state === 'docked' ? id : null;
+    });
+    const airBase = { ...entity.airBase, slots };
     let nextAirBase = airBase;
     const updatedHarriers: Record<EntityId, AirUnit> = {};
-    const reloadTicks = RULES.buildings['airforce_command']?.reloadTicks || 120;
+    const reloadTicks = RULES.buildings[entity.key].reloadTicks ?? 120;
 
     // Healing - Repair all docked harriers slowly (independent of reload)
     if (_currentTick % 5 === 0) {
@@ -263,12 +261,12 @@ export function updateAirBase(
 
                 // Reset reload progress for next harrier
                 nextAirBase = {
-                    slots: nextAirBase.slots,
+                    ...nextAirBase,
                     reloadProgress: reloadTicks
                 };
             } else {
                 nextAirBase = {
-                    slots: nextAirBase.slots,
+                    ...nextAirBase,
                     reloadProgress: newProgress
                 };
             }
@@ -315,7 +313,7 @@ export function updateAirBase(
 
                 // Launch this harrier!
                 updatedHarriers[harrier.id] = {
-                    ...harrier,
+                    ...(updatedHarriers[harrier.id] ?? harrier),
                     pos: launchPos, // Set physical position to slot
                     airUnit: {
                         ...harrier.airUnit,
@@ -338,60 +336,6 @@ export function updateAirBase(
                 // Only launch one per check
                 break;
             }
-        }
-    }
-
-    // Self-Healing: Ensure all harriers that think they are docked here are actually in the slots
-    // This fixes state desyncs where harriers are docked but invisible (missing from base slots)
-    const knownHarrierIds = new Set(nextAirBase.slots.filter(id => id !== null) as string[]);
-    const lostHarriers: string[] = [];
-
-    // Scan for lost harriers (expensive but robust)
-    // In a high-perf scenario this should be optimized with a spatial grid or cache
-    for (const id in allEntities) {
-        const ent = allEntities[id];
-        if (ent.type === 'UNIT' && ent.key === 'harrier' && !ent.dead) {
-            const h = ent as AirUnit;
-            // Skip harriers we just launched this tick!
-            if (updatedHarriers[h.id]) continue;
-
-            if (h.airUnit.state === 'docked' && h.airUnit.homeBaseId === entity.id && !knownHarrierIds.has(h.id)) {
-                lostHarriers.push(h.id);
-            }
-        }
-    }
-
-    if (lostHarriers.length > 0) {
-        const newSlots = [...nextAirBase.slots];
-        let assignedCount = 0;
-
-        for (const harrierId of lostHarriers) {
-            // Find empty slot
-            const emptyIdx = newSlots.findIndex(s => s === null);
-            if (emptyIdx !== -1) {
-                newSlots[emptyIdx] = harrierId;
-                assignedCount++;
-
-                // Also update the harrier's dockedSlot to match reality
-                const harrier = allEntities[harrierId] as AirUnit;
-                if (harrier.airUnit.dockedSlot !== emptyIdx) {
-                    updatedHarriers[harrierId] = {
-                        ...harrier,
-                        airUnit: { ...harrier.airUnit, dockedSlot: emptyIdx }
-                    };
-                }
-            } else {
-                console.warn(`[AirBase] Could not recover lost harrier ${harrierId} - no slots available`);
-                // Force undock? Or just leave it in limbo?
-                // For now leave it, it might get picked up next time a slot opens
-            }
-        }
-
-        if (assignedCount > 0) {
-            nextAirBase = {
-                ...nextAirBase,
-                slots: newSlots
-            };
         }
     }
 

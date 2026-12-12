@@ -1,10 +1,12 @@
-import { getAIImplementations } from '../engine/ai/registry.js';
+import { writeFileSync } from 'node:fs';
+import { getAIFaction, getAIImplementations } from '../engine/ai/registry.js';
 import { execFile } from 'child_process';
 import util from 'util';
 import os from 'os';
 import {
     DIFFICULTY_CHOICES,
     MAP_SIZE_CHOICES,
+    parseAIIdArg,
     parseChoiceArg,
     parseIntegerArg,
     CliArgError,
@@ -19,6 +21,8 @@ interface TournamentConfig {
     mapSize: 'small' | 'medium' | 'large' | 'huge';
     difficulty: 'easy' | 'medium' | 'hard';
     seed: number | null;
+    ais?: string[];
+    report?: string;
 }
 
 function parseArgs(): TournamentConfig {
@@ -37,7 +41,17 @@ function parseArgs(): TournamentConfig {
         else if (arg === '--seed') config.seed = parseIntegerArg(arg, args[++i], 0);
         else if (arg === '--difficulty') config.difficulty = parseChoiceArg(arg, args[++i], DIFFICULTY_CHOICES);
         else if (arg === '--map-size') config.mapSize = parseChoiceArg(arg, args[++i], MAP_SIZE_CHOICES);
-        else throw new CliArgError(`Unknown argument "${arg}". Supported: --games-per-matchup, --max-ticks, --seed, --difficulty, --map-size`);
+        else if (arg === '--ais') {
+            const known = getAIImplementations().map(ai => ai.id);
+            config.ais = (args[++i] ?? '').split(',').map(id => parseAIIdArg(arg, id, known));
+            if (config.ais.length < 2 || new Set(config.ais).size !== config.ais.length) {
+                throw new CliArgError('--ais requires at least two distinct AI ids');
+            }
+        } else if (arg === '--report') {
+            config.report = args[++i];
+            if (!config.report || config.report.startsWith('--')) throw new CliArgError('--report requires a JSON path');
+        }
+        else throw new CliArgError(`Unknown argument "${arg}". Supported: --games-per-matchup, --max-ticks, --seed, --difficulty, --map-size, --ais, --report`);
     }
     return config;
 }
@@ -57,7 +71,7 @@ function updateElo(ratingA: number, ratingB: number, scoreA: number): [number, n
 
 async function main() {
     const config = parseArgs();
-    const implementations = getAIImplementations();
+    const implementations = getAIImplementations().filter(ai => !config.ais || config.ais.includes(ai.id));
     const elos: Record<string, number> = {};
     const stats: Record<string, { wins: number, losses: number, draws: number }> = {};
 
@@ -67,7 +81,7 @@ async function main() {
     }
 
     console.log(`Starting AI Tournament...`);
-    console.log(`Participants: ${implementations.map(a => a.id).join(', ')}`);
+    console.log(`Participants: ${implementations.map(a => `${a.id} (${getAIFaction(a.id)})`).join(', ')}`);
     console.log(`Games per Matchup (each side): ${config.gamesPerMatchup}`);
     console.log(`Max ticks: ${config.maxTicks}`);
     console.log(`Difficulty: ${config.difficulty}, map: ${config.mapSize}`);
@@ -83,16 +97,18 @@ async function main() {
     let gameCounter = 0;
     const effectiveSeed = config.seed ?? Math.floor(Math.random() * 1000000);
 
+    console.log(`Seed: ${effectiveSeed} (mirrored maps)`);
     const tasks: (() => Promise<void>)[] = [];
     const results: {
         p0_ai: string;
         p1_ai: string;
         gameCounter: number;
+        turnIndex: number;
         result: { winner: number | null; scores?: Record<number, number>; ticks: number };
     }[] = [];
     const failures: string[] = [];
 
-    for (const [ai1, ai2] of pairs) {
+    for (const [pair, [ai1, ai2]] of pairs.entries()) {
         for (let side = 0; side < 2; side++) {
             const p0_ai = side === 0 ? ai1 : ai2;
             const p1_ai = side === 0 ? ai2 : ai1;
@@ -100,19 +116,21 @@ async function main() {
             for (let g = 0; g < config.gamesPerMatchup; g++) {
                 gameCounter++;
                 const gc = gameCounter;
+                // Mirror both the map and slot priority. Changing slots swaps who acts first.
+                const mapIndex = pair * config.gamesPerMatchup + g;
 
                 tasks.push(async () => {
                     const cmdArgs = [
                         'tsx', 'src/scripts/run_match.ts',
                         p0_ai, p1_ai, config.difficulty, config.mapSize,
-                        String(config.maxTicks), String(gc), String(effectiveSeed)
+                        String(config.maxTicks), String(g), String(effectiveSeed), String(mapIndex)
                     ];
                     try {
                         // execFile (no shell) so AI ids can never be interpreted as shell syntax.
                         const { stdout } = await execFilePromise('npx', cmdArgs, { maxBuffer: 16 * 1024 * 1024 });
                         const lines = stdout.trim().split('\n');
                         const result = JSON.parse(lines[lines.length - 1]);
-                        results.push({ p0_ai, p1_ai, gameCounter: gc, result });
+                        results.push({ p0_ai, p1_ai, gameCounter: gc, turnIndex: g, result });
                     } catch (e) {
                         failures.push(`game ${gc} (${p0_ai} vs ${p1_ai})`);
                         console.error(`\nFailed game ${gc} (${p0_ai} vs ${p1_ai}):`, e);
@@ -146,6 +164,11 @@ async function main() {
 
     // Sort to ensure deterministic Elo assignments based on original match ordering
     results.sort((a, b) => a.gameCounter - b.gameCounter);
+
+    if (config.report) {
+        const factions = Object.fromEntries(implementations.map(ai => [ai.id, getAIFaction(ai.id)]));
+        writeFileSync(config.report, JSON.stringify({ ...config, seed: effectiveSeed, factions, failures, results }, null, 2));
+    }
 
     for (const { p0_ai, p1_ai, gameCounter, result } of results) {
         let score0 = 0.5; // Draw

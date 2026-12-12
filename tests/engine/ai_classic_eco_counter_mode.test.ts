@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { computeClassicAiActions } from '../../src/engine/ai/implementations/classic/index.js';
 import { resetAIState, _testUtils } from '../../src/engine/ai/index.js';
 import { INITIAL_STATE, createPlayerState } from '../../src/engine/reducer.js';
-import { type GameState, type Entity, type EntityId, type UnitKey, type BuildingKey, isActionType } from '../../src/engine/types.js';
+import { type GameState, type Entity, type EntityId, type CombatUnitKey, type BuildingKey, isActionType } from '../../src/engine/types.js';
 import { createTestBuilding, createTestCombatUnit, createTestHarvester } from '../../src/engine/test-utils.js';
 
 const { getAIState } = _testUtils;
@@ -26,7 +26,7 @@ function createEntity(
     return createTestCombatUnit({
         id,
         owner,
-        key: key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>,
+        key: key as CombatUnitKey,
         x,
         y
     });

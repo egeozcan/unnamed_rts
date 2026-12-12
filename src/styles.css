@@ -1333,7 +1333,7 @@ canvas#gameCanvas.attack-move-mode {
     display: flex;
     gap: 16px;
     margin-bottom: 24px;
-    max-width: 580px;
+    max-width: 800px;
     width: 100%;
 }
 
@@ -1346,7 +1346,9 @@ canvas#gameCanvas.attack-move-mode {
 }
 
 .players-section {
+    --slot-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.7fr);
     flex: 2;
+    min-width: 0;
 }
 
 .map-section {
@@ -1366,7 +1368,7 @@ canvas#gameCanvas.attack-move-mode {
 
 .player-slots {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
 }
 
@@ -1400,11 +1402,11 @@ canvas#gameCanvas.attack-move-mode {
 }
 
 .player-controls {
-    display: flex;
+    display: grid;
+    grid-template-columns: var(--slot-columns);
     flex: 1;
     min-width: 0;
-    flex-direction: column;
-    gap: 2px;
+    gap: 8px;
 }
 
 .player-team {
@@ -1439,6 +1441,7 @@ canvas#gameCanvas.attack-move-mode {
 /* Keyboard focus on the setup controls gets a clear ring (mouse focus stays quiet) */
 .player-team:focus-visible,
 .player-type:focus-visible,
+.player-faction:focus-visible,
 .ai-implementation:focus-visible,
 .param-row select:focus-visible {
     outline: 2px solid #ff4466;
@@ -1456,14 +1459,13 @@ canvas#gameCanvas.attack-move-mode {
     cursor: default;
 }
 
-.player-type,
-.ai-implementation {
-    flex: 1;
+.player-controls select {
+    width: 100%;
     background: transparent;
     color: rgba(255, 255, 255, 0.8);
     border: none;
-    padding: 3px 0;
-    font-size: 11px;
+    padding: 4px 0;
+    font-size: 12px;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     cursor: pointer;
     transition: color 0.15s;
@@ -1483,27 +1485,28 @@ canvas#gameCanvas.attack-move-mode {
     border-radius: 3px;
 }
 
-.ai-implementation {
-    color: rgba(255, 255, 255, 0.55);
+.player-controls .player-faction {
+    color: #a4d6ff;
+}
+
+.player-faction:disabled {
+    visibility: hidden;
+}
+
+.player-controls .ai-implementation {
+    color: rgba(255, 255, 255, 0.65);
 }
 
 .ai-implementation.hidden {
     display: none;
 }
 
-.player-type:hover,
-.ai-implementation:hover {
+.player-controls select:hover,
+.player-controls select:focus {
     color: #fff;
 }
 
-.player-type:focus,
-.ai-implementation:focus {
-    outline: none;
-    color: #fff;
-}
-
-.player-type option,
-.ai-implementation option {
+.player-controls select option {
     background: #1a1a2e;
     color: #fff;
     padding: 8px;
@@ -1539,19 +1542,20 @@ canvas#gameCanvas.attack-move-mode {
 }
 
 .slot-legend {
-    display: flex;
-    gap: 14px;
-    margin: -6px 0 8px 18px;
-    color: rgba(255, 255, 255, 0.35);
+    display: grid;
+    grid-template-columns: 40px var(--slot-columns);
+    gap: 8px;
+    margin: 0 9px 8px 27px;
+    color: rgba(255, 255, 255, 0.55);
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 10px;
     letter-spacing: 0.5px;
 }
 
 .setup-description {
-    min-height: 2.6em;
+    min-height: 4em;
     margin-top: 8px;
-    color: rgba(255, 255, 255, 0.55);
+    color: rgba(255, 255, 255, 0.7);
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 11px;
     line-height: 1.3;
@@ -1934,7 +1938,12 @@ canvas#gameCanvas.attack-move-mode {
     color: rgba(255, 255, 255, 0.9);
 }
 
-.score-team,
+.score-faction {
+    color: #a4d6ff;
+    max-width: 45%;
+}
+
+.score-faction,
 .score-ai-name {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2552,7 +2561,7 @@ canvas#gameCanvas.attack-move-mode {
 /* ==================== */
 
 /* Tablet and smaller */
-@media (max-width: 600px) {
+@media (max-width: 720px) {
     .logo {
         font-size: 24px;
         letter-spacing: 6px;
@@ -2573,13 +2582,36 @@ canvas#gameCanvas.attack-move-mode {
         min-width: unset;
     }
 
-    .player-slots {
+    .map-params {
+        display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .param-row select {
+        min-width: 0;
     }
 
     .start-btn {
         width: 100%;
         padding: 14px 24px;
+    }
+}
+
+@media (max-width: 500px) {
+    .players-section {
+        --slot-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    }
+
+    .slot-legend span:last-child {
+        display: none;
+    }
+
+    .player-controls {
+        row-gap: 2px;
+    }
+
+    .player-controls .ai-implementation {
+        grid-column: 1 / -1;
     }
 }
 
@@ -2612,20 +2644,11 @@ canvas#gameCanvas.attack-move-mode {
     }
 
     .player-slots {
-        grid-template-columns: minmax(0, 1fr);
         gap: 4px;
     }
 
-    .player-slot {
-        padding: 8px 10px;
-    }
-
-    .player-type {
+    .player-controls select {
         font-size: 13px;
-    }
-
-    .ai-implementation {
-        font-size: 12px;
     }
 
     .map-params {

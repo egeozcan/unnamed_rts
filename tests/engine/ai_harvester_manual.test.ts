@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { computeAiActions, resetAIState } from '../../src/engine/ai/index.js';
-import { type GameState, type Entity, type EntityId, Vector, type UnitKey, type BuildingKey } from '../../src/engine/types';
+import { type GameState, type Entity, type EntityId, Vector, type CombatUnitKey, type BuildingKey } from '../../src/engine/types';
 import { INITIAL_STATE } from '../../src/engine/reducer';
 import {
     createTestHarvester,
@@ -50,7 +50,7 @@ function createEntity(
         });
     } else {
         return createTestCombatUnit({
-            id, owner, key: key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>, x, y,
+            id, owner, key: key as CombatUnitKey, x, y,
             hp: overrides?.hp, maxHp: overrides?.maxHp, dead: overrides?.dead,
             targetId: overrides?.targetId, lastAttackerId: overrides?.lastAttackerId,
             moveTarget: overrides?.moveTarget

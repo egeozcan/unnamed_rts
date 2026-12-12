@@ -1038,7 +1038,7 @@ export class Renderer {
         let barBottom = sy - halfExtent * zoom - 3;
         const width = statusBarWidth(entity, zoom);
         if (cargo > 0) {
-            const ratio = Math.min(1, cargo / 500); // 500 is capacity
+            const ratio = Math.min(1, cargo / (RULES.units[entity.key].capacity ?? 500));
             this.drawBar(sx - width / 2, barBottom - 3, width, 3, ratio, '#2fe0ff');
             barBottom -= 3 + 2;
         }

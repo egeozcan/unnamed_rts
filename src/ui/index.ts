@@ -1,7 +1,9 @@
 import { RULES } from '../data/schemas/index.js';
-import { type GameState, type Entity, type EntityId, Vector, type AttackStance, type UnitEntity } from '../engine/types.js';
+import { type FactionId, type GameState, type Entity, type EntityId, Vector, type AttackStance, type UnitEntity } from '../engine/types.js';
 import { getAIState, type AIPlayerState, type AIStrategy, type InvestmentPriority } from '../engine/ai/index.js';
 import { canBuild } from '../engine/reducer.js';
+import { getAirPads } from '../engine/reducers/production.js';
+import { getFaction, isDockedAircraftKey, resolveFactionId } from '../engine/factions.js';
 import { createEntityCache } from '../engine/perf.js';
 import { getSpatialGrid } from '../engine/spatial.js';
 import { pickEntityAt, isHiddenByFog } from '../engine/picking.js';
@@ -40,10 +42,12 @@ export function initUI(
     onToggleSellMode = toggleSell;
     onToggleRepairMode = toggleRepair || null;
 
+    const playerId = getHumanPlayerId(state) ?? Number(Object.keys(state.players)[0]);
+    setupButtons(resolveFactionId(state.players[playerId]?.factionId));
+
     // Only set up DOM listeners once - callbacks are updated via module variables
     if (!listenersInitialized) {
         setupTabs();
-        setupButtons();
 
         const buildList = document.getElementById('sidebar-tabs');
         buildList?.addEventListener('scroll', updateScrollAffordance, { passive: true });
@@ -79,52 +83,47 @@ function setupTabs() {
 }
 
 export function setTab(tab: string) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.btn-grid').forEach(g => g.classList.remove('active'));
+    const tabs = Array.from(document.querySelectorAll<HTMLElement>('.tab'));
+    const selected = tabs.find(t => !t.hidden && t.dataset.tab === tab);
+    if (!selected) return;
 
-    const tabIndex = ['buildings', 'defense', 'infantry', 'vehicles', 'air'].indexOf(tab);
-    if (tabIndex >= 0) {
-        document.querySelectorAll('.tab')[tabIndex]?.classList.add('active');
-    }
-    document.getElementById('tab-' + tab)?.classList.add('active');
+    for (const t of tabs) t.classList.toggle('active', t === selected);
+    document.querySelectorAll('.btn-grid').forEach(g => g.classList.toggle('active', g.id === 'tab-' + tab));
     updateScrollAffordance();
 }
 
-function setupButtons() {
-    const bb = document.getElementById('tab-buildings')!;
-    const bd = document.getElementById('tab-defense')!;
-    const bi = document.getElementById('tab-infantry')!;
-    const bv = document.getElementById('tab-vehicles')!;
-    const ba = document.getElementById('tab-air')!;
+function setupButtons(factionId: FactionId) {
+    const list = document.getElementById('sidebar-tabs');
+    if (!list) return;
+    list.dataset.faction = factionId;
+    hoveredBuildBtn = null;
+    hideTooltip();
+    prevButtonStates.clear();
 
-    bb.innerHTML = '';
-    bd.innerHTML = '';
-    bi.innerHTML = '';
-    bv.innerHTML = '';
-    ba.innerHTML = '';
-
-    for (const k in RULES.buildings) {
-        const data = RULES.buildings[k];
-        // Check hidden using 'in' operator to avoid type issues
-        if (!('hidden' in data && data.hidden)) {
-            if (data.isDefense) {
-                createBtn(bd, k, data.name, data.cost, 'building');
-            } else {
-                createBtn(bb, k, data.name, data.cost, 'building');
-            }
-        }
+    const faction = getFaction(factionId);
+    const buildings = document.getElementById('tab-buildings')!;
+    const defense = document.getElementById('tab-defense')!;
+    const units = {
+        infantry: document.getElementById('tab-infantry')!,
+        vehicle: document.getElementById('tab-vehicles')!,
+        air: document.getElementById('tab-air')!
+    };
+    for (const grid of [buildings, defense, ...Object.values(units)]) grid.replaceChildren();
+    for (const key of faction.buildings) {
+        const data = RULES.buildings[key];
+        createBtn(data.isDefense ? defense : buildings, key, data.name, data.cost, 'building');
+    }
+    for (const key of faction.units) {
+        const data = RULES.units[key];
+        createBtn(units[data.type], key, data.name, data.cost, data.type);
     }
 
-    for (const k in RULES.units) {
-        const u = RULES.units[k];
-        if (u.type === 'infantry') {
-            createBtn(bi, k, u.name, u.cost, 'infantry');
-        } else if (u.type === 'air') {
-            createBtn(ba, k, u.name, u.cost, 'air');
-        } else {
-            createBtn(bv, k, u.name, u.cost, 'vehicle');
-        }
+    const tabs = document.querySelectorAll<HTMLElement>('.tab');
+    for (const tab of tabs) {
+        tab.hidden = !document.getElementById('tab-' + tab.dataset.tab)?.childElementCount;
     }
+    const first = Array.from(tabs).find(tab => !tab.hidden);
+    if (first?.dataset.tab) setTab(first.dataset.tab);
 }
 
 // Global tooltip element
@@ -143,9 +142,6 @@ function getGlobalTooltip(): HTMLElement {
     }
     return globalTooltip;
 }
-
-/** Number of aircraft pads on one Air-Force Command (mirrors production.ts). */
-const AIR_PADS_PER_BASE = 6;
 
 export interface BuildBlockers {
     /** Names of missing buildings: the production building for the category first, then prerequisites. */
@@ -185,18 +181,11 @@ export function getBuildBlockers(
     if (!data) return result;
 
     const playerBuildings = new Set<string>();
-    const airBases: Entity[] = [];
-    const harriers: Entity[] = [];
     let count = 0;
 
     for (const entity of Object.values(entities)) {
         if (entity.owner !== playerId || entity.dead) continue;
-        if (entity.type === 'BUILDING') {
-            playerBuildings.add(entity.key);
-            if (entity.key === 'airforce_command' && entity.airBase) airBases.push(entity);
-        } else if (entity.type === 'UNIT' && entity.key === 'harrier') {
-            harriers.push(entity);
-        }
+        if (entity.type === 'BUILDING') playerBuildings.add(entity.key);
         if ((entity.type === 'BUILDING' || entity.type === 'UNIT') && entity.key === key) count++;
     }
 
@@ -220,23 +209,12 @@ export function getBuildBlockers(
     }
     result.missingPrereqs = missing;
 
-    // The air queue refuses new aircraft once every pad is spoken for (production.ts)
-    if (category === 'air' && airBases.length > 0) {
-        const liveHarriers = harriers.filter(h => {
-            const air = isAirUnit(h) ? h.airUnit : undefined;
-            if (air?.state === 'docked' && air.homeBaseId) {
-                const home = entities[air.homeBaseId];
-                if (!home) return false;
-                if (home.type === 'BUILDING' && home.airBase && !home.airBase.slots.includes(h.id)) return false;
-            }
-            return true;
-        }).length;
-        const inQueue = (airQueue?.current === 'harrier' ? 1 : 0) +
-            (airQueue?.queued || []).filter(k => k === 'harrier').length;
-        const total = airBases.length * AIR_PADS_PER_BASE;
-        const used = liveHarriers + inQueue;
-        result.airPads = { total, used };
-        result.airPadsFull = used >= total;
+    if (category === 'air' && isDockedAircraftKey(key)) {
+        const pads = getAirPads(entities, playerId, airQueue);
+        if (pads.total > 0) {
+            result.airPads = pads;
+            result.airPadsFull = pads.used >= pads.total;
+        }
     }
 
     return result;
@@ -350,7 +328,7 @@ function showTooltipForButton(btn: HTMLElement, key: string, category: string) {
             ? `
             <div class="tooltip-requires">
                 <div class="tooltip-requires-title">No free pad</div>
-                All ${info.airPads.total} pads are taken (Harriers + queue). Build another Air-Force Command.
+                All ${info.airPads.total} pads are taken (aircraft and queue). Build another Air-Force Command.
             </div>
         `
             : `
@@ -529,9 +507,14 @@ export function updateButtons(
     readyToPlace: string | null,
     placingBuilding: string | null,
     playerId: number = 0,
-    credits: number = Infinity
+    credits: number = Infinity,
+    factionId?: FactionId
 ) {
     const owner = playerId;
+    const id = resolveFactionId(factionId);
+    // Debug saves can switch factions without reinitializing the game.
+    if (document.getElementById('sidebar-tabs')?.dataset.faction !== id) setupButtons(id);
+    const faction = getFaction(id);
     lastQueues = queues;
     lastReadyToPlace = readyToPlace;
     lastPlayerId = playerId;
@@ -542,33 +525,21 @@ export function updateButtons(
     // the ~50 buttons (and a second time for maxCount items).
     const entityCache = createEntityCache(entities);
 
-    // Update prerequisites using canBuild from reducer
-    // Buildings
-    for (const k of Object.keys(RULES.buildings)) {
-        const el = document.getElementById('btn-' + k);
-        if (!el) continue;
-
-        const shouldBeDisabled = !canBuild(k, 'building', owner, entityCache);
-        const isDisabled = el.classList.contains('disabled');
-        if (shouldBeDisabled !== isDisabled) {
-            el.classList.toggle('disabled', shouldBeDisabled);
-        }
+    for (const key of faction.buildings) {
+        const el = document.getElementById('btn-' + key);
+        if (el) el.classList.toggle('disabled', !canBuild(key, 'building', owner, entityCache, id));
     }
 
-    // Units (infantry, vehicles, and air)
-    for (const k of Object.keys(RULES.units)) {
-        const el = document.getElementById('btn-' + k);
+    let pads: BuildBlockers['airPads'] = null;
+    for (const key of faction.units) {
+        const el = document.getElementById('btn-' + key);
         if (!el) continue;
-
-        const unitData = RULES.units[k];
-        const category = unitData.type === 'infantry' ? 'infantry' :
-            unitData.type === 'air' ? 'air' : 'vehicle';
-
-        const shouldBeDisabled = !canBuild(k, category, owner, entityCache);
-        const isDisabled = el.classList.contains('disabled');
-        if (shouldBeDisabled !== isDisabled) {
-            el.classList.toggle('disabled', shouldBeDisabled);
+        let disabled = !canBuild(key, RULES.units[key].type, owner, entityCache, id);
+        if (!disabled && isDockedAircraftKey(key)) {
+            pads ??= getAirPads(entities, owner, queues.air);
+            disabled = pads.used >= pads.total;
         }
+        el.classList.toggle('disabled', disabled);
     }
 
     // Compute desired state for each button
@@ -1121,8 +1092,8 @@ export function updateDebugUI(state: GameState, frameTimingSummary?: FrameTiming
             const entities = Object.values(state.entities).filter(e => e.owner === playerId && !e.dead);
             const buildings = entities.filter(e => e.type === 'BUILDING');
             const units = entities.filter(e => e.type === 'UNIT');
-            const harvesters = units.filter(u => u.key === 'harvester');
-            const combatUnits = units.filter(u => u.key !== 'harvester' && u.key !== 'mcv');
+            const harvesters = units.filter(isHarvester);
+            const combatUnits = units.filter(u => !isHarvester(u) && u.key !== 'mcv');
 
             let aiHtml = '';
             if (player.isAi) {
@@ -1770,7 +1741,7 @@ export function buildSelectionSummaryHtml(state: GameState): string {
         const extras: string[] = [];
         if (isUnit(e)) {
             if (isHarvester(e)) {
-                const capacity = (RULES.units[e.key] as { capacity?: number } | undefined)?.capacity;
+                const capacity = RULES.units[e.key]?.capacity;
                 extras.push(`Cargo ${Math.floor(e.harvester.cargo)}${capacity ? '/' + capacity : ''}`);
             }
             if (isAirUnit(e)) extras.push(`Ammo ${e.airUnit.ammo}/${e.airUnit.maxAmmo}`);
@@ -1900,7 +1871,7 @@ function canAnyUnitAttackTarget(state: GameState, targetEntity: Entity, playerId
         if (!isUnit(entity)) continue;
         if (isTransportedUnit(entity)) continue;
         // A harvester's gun is self-defence only: ordered onto an enemy it just drives there
-        if (entity.key === 'harvester') continue;
+        if (isHarvester(entity)) continue;
 
         const unitData = RULES.units[entity.key];
         if (!unitData || unitData.damage <= 0) continue;

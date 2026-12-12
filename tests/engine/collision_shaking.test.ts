@@ -23,7 +23,7 @@ describe('Collision Resolution - Unit Shaking', () => {
         return createTestCombatUnit({
             id,
             owner,
-            key: key as Exclude<import('../../src/engine/types').UnitKey, 'harvester' | 'harrier' | 'demo_truck'>,
+            key: key as import('../../src/engine/types').CombatUnitKey,
             x: pos.x,
             y: pos.y
         });

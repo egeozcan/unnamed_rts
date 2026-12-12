@@ -65,6 +65,10 @@ describe('getBuildBlockers (H-7)', () => {
 
         const full = getBuildBlockers('harrier', 'air', 0, entities, { current: 'harrier', queued: [] });
         expect(full.airPadsFull).toBe(true);
+
+        // A free-flying helicopter uses the same production queue, but never needs a pad.
+        expect(getBuildBlockers('heli', 'air', 0, entities, { current: 'harrier' }).airPads).toBeNull();
+        expect(getBuildBlockers('harrier', 'air', 0, entities, { current: 'heli' }).airPadsFull).toBe(false);
     });
 
     it('reports the maxCount limit', () => {

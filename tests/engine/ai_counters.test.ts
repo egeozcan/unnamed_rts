@@ -15,7 +15,7 @@ import { handleEconomy } from '../../src/engine/ai/action_economy.js';
 import { resetAIState, getAIState, updateEnemyIntelligence } from '../../src/engine/ai/state.js';
 import { INITIAL_STATE, createPlayerState } from '../../src/engine/reducer.js';
 import { AI_CONFIG, RULES } from '../../src/data/schemas/index.js';
-import { type BuildingKey, type Entity, type GameState, type UnitKey, isActionType } from '../../src/engine/types.js';
+import { type BuildingKey, type Entity, type GameState, type UnitKey, type CombatUnitKey, isActionType } from '../../src/engine/types.js';
 import { createTestBuilding, createTestCombatUnit, createTestHarrier } from '../../src/engine/test-utils.js';
 
 const ENEMY = 0;
@@ -25,7 +25,7 @@ let nextId = 0;
 function unit(key: UnitKey, owner = ENEMY): Entity {
     nextId++;
     if (key === 'harrier') return createTestHarrier({ id: `u${nextId}`, owner, x: 1000 + nextId, y: 1000 });
-    return createTestCombatUnit({ id: `u${nextId}`, owner, key: key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'>, x: 1000 + nextId, y: 1000 });
+    return createTestCombatUnit({ id: `u${nextId}`, owner, key: key as CombatUnitKey, x: 1000 + nextId, y: 1000 });
 }
 
 function units(key: UnitKey, count: number, owner = ENEMY): Entity[] {

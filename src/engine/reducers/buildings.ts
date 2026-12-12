@@ -1,6 +1,7 @@
 import {
-    type GameState, type EntityId, type Entity, type BuildingEntity, type HarvesterUnit, type ResourceEntity, type WellEntity, Vector, type Projectile, type MapConfig, BUILD_RADIUS
+    type GameState, type EntityId, type Entity, type BuildingEntity, type ResourceEntity, type WellEntity, Vector, type Projectile, type MapConfig, BUILD_RADIUS
 } from '../types';
+import { getFaction, isRosterItem } from '../factions';
 import { RULES, isBuildingData, isUnitData } from '../../data/schemas/index';
 import { createEntity, getRuleData, createProjectile, killPlayerEntities } from './helpers';
 import { getSpatialGrid } from '../spatial';
@@ -60,6 +61,7 @@ export function getPlacementError(
 ): string | null {
     const buildingData = RULES.buildings[key];
     if (!buildingData) return 'Unknown building';
+    if (!isRosterItem(state.players[playerId]?.factionId, key, 'building')) return 'Building unavailable to this faction';
 
     // Building must be within BUILD_RADIUS of an existing allied building (defenses don't extend range)
     let hasAllyBuilding = false;
@@ -86,8 +88,7 @@ export function placeBuilding(state: GameState, payload: { key: string; x: numbe
     const { key, x, y, playerId } = payload;
     const player = state.players[playerId];
     if (!player || player.readyToPlace !== key) return state;
-    const buildingData = RULES.buildings[key];
-    if (!buildingData) return state;
+    if (!isRosterItem(player.factionId, key, 'building')) return state;
 
     const placementError = getPlacementError(state, key, x, y, playerId);
     if (placementError) {
@@ -102,12 +103,8 @@ export function placeBuilding(state: GameState, payload: { key: string; x: numbe
 
     const extraEntities: Record<EntityId, Entity> = {};
     if (key === 'refinery') {
-        const harv = createEntity(x, y + 50, playerId, 'UNIT', 'harvester', state) as HarvesterUnit;
-        // Harvesters spawned by refineries should auto-harvest immediately
-        extraEntities[harv.id] = {
-            ...harv,
-            harvester: { ...harv.harvester, manualMode: false }
-        };
+        const harv = createEntity(x, y + 50, playerId, 'UNIT', getFaction(player.factionId).collector, state);
+        extraEntities[harv.id] = harv;
     }
 
     // Only clear placingBuilding for human players.

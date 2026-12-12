@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { INITIAL_STATE } from '../../src/engine/reducer';
-import { type GameState, Vector, type Entity, type EntityId, isActionType, type HarvesterUnit, type CombatUnit, type BuildingKey, type UnitKey } from '../../src/engine/types';
+import { type GameState, Vector, type Entity, type EntityId, isActionType, type HarvesterUnit, type CombatUnit, type BuildingKey, type CombatUnitKey } from '../../src/engine/types';
 import { createTestHarvester, createTestCombatUnit, createTestBuilding, createTestResource, addEntityToState } from '../../src/engine/test-utils';
 import { computeAiActions, resetAIState } from '../../src/engine/ai/index.js';
 
@@ -15,7 +15,7 @@ describe('Harvester Economic Pressure', () => {
             const unit = createTestHarvester({ id, owner, x, y });
             return addEntityToState(state, unit);
         } else {
-            const unit = createTestCombatUnit({ id, owner, x, y, key: key as Exclude<UnitKey, 'harvester' | 'harrier' | 'demo_truck'> });
+            const unit = createTestCombatUnit({ id, owner, x, y, key: key as CombatUnitKey });
             return addEntityToState(state, unit);
         }
     }

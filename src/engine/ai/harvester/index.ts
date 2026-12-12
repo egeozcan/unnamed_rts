@@ -23,6 +23,7 @@ import {
     type ResourceEntity,
     type Action
 } from '../../types.js';
+import { isHarvester, isCombatUnit } from '../../type-guards.js';
 import { createEntityCache, type EntityCache } from '../../perf.js';
 import { getEnemiesOfMemo } from '../tick_memo.js';
 import {
@@ -188,7 +189,7 @@ export function updateHarvesterAI(
     // Get player's harvesters
     const playerUnits = cache.unitsByOwner.get(playerId) || [];
     const playerHarvesters = playerUnits.filter(
-        (u): u is HarvesterUnit => u.type === 'UNIT' && u.key === 'harvester' && !u.dead
+        (u): u is HarvesterUnit => isHarvester(u) && !u.dead
     );
 
     // Elapsed-time intervals: this only runs on the player's staggered AI ticks,
@@ -208,13 +209,8 @@ export function updateHarvesterAI(
 
     // Get player's combat units
     const playerCombatUnits = playerUnits.filter(
-        (u): u is CombatUnit =>
-            u.type === 'UNIT' &&
-            u.key !== 'harvester' &&
-            u.key !== 'mcv' &&
-            u.key !== 'harrier' &&
-            !u.dead
-    ) as CombatUnit[];
+        (u): u is CombatUnit => isCombatUnit(u) && u.key !== 'mcv' && !u.dead
+    );
 
     // Get all ore resources
     const allOre = cache.resources.filter(

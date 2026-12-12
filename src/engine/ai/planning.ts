@@ -1,3 +1,4 @@
+import { isHarvester } from '../type-guards.js';
 import { type GameState, type Entity, type EntityId, type Vector, type HarvesterUnit } from '../types.js';
 import { RULES, type AIPersonality } from '../../data/schemas/index.js';
 import { type AIPlayerState } from './types.js';
@@ -219,7 +220,7 @@ export function updateStrategy(
     // ===== ARMY ADVANTAGE CALCULATION =====
     // Count enemy combat units (exclude harvesters/MCVs)
     const enemyCombatUnits = enemies.filter(e =>
-        e.type === 'UNIT' && e.key !== 'harvester' && e.key !== 'mcv'
+        e.type === 'UNIT' && !isHarvester(e) && e.key !== 'mcv'
     );
     const enemyArmySize = enemyCombatUnits.length;
     const armyRatio = enemyArmySize > 0 ? armySize / enemyArmySize : (armySize > 0 ? 10 : 0);
@@ -377,7 +378,7 @@ export function evaluateInvestmentPriority(
     }
 
     // Calculate army ratio
-    const enemyCombatUnits = enemies.filter(e => e.type === 'UNIT' && e.key !== 'harvester' && e.key !== 'mcv');
+    const enemyCombatUnits = enemies.filter(e => e.type === 'UNIT' && !isHarvester(e) && e.key !== 'mcv');
     const armyRatio = enemyCombatUnits.length > 0
         ? combatUnits.length / enemyCombatUnits.length
         : 2.0; // If no enemy combat units, we're strong
@@ -415,7 +416,7 @@ export function calculateEconomyScore(
 ): number {
     // Count harvesters
     const harvesters = getOwnedUnits(state, playerId).filter(e =>
-        e.owner === playerId && e.type === 'UNIT' && e.key === 'harvester' && !e.dead
+        e.owner === playerId && e.type === 'UNIT' && isHarvester(e) && !e.dead
     );
 
     // Count refineries  
@@ -450,7 +451,7 @@ export function calculateThreatLevel(
 ): number {
     // Count enemies near base
     const nearbyThreats = enemies.filter(e =>
-        e.type === 'UNIT' && e.key !== 'harvester' && e.pos.dist(baseCenter) < 600
+        e.type === 'UNIT' && !isHarvester(e) && e.pos.dist(baseCenter) < 600
     );
 
     // Count enemy induction rigs near our base - these are economic threats!
