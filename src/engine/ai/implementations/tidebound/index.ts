@@ -5,7 +5,7 @@ import { isBuilding, isCombatUnit, isHarvester, isUnit } from '../../../type-gua
 import { type AIImplementation, type AIImplementationContext } from '../../contracts.js';
 import { getEnemiesOfMemo } from '../../tick_memo.js';
 import { getDifficultyModifiers } from '../../utils.js';
-import { type Commander, type Fleet, type Orders } from './state.js';
+import { type Commander, type Fleet, type Orders, chooseOpening } from './state.js';
 import { runEconomy } from './economy.js';
 import { commandFleet } from './combat.js';
 
@@ -28,7 +28,8 @@ function plan(context: AIImplementationContext, commander: Commander, orders: Or
         buildings.some(b => e.pos.dist(b.pos) < radius) ||
         collectors.some(c => e.pos.dist(c.pos) < radius * 0.6 && c.pos.dist(home) < 800)
     ));
-    const fleet: Fleet = { commander, state, player, difficulty: modifiers, cache,
+    const opening = chooseOpening(commander, buildings, enemies, home);
+    const fleet: Fleet = { opening, commander, state, player, difficulty: modifiers, cache,
         buildings, collectors, troops, enemies, threats, home };
 
     const actions = runEconomy(fleet);

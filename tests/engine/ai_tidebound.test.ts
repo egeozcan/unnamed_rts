@@ -215,6 +215,31 @@ describe('Tidebound command', () => {
         expect(next.players[3].credits).toBeGreaterThanOrEqual(RULES.units.dredger.cost);
     });
 
+    it('Crosswind invests in a second dock when all visible routes of the nearest owner are guarded', () => {
+        const dock = createTestBuilding({ owner: 5, key: 'refinery', x: 2200 });
+        const guard = createTestCombatUnit({ owner: 5, key: 'rifle', x: 2150 });
+        const build = (...units: Entity[]) => production(decide(game('crosswind', [...factories(), dock, ...units])))[0];
+        expect(build()).toBe('factory');
+        expect(build(guard)).toBe('refinery');
+        expect(build({ ...guard, owner: 1 })).toBe('factory');
+        expect(build({ ...guard, pos: new Vector(1300, 1700) })).toBe('factory');
+        const alternative = createTestBuilding({ owner: 5, key: 'refinery', x: 2750 });
+        expect(build(guard, alternative)).toBe('factory');
+        expect(build(guard, alternative, createTestBuilding({ owner: 5, key: 'turret', x: 2700 }))).toBe('refinery');
+        expect(build(guard, { ...alternative, owner: 1 })).toBe('refinery');
+        expect(build(guard, createTestBuilding({ owner: 3, key: 'factory' }))).toBe('turret');
+    });
+
+    it('Crosswind can fund a longer campaign against a distant economy even with an exposed route', () => {
+        const build = (...distances: number[]) => {
+            const docks = distances.map(d => createTestBuilding({ owner: 5, key: 'refinery', x: 500 + d }));
+            return production(decide(game('crosswind', [...factories(), ...docks])))[0];
+        };
+        expect(build(2100, 2250)).toBe('factory');
+        expect(build(2100, 2250, 2400)).toBe('refinery');
+        expect(build(1200, 2100, 2250)).toBe('factory');
+    });
+
     it('Crosswind flanks, excludes a captured escort, and regroups after the pass', () => {
         const state = game('crosswind', [
             createTestCombatUnit({ owner: 3, key: 'skipjack', id: 'a' }),

@@ -4,19 +4,19 @@ import { calculatePower, canBuild, getRuleData } from '../../../reducers/helpers
 import { analyzeEnemyComposition, type EnemyComposition } from '../../counters.js';
 import { handleBuildingPlacement } from '../../action_economy.js';
 import { buildingRefund } from '../../../reducers/buildings.js';
-import { plans, type Fleet } from './state.js';
+import type { Fleet } from './state.js';
 
 type Lane = keyof PlayerState['queues'];
 
 function nextBuilding(fleet: Fleet, enemy: EnemyComposition): BuildingKey | undefined {
-    const { buildings, player, cache, commander, threats } = fleet;
+    const { buildings, player, cache, threats } = fleet;
     const power = calculatePower(player.id, cache);
     if (power.out < power.in) return 'power';
 
     // Replaying the opening against surviving counts also replaces lost structures.
     const counts = new Map<string, number>();
     for (const b of buildings) counts.set(b.key, (counts.get(b.key) ?? 0) + 1);
-    const order = [...plans[commander].opening];
+    const order = [...fleet.opening.buildOrder];
     if (enemy.airCount >= 2) order.splice(5, 0, 'sam_site');
     // Interrupt even a multi-refinery opening with the prerequisites in order.
     // Avoid duplicating an existing defensive job when we resume the opening.
@@ -119,7 +119,7 @@ function restoreIncome(fleet: Fleet, key: 'refinery' | 'dredger' | 'power'): Act
 }
 
 export function runEconomy(fleet: Fleet): Action[] {
-    const { state, player, buildings, collectors, cache, commander, threats } = fleet;
+    const { state, player, buildings, collectors, cache, threats } = fleet;
     const playerId = player.id;
     if (player.readyToPlace) return handleBuildingPlacement(state, playerId, buildings, player);
 
@@ -166,13 +166,13 @@ export function runEconomy(fleet: Fleet): Action[] {
         start('building', building, building === 'airforce_command' || building === 'factory' || building === 'barracks');
     }
     // Keep the dock clear and invest surplus in escorts before scaling up.
-    const desired = plans[commander].collectors;
+    const desired = fleet.opening.collectors;
     const expand = collectors.length < Math.min(desired, refineries + 1) && !threats.length;
     // Keep crews proportional to their escorts. Preserve credits for the
     // opening's signature hulls instead of filling every lane with infantry.
     const crew = fleet.troops.filter(u => RULES.units[u.key].type === 'infantry').length;
     const hulls = fleet.troops.length - crew;
-    const screenLimit = plans[commander].screenLimit(hulls);
+    const screenLimit = fleet.opening.screenLimit(hulls);
     const screenFirst = threats.length > 0 && crew < screenLimit + threats.length;
     if (screenFirst) start('infantry', plan.infantry);
     if (expand) start('vehicle', 'dredger', true);

@@ -2,7 +2,7 @@
 
 Each commander is registered separately in `../../registry.ts`. Crosswind is the default for a Tidebound player with no matching selection.
 
-- **Crosswind** rushes a factory with a small Skipper screen. A separate Skipjack wing approaches the nearest enemy ore route from the side, targets a collector and returns to the rally point.
+- **Crosswind** rushes a factory with a small Skipper screen. When every visible dock is guarded or the nearest enemy has three or more distant refineries, it funds a second refinery before the next factory to sustain the attack. A separate Skipjack wing approaches the nearest enemy ore route from the side, targets a collector and returns to the rally point.
 - **Anchorage** opens with a refinery, barracks and turret. Its first Tuner follows the leading Chime once the group commits. A second Tuner covers the base. Damaged units can stop and spend a full charge on Careen.
 - **High Tide** rushes a Tech Center and Air-Force Command before its second refinery. It saves for Petrels and balances them with Breakers.
 
