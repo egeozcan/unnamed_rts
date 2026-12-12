@@ -32,6 +32,8 @@ export type Comp = Record<string, number>;
 export interface ArmySpec {
     /** unit key -> number of units; a fractional count spawns the last unit with proportional hp */
     units: Comp;
+    /** Seeded in-rank shuffle and up to ten extra units of spacing per rank. */
+    variedFormation?: boolean;
     /** Controlled comparisons for stationary defenders and charged approaches. */
     standGround?: boolean;
     charged?: boolean;
@@ -203,6 +205,12 @@ function buildSide(
     while (i < ground.length) {
         // Build one rank of up to 12 units of similar size
         const rank = ground.slice(i, i + 12);
+        if (army.variedFormation) {
+            for (let j = rank.length - 1; j > 0; j--) {
+                const k = Math.floor(rand() * (j + 1));
+                [rank[j], rank[k]] = [rank[k], rank[j]];
+            }
+        }
         // A stationary battery sets up around its beacon. Range sorting alone
         // puts the short-range Tuner at the outside edge, away from the screen.
         if (army.standGround) {
@@ -210,7 +218,7 @@ function buildSide(
             if (beacon >= 0) rank.splice(Math.floor(rank.length / 2), 0, ...rank.splice(beacon, 1));
         }
         const maxW = Math.max(...rank.map(u => RULES.units[u.key].w || 20));
-        const spacing = Math.max(30, maxW + 14);
+        const spacing = Math.max(30, maxW + 14) + (army.variedFormation ? 10 * rand() : 0);
         for (let r = 0; r < rank.length; r++) {
             const u = rank[r];
             const lateral = (r - (rank.length - 1) / 2) * spacing;

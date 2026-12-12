@@ -57,3 +57,39 @@ for (const [name, enemy] of Object.entries(enemies)) {
         holdCharged: trial({ units: screen, standGround: true, charged: true }, enemy, 500)
     });
 }
+
+// Run the slower, whole-unit follow-up with --mechanized. Keep the same
+// deployment seeds across distances and charge levels to isolate each change.
+function mechanizedTrials() {
+    const enemy = { light: 8, jeep: 8, rocket: 9, rifle: 25 };
+    const columns: Record<string, Comp> = {
+        twin: { manta: 8, censer: 17, chime: 2, skipper: 7 },
+        lancer: { manta: 9, censer: 16, chime: 1, skipper: 6, lancer: 1 },
+        needles: { manta: 8, censer: 17, chime: 1, skipper: 9, needle: 2 },
+        screen: { manta: 11, censer: 13, skipper: 11 }
+    };
+    for (const [name, units] of Object.entries(columns)) {
+        if (compValue(units) !== 16150 || compValue(enemy) !== 16150) throw new Error('Adjust trial costs');
+        for (const mode of ['standard', 'varied', 'charged']) {
+            const variedFormation = mode !== 'standard';
+            const fleet = { units, variedFormation, charged: mode === 'charged' };
+            const opponent = { units: enemy, variedFormation };
+            for (const separation of [450, 700, 1050]) {
+                const wins = [0, 0];
+                let draws = 0, margin = 0;
+                for (let seed = 954137; seed < 954149; seed++) {
+                    for (const slot of [0, 1]) {
+                        const [left, right] = slot ? [opponent, fleet] : [fleet, opponent];
+                        const result = runFight({ seed, left, right, separation });
+                        if (result.winner === slot) wins[slot]++;
+                        if (result.winner === null) draws++;
+                        margin += result.remaining[slot] - result.remaining[1 - slot];
+                    }
+                }
+                console.log(name, mode, separation, { wins, draws, margin: (margin / 24).toFixed(3) });
+            }
+        }
+    }
+}
+
+if (process.argv.includes('--mechanized')) mechanizedTrials();
