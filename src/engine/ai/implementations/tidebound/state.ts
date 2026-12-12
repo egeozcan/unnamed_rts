@@ -1,9 +1,31 @@
-import { type BuildingEntity, type CombatUnit, type Entity, type GameState, type HarvesterUnit,
+import { type BuildingEntity, type BuildingKey, type CombatUnit, type Entity, type GameState, type HarvesterUnit,
     type PlayerState, type Vector } from '../../../types.js';
 import { type EntityCache } from '../../../perf.js';
 import { type DifficultyModifiers } from '../../utils.js';
 
 export type Commander = 'crosswind' | 'anchorage' | 'high_tide';
+
+interface Opening {
+    opening: BuildingKey[];
+    collectors: number;
+    attackGroup: number;
+    screenLimit: (hulls: number) => number;
+}
+
+export const plans: Record<Commander, Opening> = {
+    crosswind: {
+        opening: ['power', 'refinery', 'barracks', 'factory', 'factory', 'turret', 'tech'],
+        collectors: 2, attackGroup: 13, screenLimit: hulls => 3 + Math.floor(hulls / 2)
+    },
+    anchorage: {
+        opening: ['power', 'refinery', 'barracks', 'turret', 'refinery', 'pillbox', 'factory', 'tech', 'turret', 'sam_site'],
+        collectors: 3, attackGroup: 15, screenLimit: hulls => 5 + hulls
+    },
+    high_tide: {
+        opening: ['power', 'refinery', 'refinery', 'refinery', 'barracks', 'airforce_command', 'factory', 'tech', 'sam_site'],
+        collectors: 4, attackGroup: 14, screenLimit: hulls => 2 + hulls
+    }
+};
 
 export interface Fleet {
     commander: Commander;

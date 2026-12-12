@@ -896,10 +896,6 @@ export function updateEntities(
             }
 
             const rule = RULES.units[currentEnt.key];
-            if (rule?.wake) {
-                currentEnt = updateWake(currentEnt, eventTick);
-                nextEntities[id] = currentEnt;
-            }
             if ((rule?.beaconRadius || rule?.deliveryRadius) && entity.type === 'UNIT') {
                 collectPulse(wakePulses, entity, currentEnt, eventTick);
             }
@@ -969,8 +965,6 @@ export function updateEntities(
         }
     }
 
-    applyPulses(wakePulses, nextEntities);
-
     // Resolve Hard Collisions
     nextEntities = resolveCollisions(nextEntities);
 
@@ -997,8 +991,15 @@ export function updateEntities(
                     )
                 };
             }
+            // Credit only the component of actual travel along the motor's
+            // velocity. Neither a boundary nor another hull can supply Wake.
+            const unit = nextEntities[id];
+            if (RULES.units[ent.key]?.wake && unit.type === 'UNIT') {
+                nextEntities[id] = updateWake(unit, eventTick, state.entities[id]?.pos);
+            }
         }
     }
+    applyPulses(wakePulses, nextEntities);
 
     return {
         entities: nextEntities,
@@ -1483,7 +1484,10 @@ function nextTurretAngle(entity: UnitEntity | Entity, entities: Record<EntityId,
     const rate = getTurretTurnRate(entity.key);
     if (rate === null && headless) return combat.turretAngle;
 
-    const target = combat.targetId ? entities[combat.targetId] : undefined;
+    const aimingWhileMoving = entity.type === 'UNIT' && entity.movement.moveTarget &&
+        RULES.units[entity.key]?.canAttackWhileMoving && !combat.attackMoveTarget;
+    const targetId = combat.targetId ?? (aimingWhileMoving ? combat.autoTargetId : null);
+    const target = targetId ? entities[targetId] : undefined;
     if (target && !target.dead) {
         return stepTurret(combat.turretAngle, aimAngle(entity, target.pos), rate);
     }

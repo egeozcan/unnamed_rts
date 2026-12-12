@@ -1,7 +1,7 @@
 import { RULES } from '../../../../data/schemas/index.js';
 import { type Action, type AttackStance, type CombatUnit, type Entity, Vector } from '../../../types.js';
 import { isBuilding, isHarvester, isUnit } from '../../../type-guards.js';
-import { type Fleet, type Orders, nearest } from './state.js';
+import { type Fleet, type Orders, nearest, plans } from './state.js';
 
 function setStance(actions: Action[], group: CombatUnit[], stance: AttackStance) {
     const unitIds = group.filter(u => (u.combat.stance ?? 'aggressive') !== stance).map(u => u.id);
@@ -124,7 +124,7 @@ export function commandFleet(fleet: Fleet, orders: Orders, actions: Action[]) {
     if (!threats.length) orders.threatSince = undefined;
     else orders.threatSince ??= state.tick;
     const defending = orders.threatSince !== undefined && state.tick - orders.threatSince >= difficulty.reactionDelay;
-    const threshold = commander === 'crosswind' ? 13 : commander === 'anchorage' ? 15 : 14;
+    const threshold = plans[commander].attackGroup;
     const ready = commander === 'crosswind' || (commander === 'anchorage'
         ? troops.filter(u => u.key === 'chime').length >= 3
         : troops.some(u => u.key === 'breaker') && troops.some(u => u.key === 'petrel'));

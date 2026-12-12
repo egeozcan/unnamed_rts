@@ -2,7 +2,7 @@
 import { createEntity, createPlayerState, INITIAL_STATE, update } from '../engine/reducer.js';
 import { getFaction } from '../engine/factions.js';
 import type { FactionId, GameState } from '../engine/types.js';
-import { compFromBudget, runFight, type ArmySpec, type Comp } from './balance_sim.js';
+import { compValue, runFight, type ArmySpec, type Comp } from './balance_sim.js';
 import { withSeededRandom } from './seeds.js';
 
 function income(faction: FactionId, distance: number) {
@@ -24,7 +24,8 @@ for (const distance of [150, 750]) {
 }
 
 function trial(fleet: ArmySpec, opponent: Comp, separation: number) {
-    const enemy = { units: compFromBudget(opponent, 6000) };
+    if (compValue(fleet.units) !== 6000 || compValue(opponent) !== 6000) throw new Error('Adjust trial costs');
+    const enemy = { units: opponent };
     let wins = 0, losses = 0, margin = 0;
     for (const slot of [0, 1]) {
         for (let seed = 1; seed <= 5; seed++) {
@@ -38,11 +39,13 @@ function trial(fleet: ArmySpec, opponent: Comp, separation: number) {
     return { wins, losses, draws: 10 - wins - losses, margin: (margin / 10).toFixed(3) };
 }
 
-const wing = compFromBudget({ manta: 4, needle: 2, skipper: 1 }, 6000);
-const screen = compFromBudget({ manta: 4, needle: 2, skipper: 1, tuner: 0.6 }, 6000);
+// Whole, full-health units only. A damaged budget remainder could Careen
+// before combat and give a charged defender extra starting health.
+const wing = { manta: 3, needle: 6, skipper: 6 };
+const screen = { manta: 3, needle: 2, censer: 3, chime: 1, tuner: 1 };
 const enemies: Record<string, Comp> = {
-    mobile: { light: 4, rifle: 1, rocket: 2 },
-    siege: { artillery: 2, heavy: 2, jeep: 1 }
+    mobile: { light: 5, rifle: 5, rocket: 4 },
+    siege: { artillery: 1, heavy: 3, jeep: 2 }
 };
 for (const [name, enemy] of Object.entries(enemies)) {
     console.log(name, {

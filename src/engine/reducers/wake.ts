@@ -2,7 +2,7 @@ import { RULES } from '../../data/schemas/index.js';
 import { getSpatialGrid } from '../spatial.js';
 import { isTransportedUnit } from '../transport.js';
 import { isUnit } from '../type-guards.js';
-import type { Entity, EntityId, Projectile, UnitEntity } from '../types.js';
+import type { Entity, EntityId, Projectile, UnitEntity, Vector } from '../types.js';
 
 export const CAREEN_THRESHOLD = 0.1;
 export const CAREEN_HEAL = 0.12;
@@ -36,15 +36,19 @@ export function launchVolley(unit: UnitEntity, shot: Projectile, tick: number) {
     };
 }
 
-/** Use the velocity integrated by the movement phase, before collision separation. */
-export function updateWake(unit: UnitEntity, tick: number): UnitEntity {
+/** Project actual displacement onto propulsion and cap it at the integrated speed. */
+export function updateWake(unit: UnitEntity, tick: number, start?: Vector): UnitEntity {
     const rule = RULES.units[unit.key]?.wake;
     if (!rule || unit.dead || isTransportedUnit(unit)) return unit;
     const { wake, stance, wakeEvent } = unit.combat;
     const speed = unit.movement.currentSpeed ?? 0;
     if (speed > 0) {
         if (wakeEvent && tick - wakeEvent.tick < WAKE_LOCK_TICKS) return unit;
-        return charge(unit, Math.min(1 / MIN_TRAVEL_TICKS, speed / rule.distance));
+        const velocity = unit.movement.lastVel;
+        const forward = start && velocity
+            ? ((unit.pos.x - start.x) * velocity.x + (unit.pos.y - start.y) * velocity.y) / speed
+            : speed;
+        return charge(unit, Math.min(1 / MIN_TRAVEL_TICKS, Math.min(speed, forward) / rule.distance));
     }
     if (wake === 1 && stance === 'hold_ground' && unit.hp <= unit.maxHp * (1 - CAREEN_THRESHOLD)) {
         const hp = Math.min(unit.maxHp, unit.hp + Math.round(unit.maxHp * CAREEN_HEAL));

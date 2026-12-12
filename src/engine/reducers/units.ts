@@ -112,7 +112,7 @@ export function commandMove(state: GameState, payload: { unitIds: EntityId[]; x:
             nextEntities[unit.id] = {
                 ...unit,
                 movement: { ...unit.movement, moveTarget: formationTarget, finalDest: null, path: null, lastDistToMoveTarget: undefined, bestDistToMoveTarget: undefined, moveTargetNoProgressTicks: undefined },
-                combat: { ...unit.combat, targetId: null }
+                combat: { ...unit.combat, targetId: null, autoTargetId: null, attackMoveTarget: null, stanceHomePos: null }
             };
         }
     }

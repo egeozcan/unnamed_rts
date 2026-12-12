@@ -3,13 +3,8 @@ import { type Action, type BuildingKey, type PlayerState, type UnitKey } from '.
 import { calculatePower, canBuild, getRuleData } from '../../../reducers/helpers.js';
 import { analyzeEnemyComposition, type EnemyComposition } from '../../counters.js';
 import { handleBuildingPlacement } from '../../action_economy.js';
-import { type Commander, type Fleet } from './state.js';
-
-const buildOrders: Record<Commander, BuildingKey[]> = {
-    crosswind: ['power', 'refinery', 'barracks', 'factory', 'factory', 'turret', 'tech'],
-    anchorage: ['power', 'refinery', 'barracks', 'turret', 'refinery', 'pillbox', 'factory', 'tech', 'turret', 'sam_site'],
-    high_tide: ['power', 'refinery', 'refinery', 'refinery', 'barracks', 'airforce_command', 'factory', 'tech', 'sam_site']
-};
+import { buildingRefund } from '../../../reducers/buildings.js';
+import { plans, type Fleet } from './state.js';
 
 type Lane = keyof PlayerState['queues'];
 
@@ -21,9 +16,19 @@ function nextBuilding(fleet: Fleet, enemy: EnemyComposition): BuildingKey | unde
     // Replaying the opening against surviving counts also replaces lost structures.
     const counts = new Map<string, number>();
     for (const b of buildings) counts.set(b.key, (counts.get(b.key) ?? 0) + 1);
-    const order = [...buildOrders[commander]];
+    const order = [...plans[commander].opening];
     if (enemy.airCount >= 2) order.splice(5, 0, 'sam_site');
-    if (threats.length >= 3 && !counts.has('factory')) order.splice(3, 0, 'pillbox');
+    // Interrupt even a multi-refinery opening with the prerequisites in order.
+    // Avoid duplicating an existing defensive job when we resume the opening.
+    if (threats.length && counts.has('refinery') && !counts.has('factory')) {
+        const urgent: BuildingKey[] = ['power', 'barracks'];
+        if (threats.length >= 3) urgent.push('pillbox');
+        for (const key of urgent) {
+            const index = order.indexOf(key);
+            if (index >= 0) order.splice(index, 1);
+        }
+        order.unshift(...urgent);
+    }
     if (player.credits > 3600) order.push('factory', 'barracks', 'refinery');
     if (player.credits > 4500) order.push('turret', 'factory', 'barracks');
     for (const key of order) {
@@ -92,10 +97,11 @@ function restoreIncome(fleet: Fleet, key: 'refinery' | 'dredger' | 'power'): Act
         if (q.current && q.current !== key) actions.push({ type: 'CANCEL_BUILD', payload: { category, playerId } });
     }
     if (funds < cost) {
-        const surplus = buildings.filter(b => b.key !== 'conyard' && b.key !== 'power' &&
-            (key !== 'dredger' || (b.key !== 'refinery' && b.key !== 'factory')));
+        const required = new Set(getRuleData(key)!.prerequisites);
+        const surplus = buildings.filter(b => b.key !== 'conyard' && b.key !== 'power' && !required.delete(b.key))
+            .sort((a, b) => RULES.buildings[b.key].cost - RULES.buildings[a.key].cost);
         for (const b of surplus) {
-            funds += Math.floor(RULES.buildings[b.key].cost * RULES.economy.sellBuildingReturnPercentage * b.hp / b.maxHp);
+            funds += buildingRefund(b);
             actions.push({ type: 'SELL_BUILDING', payload: { buildingId: b.id, playerId } });
             if (funds >= cost) break;
         }
@@ -150,13 +156,13 @@ export function runEconomy(fleet: Fleet): Action[] {
         start('building', building, building === 'airforce_command' || building === 'factory' || building === 'barracks');
     }
     // Keep the dock clear and invest surplus in escorts before scaling up.
-    const desired = commander === 'crosswind' ? 2 : commander === 'anchorage' ? 3 : 4;
+    const desired = plans[commander].collectors;
     const expand = collectors.length < Math.min(desired, refineries + 1) && !threats.length;
     // Keep crews proportional to their escorts. Preserve credits for the
     // opening's signature hulls instead of filling every lane with infantry.
     const crew = fleet.troops.filter(u => RULES.units[u.key].type === 'infantry').length;
     const hulls = fleet.troops.length - crew;
-    const screenLimit = commander === 'crosswind' ? 3 + Math.floor(hulls / 2) : commander === 'anchorage' ? 5 + hulls : 2 + hulls;
+    const screenLimit = plans[commander].screenLimit(hulls);
     const screenFirst = threats.length > 0;
     if (screenFirst) start('infantry', plan.infantry);
     if (expand) start('vehicle', 'dredger', true);

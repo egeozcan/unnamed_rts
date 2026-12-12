@@ -167,14 +167,13 @@ describe('3D models', () => {
     it('flies aircraft low enough that clicking the drawn aircraft still selects it', () => {
         const harrier = createTestHarrier({});
         const heli = createTestCombatUnit({ key: 'heli' as CombatUnitKey });
-        expect(getAltitude(harrier)).toBe(AIR_ALTITUDE);
-        expect(getAltitude(heli)).toBe(AIR_ALTITUDE);
+        const petrel = createEntity(0, 0, 0, 'UNIT', 'petrel', INITIAL_STATE);
         expect(getAltitude(createTestCombatUnit({ key: 'light' }))).toBe(0);
 
         // Selection hits within radius + 15 of the ground position (see handleLeftClick)
-        for (const key of ['heli', 'harrier', 'petrel']) {
-            expect(getAltitude(createTestCombatUnit({ key: key as CombatUnitKey }))).toBe(AIR_ALTITUDE);
-            const clickRadius = (RULES.units[key].w ?? 20) / 2 + 15;
+        for (const aircraft of [heli, harrier, petrel]) {
+            expect(getAltitude(aircraft)).toBe(AIR_ALTITUDE);
+            const clickRadius = (RULES.units[aircraft.key].w ?? 20) / 2 + 15;
             expect(heightToScreenLift(AIR_ALTITUDE, 1)).toBeLessThan(clickRadius);
         }
     });

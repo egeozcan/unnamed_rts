@@ -126,6 +126,11 @@ export function placeBuilding(state: GameState, payload: { key: string; x: numbe
     };
 }
 
+export function buildingRefund(building: BuildingEntity): number {
+    const sellPercentage = RULES.economy?.sellBuildingReturnPercentage || 0.5;
+    return Math.floor(RULES.buildings[building.key].cost * sellPercentage * (building.hp / building.maxHp));
+}
+
 export function sellBuilding(state: GameState, payload: { buildingId: EntityId; playerId: number }): GameState {
     const { buildingId, playerId } = payload;
     const building = state.entities[buildingId];
@@ -136,11 +141,8 @@ export function sellBuilding(state: GameState, payload: { buildingId: EntityId; 
     const player = state.players[playerId];
     if (!player) return state;
 
-    const buildingData = RULES.buildings[building.key];
-    if (!buildingData) return state;
-
-    const sellPercentage = RULES.economy?.sellBuildingReturnPercentage || 0.5;
-    const refund = Math.floor(buildingData.cost * sellPercentage * (building.hp / building.maxHp));
+    if (!RULES.buildings[building.key]) return state;
+    const refund = buildingRefund(building);
 
     const nextEntities = { ...state.entities };
     delete nextEntities[buildingId];

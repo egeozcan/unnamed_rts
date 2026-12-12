@@ -118,6 +118,28 @@ describe('Tidebound command', () => {
         expect(decide(game(id, units, 'easy')).some(a => a.type === 'COMMAND_ATTACK')).toBe(false);
     });
 
+    it.each([2500, 10000])('High Tide interrupts expansion under pressure at %i credits', credits => {
+        const state = game('high_tide', [
+            createTestBuilding({ owner: 3, key: 'power' }),
+            createTestBuilding({ owner: 3, key: 'refinery' }),
+            createTestBuilding({ owner: 3, key: 'refinery' }),
+            ...[600, 650, 700].map(x => createTestCombatUnit({ owner: 5, key: 'rifle', x }))
+        ]);
+        const raided = { ...state, players: { ...state.players, 3: { ...state.players[3], credits } } };
+        expect(decide(raided).reduce(update, raided).players[3].queues.building.current).toBe('barracks');
+    });
+
+    it.each(commanders)('%s keeps one producer and funds recovery with surplus docks', id => {
+        const state = game(id, [...factories().filter(e => e.type === 'BUILDING'),
+            createTestBuilding({ owner: 3, key: 'refinery' }), createTestBuilding({ owner: 3, key: 'refinery' })]);
+        const { dredger: _lost, ...entities } = state.entities;
+        const empty = { ...state, entities, players: { ...state.players, 3: { ...state.players[3], credits: 0 } } };
+        const restored = decide(empty).reduce(update, empty);
+        expect(restored.players[3].queues.vehicle.current).toBe('dredger');
+        expect(restored.players[3].credits).toBeGreaterThanOrEqual(RULES.units.dredger.cost);
+        expect(Object.values(restored.entities).filter(e => !e.dead && e.key === 'refinery')).toHaveLength(1);
+    });
+
     it('funds a replacement collector before reopening combat production', () => {
         const state = game('high_tide', [...factories().filter(e => e.type === 'BUILDING'),
             createTestBuilding({ key: 'airforce_command', id: 'hangar', owner: 3 })]);

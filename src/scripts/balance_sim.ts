@@ -203,6 +203,12 @@ function buildSide(
     while (i < ground.length) {
         // Build one rank of up to 12 units of similar size
         const rank = ground.slice(i, i + 12);
+        // A stationary battery sets up around its beacon. Range sorting alone
+        // puts the short-range Tuner at the outside edge, away from the screen.
+        if (army.standGround) {
+            const beacon = rank.findIndex(u => RULES.units[u.key].beaconRadius);
+            if (beacon >= 0) rank.splice(Math.floor(rank.length / 2), 0, ...rank.splice(beacon, 1));
+        }
         const maxW = Math.max(...rank.map(u => RULES.units[u.key].w || 20));
         const spacing = Math.max(30, maxW + 14);
         for (let r = 0; r < rank.length; r++) {

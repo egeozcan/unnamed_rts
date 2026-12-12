@@ -51,6 +51,39 @@ describe('Wake', () => {
         expect(live.entities.crew).toEqual(headless.entities.crew);
     });
 
+    it('does not charge a Petrel pinned against a map edge', () => {
+        const craft = unit('petrel', 'crew', 13);
+        let state = update(game(craft), { type: 'COMMAND_MOVE', payload: { unitIds: ['crew'], x: 0, y: 500 } });
+        for (let t = 0; t < 120; t++) state = tick(state);
+        expect(state.entities.crew.pos).toEqual(craft.pos);
+        expect(state.entities.crew).not.toHaveProperty('combat.wake');
+    });
+
+    it.each(['skipjack', 'petrel', 'light'] as const)('fires from a moving %s without pursuing or losing the route', key => {
+        const target = createTestBuilding({ owner: 1, id: 'target', key: 'power', x: 575, y: 575 });
+        const crew = unit(key);
+        const old = update(game(crew, target), { type: 'COMMAND_ATTACK_MOVE', payload: { unitIds: ['crew'], x: 50, y: 500 } });
+        let state = update(old, { type: 'COMMAND_MOVE', payload: { unitIds: ['crew'], x: 1200, y: 500 } });
+        let shot = false;
+        for (let t = 0; t < 22; t++) {
+            const x = state.entities.crew.pos.x;
+            state = tick(state);
+            expect(state.entities.crew.pos.x).toBeGreaterThan(x);
+            expect(state.entities.crew).toMatchObject({ combat: { targetId: null, attackMoveTarget: null } });
+            if (state.projectiles.some(p => p.ownerId === 'crew') || state.entities.target.hp < target.hp) shot = true;
+        }
+        expect(shot).toBe(true);
+        if (key !== 'light') expect(state.entities.crew).toMatchObject({ combat: { wake: expect.any(Number) } });
+    });
+
+    it('preserves the human attack-move cursor until their order is issued', () => {
+        const state = { ...game(unit('rifle'), unit('skipper', 'bot', 800, 1)),
+            selection: ['crew'], headless: false, attackMoveMode: true };
+        const next = update(state, { type: 'COMMAND_ATTACK_MOVE', payload: { unitIds: ['bot'], x: 250, y: 300 } });
+        expect(next.attackMoveMode).toBe(true);
+        expect(update(next, { type: 'COMMAND_ATTACK_MOVE', payload: { unitIds: ['crew'], x: 500, y: 100 } }).attackMoveMode).toBe(false);
+    });
+
     it('spends once on launch, preserving a regular shot in Stand Ground', () => {
         const u = unit('needle');
         const charged = { ...u, combat: { ...u.combat, wake: 1 } };

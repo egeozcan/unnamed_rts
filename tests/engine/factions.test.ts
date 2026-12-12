@@ -24,6 +24,7 @@ describe('faction catalogue', () => {
 
     it.each<[string, (rules: Rules) => void]>([
         ['missing default', r => { delete r.meta.factions.default; }],
+        ['description outside roster', r => { r.meta.factions.port.buildingDescriptions = { obelisk: 'Tower' }; }],
         ['unassigned unit', r => { delete r.meta.factions.port; }],
         ['overlap', r => r.meta.factions.port.units.push('rifle')],
         ['duplicate', r => r.meta.factions.port.units.push('barge')],

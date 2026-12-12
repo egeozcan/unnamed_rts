@@ -75,7 +75,10 @@ function updateElo(ratingA: number, ratingB: number, scoreA: number): [number, n
 type MatchResult = ReturnType<typeof runMatch>;
 
 async function runChild(args: string[]): Promise<MatchResult> {
-    const { stdout } = await execFilePromise('npx', ['tsx', 'src/scripts/run_match.ts', ...args], { maxBuffer: 16 * 1024 * 1024 });
+    // Reuse the parent's TypeScript loader instead of launching npm again per game.
+    const entry = fileURLToPath(new URL('./run_match.ts', import.meta.url));
+    const { stdout } = await execFilePromise(process.execPath, [...process.execArgv, entry, ...args],
+        { maxBuffer: 16 * 1024 * 1024 });
     const lines = stdout.trim().split('\n');
     return JSON.parse(lines[lines.length - 1]);
 }

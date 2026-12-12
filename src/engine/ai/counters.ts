@@ -51,7 +51,7 @@ export const UNIT_COUNTERS: Readonly<Record<string, readonly string[]>> = {
     needle: ['rifle', 'jeep', 'grenadier', 'sniper'],
     censer: ['light', 'heavy', 'artillery'],
     tuner: ['jeep', 'sniper', 'artillery'],
-    lancer: ['sniper', 'artillery', 'mlrs'],
+    lancer: ['rifle', 'jeep', 'artillery', 'sniper'],
     skipjack: ['light', 'heavy', 'flame_tank'],
     manta: ['rocket', 'heavy', 'mammoth'],
     veil: ['light', 'jeep', 'heavy'],

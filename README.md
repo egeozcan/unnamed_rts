@@ -1,6 +1,6 @@
 # Unnamed RTS
 
-A browser-based real-time strategy game inspired by Command & Conquer. Built with pure TypeScript and Canvas 2D rendering - no game frameworks required.
+A browser-based real-time strategy game inspired by Command & Conquer. Built with TypeScript, classic Canvas 2D and a 3D renderer.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.2-blue.svg)](https://www.typescriptlang.org/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
@@ -9,7 +9,7 @@ A browser-based real-time strategy game inspired by Command & Conquer. Built wit
 ## Features
 
 - **Multiplayer Support**: Up to 8 players (human + AI) in a single match
-- **Diverse Units**: 22 unit types across infantry, vehicles, and aircraft
+- **Two factions** with disjoint rosters, 24 Vanguard units and 12 Tidebound units
 - **Base Building**: 12 building types including production, defense, and support structures
 - **AI Opponents**: Four difficulty levels (Dummy, Easy, Medium, Hard) with distinct strategies
 - **Multiple Map Sizes**: Small (2000x2000) to Huge (5000x5000) with configurable resource and rock density
@@ -60,10 +60,11 @@ npx vitest run tests/engine/harvester.test.ts
 1. Launch the game and you'll see the Skirmish Setup menu
 2. Configure your match:
    - **Players**: Add up to 8 players (human or AI with difficulty level)
+   - Choose a faction for each open slot. The AI menu lists commanders for that faction.
    - **Map Size**: Choose from Small, Medium, Large, or Huge
    - **Resource Density**: Low, Medium, or High ore spawns
    - **Rock Density**: Few, Normal, or Many obstacles
-3. Click **Start Game** to begin
+3. Click **Start Battle** to begin
 
 ### Controls
 
@@ -98,23 +99,35 @@ npx vitest run tests/engine/harvester.test.ts
 
 ### Gameplay Basics
 
-1. **Economy**: Build a Refinery to process ore. Harvesters automatically gather resources from ore fields.
-   - **Ore Wells**: Deploy an Induction Rig on ore wells for infinite resource extraction
+1. **Economy**: Build a Refinery to process ore. Vanguard Harvesters and Tidebound Dredgers automatically gather ore.
+   - **Ore Wells**: As Vanguard, deploy an Induction Rig on ore wells for infinite resource extraction
    - **Induction Rig**: Built at the War Factory, right-click on an ore well to deploy
 
 2. **Power**: Construct Power Plants to generate electricity. Many buildings require power to function.
 
 3. **Production**:
    - Barracks produces infantry units
-   - War Factory produces vehicles and the Induction Rig
+   - War Factory produces vehicles, including the Vanguard Induction Rig
    - Air-Force Command produces aircraft
 
 4. **Tech Tree**: Advanced units require prerequisite buildings. For example, the Tech Center unlocks elite units.
 
 5. **Combat**: Select units and right-click on enemies to attack. Units automatically engage nearby threats.
-   - **Air Strikes**: Select an Air-Force Command and right-click on a target to launch all docked harriers
+   - **Air Strikes**: As Vanguard, select an Air-Force Command and right-click on a target to launch all docked harriers
 
-## Game Content
+## Factions
+
+**Vanguard** is the original army. Deploy mobile bases and rigs, steal vehicles, capture buildings and send docked aircraft on strikes.
+
+**Tidebound** uses wind-powered skimmers. Travel fills a Wake bar that powers the next shot. Choose Stand Ground with **H** to reserve it for a repair. Tuners on Stand Ground and full Dredger deliveries recharge nearby units. [Learn the fleet and its counters](docs/site/guide/tidebound.md).
+
+| Production | Tidebound units |
+|---|---|
+| Barracks | Skipper, Needle, Censer, Tuner, Lancer |
+| War Factory | Dredger, Skipjack, Manta, Veil, Breaker, Chime |
+| Air-Force Command | Petrel |
+
+## Vanguard reference
 
 ### Buildings
 
@@ -323,6 +336,14 @@ Useful flags:
 - `--benchmark-runs <N>` for measured runs
 - `--benchmark-warmup <N>` for warmup runs
 - `--legacy-turn-order` to benchmark the old sequential action order
+
+Each AI brings its own faction to simulations. A tournament plays each map twice with commanders swapping seats. Use the same seed and participant list to repeat the bracket. The optional JSON report records each map seed, result, raw scores, late army samples and any failures.
+
+```bash
+nice -n 15 npm run ai:tournament -- --games-per-matchup 2 --max-ticks 40000 --ais classic,hydra,crosswind,anchorage,high_tide --cross-faction --seed 42 --report results.json
+```
+
+[Adding a faction](docs/plans/faction-platform.md) covers the catalogue, starting assets, roster checks and AI registration.
 
 ## Configuration
 
