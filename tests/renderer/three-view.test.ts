@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { applyViewCamera } from '../../src/renderer/three/camera';
-import { AIR_ALTITUDE, HEIGHT_TO_SCREEN, getAltitude, getModelHeight, heightToScreenLift } from '../../src/renderer/three/projection';
+import { AIR_ALTITUDE, HEIGHT_TO_SCREEN, getAltitude, getModelHeight, heightToScreenLift, unitBarExtent } from '../../src/renderer/three/projection';
 import { getModelDef, hasCustomModel } from '../../src/renderer/three/models';
 import { GRAPHICS_MODE_STORAGE_KEY, loadGraphicsMode, saveGraphicsMode } from '../../src/renderer/graphics-mode';
 import { RULES } from '../../src/data/schemas/index';
+import { createEntity, INITIAL_STATE } from '../../src/engine/reducer';
+import { isUnit } from '../../src/engine/type-guards';
 import { createTestBuilding, createTestCombatUnit, createTestHarrier } from '../../src/engine/test-utils';
 
 type CombatUnitKey = NonNullable<Parameters<typeof createTestCombatUnit>[0]>['key'];
@@ -101,6 +103,30 @@ describe('3D models', () => {
             ? createTestCombatUnit({ key: key as CombatUnitKey })
             : createTestBuilding({ key: key as BuildingKey });
         expect(Math.abs(modelBounds(key).max.y - getModelHeight(entity))).toBeLessThanOrEqual(1.5);
+    });
+
+    it.each(unitKeys)('%s clears its status bars even when aiming back over the hull', key => {
+        const unit = createEntity(0, 0, 0, 'UNIT', key, INITIAL_STATE);
+        if (!isUnit(unit)) throw new Error(`Expected a unit for ${key}`);
+        const clearance = unitBarExtent(unit) + heightToScreenLift(getModelHeight(unit), 1);
+        for (const part of getModelDef(key).parts) {
+            const geometry = part.shape.realizeTeamless();
+            const positions = geometry.getAttribute('position');
+            // Hull and turret can turn independently, so both radii can point north at once.
+            const [px, py, pz] = part.pivot ?? [0, 0, 0];
+            const pivot = Math.hypot(px, pz) + py * HEIGHT_TO_SCREEN;
+            let reach = 0;
+            for (let i = 0; i < positions.count; i++) {
+                const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+                // Bound the vertical tail rotor by its full sphere of rotation.
+                const projected = part.spinAxis === 'z'
+                    ? Math.hypot(x, y, z) * Math.hypot(1, HEIGHT_TO_SCREEN)
+                    : Math.hypot(x, z) + y * HEIGHT_TO_SCREEN;
+                reach = Math.max(reach, projected);
+            }
+            geometry.dispose();
+            expect(pivot + reach).toBeLessThanOrEqual(clearance);
+        }
     });
 
     it.each(buildingKeys)('%s stays within its footprint', key => {

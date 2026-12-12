@@ -111,26 +111,32 @@ function exhaustAt(x: number, y: number, z: number): Emitter {
     return { pos: [x, y, z], kind: 'exhaust' };
 }
 
-/** Pair of tank tracks with rounded ends. */
-function tracks(s: Shape, length: number, width: number, trackWidth: number, trackHeight: number): void {
-    const r = trackHeight / 2;
-    for (const side of [-1, 1]) {
-        const z = side * (width / 2 - trackWidth / 2);
-        s.box(0, z, length - trackHeight, trackWidth, 0, trackHeight, C.track);
-        s.rod(length / 2 - r, r, z - trackWidth / 2, r, trackWidth, C.track, { yaw: Math.PI / 2, segments: 8 });
-        s.rod(-length / 2 + r, r, z - trackWidth / 2, r, trackWidth, C.track, { yaw: Math.PI / 2, segments: 8 });
-        s.box(0, z, length - trackHeight * 1.2, trackWidth * 0.8, trackHeight, 0.35, C.trackTop);
+/** Clipped ends and a run of inset road wheels. One continuous belt or two independent bogies per side. */
+function tracks(s: Shape, length: number, width: number, trackWidth: number, height: number, split = false): void {
+    const half = split ? length * 0.22 : length / 2;
+    const inset = height * 0.38;
+    for (const centre of split ? [-length * 0.28, length * 0.28] : [0]) {
+        const rear = centre - half, front = centre + half;
+        for (const side of [-1, 1]) {
+            const z = side * (width - trackWidth) / 2;
+            s.profile('xy', [
+                [rear, height * 0.45], [rear + inset, 0], [front - inset, 0], [front, height * 0.6],
+                [front - inset * 0.5, height], [rear + inset * 0.4, height],
+            ], z - trackWidth / 2, trackWidth, C.track);
+            for (const x of split ? [-0.38, 0.38] : [-0.63, 0, 0.63]) {
+                s.hub(centre + x * half, height / 2, side * (width / 2 + 0.04), height * 0.35, C.steelDark);
+            }
+            s.box(centre, z, half * 1.65, trackWidth * 0.78, height, 0.35, C.trackTop);
+        }
     }
 }
 
-/** Wheels along both sides at the given x positions, with a hub cap. */
 function wheels(s: Shape, xs: number[], width: number, radius: number, wheelWidth: number): void {
     for (const x of xs) {
         for (const side of [-1, 1]) {
             const zInner = side > 0 ? width / 2 - wheelWidth : -width / 2;
-            s.rod(x, radius, zInner, radius, wheelWidth, C.track, { yaw: Math.PI / 2, segments: 10 });
-            const zHub = side > 0 ? width / 2 : -width / 2 - 0.15;
-            s.rod(x, radius, zHub, radius * 0.45, 0.15, C.steelDark, { yaw: Math.PI / 2, segments: 6 });
+            s.rod(x, radius, zInner, radius, wheelWidth, C.track, { yaw: Math.PI / 2, segments: 8 });
+            s.hub(x, radius, side * (width / 2 + 0.04), radius * 0.56, C.steel);
         }
     }
 }
@@ -150,16 +156,16 @@ interface Gun {
 function tankTurret(size: number, barrelLength: number, barrelRadius: number, barrels: number[] = [0]): Gun {
     const housing = new Shape();
     housing.taper(0, 0, size * 1.15, size, size * 0.85, size * 0.78, 0, size * 0.42, 'team');
-    housing.cyl(-size * 0.15, size * 0.18, size * 0.14, size * 0.14, size * 0.42, size * 0.06, 'teamDark', 8);
+    housing.cyl(-size * 0.15, size * 0.18, size * 0.19, size * 0.21, size * 0.42, size * 0.065, C.gunmetal, 8);
     housing.box(-size * 0.5, 0, size * 0.2, size * 0.7, size * 0.05, size * 0.3, 'teamDark'); // bustle
-    housing.box(size * 0.58, 0, size * 0.16, size * 0.42, size * 0.08, size * 0.26, C.gunmetal);
+    housing.box(size * 0.58, 0, size * 0.16, size * 0.7, size * 0.08, size * 0.26, C.gunmetal);
     const barrel = new Shape();
     const tips: Vec3[] = [];
     const x0 = size * 0.6, y = size * 0.22;
     for (const z of barrels) {
-        barrel.rod(x0, y, z, barrelRadius * 1.25, barrelLength * 0.25, C.gunmetal, { segments: 8, endRadius: barrelRadius });
-        barrel.rod(x0, y, z, barrelRadius, barrelLength, C.gunmetal, { segments: 8 });
-        barrel.rod(x0 + barrelLength, y, z, barrelRadius * 1.4, barrelLength * 0.12, C.black, { segments: 8 });
+        barrel.rod(x0, y, z, barrelRadius * 1.25, barrelLength * 0.38, C.steelDark, { segments: 6, endRadius: barrelRadius * 1.15 });
+        barrel.rod(x0 + barrelLength * 0.38, y, z, barrelRadius, barrelLength * 0.62, C.gunmetal, { segments: 6 });
+        barrel.rod(x0 + barrelLength, y, z, barrelRadius * 1.4, barrelLength * 0.12, C.black, { segments: 6 });
         tips.push([x0 + barrelLength * 1.12, y, z]);
     }
     return { housing, barrel, tips };
@@ -183,31 +189,42 @@ function turretMuzzles(pivot: Vec3, tips: Vec3[]): Muzzle[] {
 interface InfantryStyle {
     torso?: Paint;
     helmet?: Paint;
-    /** Soft cap instead of a helmet. */
     beret?: Paint;
     head?: Paint;
     legs?: Paint;
-    gear?: (s: Shape) => void;
-    /** Glowing details (lenses). */
+    /** Left and right grip positions. The sleeves reach the actual prop, even in a one-handed pose. */
+    grips?: [Vec3, Vec3];
+    gear: (s: Shape) => void;
     glow?: (s: Shape) => void;
-    /** A single visible round (the rocket on the launcher), ammo slot 0. */
     ammo?: (s: Shape) => void;
     muzzle?: Vec3;
 }
 
-function infantry(style: InfantryStyle = {}): ModelDef {
+function infantry(style: InfantryStyle): ModelDef {
     const s = new Shape();
-    const legs = style.legs ?? C.pants;
-    s.box(0, -1.4, 2.3, 2.1, 0, 6, legs);
-    s.box(0, 1.4, 2.3, 2.1, 0, 6, legs);
-    s.taper(0, 0, 4, 6.2, 3.6, 5.4, 6, 5, style.torso ?? 'team');
-    s.box(0, 0, 4.2, 6.4, 6, 0.8, C.gunmetal);
-    s.box(1.5, -3.2, 3.8, 1.5, 8.2, 1.5, style.torso ?? 'team');
-    s.box(1.5, 3.2, 3.8, 1.5, 8.2, 1.5, style.torso ?? 'team');
-    s.sphere(0.2, 12.4, 0, 1.9, style.head ?? C.skin, [1, 1, 1], 8);
-    if (style.helmet !== undefined) s.dome(0, 0, 12.7, 2.3, style.helmet, 0.75, 8);
-    if (style.beret !== undefined) s.sphere(-0.3, 14, 0.3, 2.1, style.beret, [1.1, 0.4, 1.15], 8);
-    style.gear?.(s);
+    for (const side of [-1, 1]) {
+        // Stagger the feet under a forward-leaning trunk. Keep the centre of the stance on the pick point.
+        s.obox(-side * 0.65, 3.4, side * 1.65, 2.45, 5.7, 2.45, style.legs ?? C.pants, -side * 0.24);
+        s.box(0.45 - side * 1.3, side * 1.65, 3.6, 2.6, 0, 1.5, C.gunmetal);
+    }
+    s.taper(0, 0, 4.1, 5.5, 4.8, 6.6, 5.5, 5.2, style.torso ?? 'teamDark', 0.75);
+    for (const side of [-1, 1]) {
+        // The upward-facing shoulder panels stay in team paint on every specialist.
+        const [x, y, z] = style.grips?.[side < 0 ? 0 : 1] ?? (side < 0 ? [4.6, 8.7, 1] : [2, 8.6, 1.6]);
+        const elbowZ = side * 3.9;
+        s.taper(0.2, elbowZ, 2.4, 2.15, 3.8, 3.1, 7, 3.6, 'team', 0.35);
+        const yaw = Math.atan2(z - elbowZ, x - 0.3);
+        const reach = Math.hypot(x - 0.3, z - elbowZ);
+        s.obox((x + 0.3) / 2, (y + 7.6) / 2, (z + elbowZ) / 2,
+            Math.hypot(reach, y - 7.6) + 1.25, 1.75, 1.8, C.dirt, Math.atan2(y - 7.6, reach), yaw);
+    }
+    s.gem(1.5, 11.65, 0, 2.45, style.head ?? C.skin, [1.1, 1, 1]);
+    if (style.helmet !== undefined) s.dome(0.9, 0, 12.1, 2.95, style.helmet, 0.82, 6);
+    if (style.beret !== undefined) {
+        s.sphere(0.4, 13.6, 0.6, 3.2, style.beret, [1.02, 0.41, 1.24], 6);
+        s.box(2.5, -0.5, 1.2, 1.5, 13.65, 1, C.goldLight);
+    }
+    style.gear(s);
     const parts = [part(s)];
     if (style.glow) {
         const g = new Shape();
@@ -226,24 +243,22 @@ function infantry(style: InfantryStyle = {}): ModelDef {
     };
 }
 
-const rifle = (s: Shape) => s.rod(-0.5, 8.8, 0.8, 0.55, 8.5, C.gunmetal, { segments: 6 });
-const RIFLE_MUZZLE: Vec3 = [8, 8.8, 0.8];
-
 // ---------------------------------------------------------------------------------------------
 // Vehicles
 // ---------------------------------------------------------------------------------------------
 
 function lightTank(w: number): ModelDef {
-    const L = w * 0.95, W = w * 0.8, k = w / 28;
+    const L = w * 0.95, W = w * 0.7, k = w / 28;
     const s = new Shape();
-    tracks(s, L, W, 5.5 * k, 6 * k);
-    s.taper(0, 0, L * 0.82, W * 0.55, L * 0.7, W * 0.5, 2.5 * k, 6 * k, 'team');
-    s.box(0, W / 2 - 2.75 * k, L * 0.9, 5.5 * k, 6 * k, 0.8 * k, 'teamDark');
-    s.box(0, -(W / 2 - 2.75 * k), L * 0.9, 5.5 * k, 6 * k, 0.8 * k, 'teamDark');
-    s.box(-L * 0.3, 0, 5 * k, 8 * k, 8.5 * k, 0.6 * k, C.gunmetal);
-    s.rod(-L * 0.46, 5 * k, W * 0.2, 0.6 * k, 1.5 * k, C.gunmetal, { yaw: Math.PI, segments: 6 });
+    tracks(s, L, W, 4.5 * k, 5.4 * k);
+    s.taper(0, 0, L * 0.98, W * 0.68, L * 0.68, W * 0.58, 2.5 * k, 6 * k, 'team', -2 * k);
+    for (const side of [-1, 1]) {
+        s.box(-2 * k, side * 7.4 * k, L * 0.6, 4.5 * k, 5.7 * k, 1 * k, 'teamDark');
+    }
+    s.box(-L * 0.31, 0, 4 * k, 8 * k, 8.5 * k, 0.5 * k, C.gunmetal);
+    s.box(-L * 0.31, 0, 1 * k, 8 * k, 9 * k, 0.25 * k, C.steelDark);
     const pivot: Vec3 = [1 * k, 8.5 * k, 0];
-    const gun = tankTurret(10 * k, 11 * k, 0.8 * k);
+    const gun = tankTurret(10 * k, 11 * k, 0.85 * k);
     return {
         parts: [part(s), ...gunParts(gun, pivot, 0.5 * k, 2.2 * k)],
         muzzles: turretMuzzles(pivot, gun.tips),
@@ -252,17 +267,21 @@ function lightTank(w: number): ModelDef {
 }
 
 function heavyTank(w: number): ModelDef {
-    const L = w * 0.95, W = w * 0.82, k = w / 34;
+    const L = w * 0.95, W = w * 0.86, k = w / 34;
     const s = new Shape();
     tracks(s, L, W, 7 * k, 7 * k);
-    s.taper(0, 0, L * 0.85, W * 0.6, L * 0.68, W * 0.52, 3 * k, 7 * k, 'team');
-    s.box(0, W / 2 - 3.5 * k, L * 0.92, 7 * k, 7 * k, 1 * k, 'teamDark');
-    s.box(0, -(W / 2 - 3.5 * k), L * 0.92, 7 * k, 7 * k, 1 * k, 'teamDark');
-    s.box(-L * 0.32, 0, 6 * k, 10 * k, 10 * k, 0.8 * k, C.gunmetal);
-    s.cyl(-L * 0.32, -4 * k, 1 * k, 1 * k, 10 * k, 2 * k, C.gunmetal, 6);
-    for (const side of [-1, 1]) s.rod(-L * 0.47, 6 * k, side * W * 0.22, 0.7 * k, 1.5 * k, C.gunmetal, { yaw: Math.PI, segments: 6 });
+    s.taper(0, 0, L * 0.97, W * 0.69, L * 0.68, W * 0.57, 3 * k, 7 * k, 'team', -2 * k);
+    for (const side of [-1, 1]) {
+        for (const x of [-10, 0, 10]) {
+            s.taper(x * k, side * 11 * k, 9.5 * k, 7.7 * k, 8 * k, 6 * k, 7.35 * k, 2.5 * k, 'teamDark');
+        }
+        s.box(-10 * k, side * 3.2 * k, 5.2 * k, 5.5 * k, 10 * k, 0.55 * k, C.gunmetal);
+    }
     const pivot: Vec3 = [0, 10 * k, 0];
-    const gun = tankTurret(13 * k, 15 * k, 1.2 * k);
+    const gun = tankTurret(13 * k, 15 * k, 1.35 * k);
+    for (const side of [-1, 1]) {
+        gun.housing.taper(1 * k, side * 6.7 * k, 13 * k, 5 * k, 10 * k, 3.5 * k, 0.2 * k, 4 * k, 'teamDark', -1.5 * k);
+    }
     return {
         parts: [part(s), ...gunParts(gun, pivot, 0.7 * k, 2.8 * k)],
         muzzles: turretMuzzles(pivot, gun.tips),
@@ -271,22 +290,24 @@ function heavyTank(w: number): ModelDef {
 }
 
 function mammothTank(w: number): ModelDef {
-    const L = w * 0.95, W = w * 0.86, k = w / 40;
+    const L = w * 0.95, W = w * 0.9, k = w / 40;
     const s = new Shape();
-    tracks(s, L, W, 9 * k, 8 * k);
-    s.taper(0, 0, L * 0.86, W * 0.56, L * 0.7, W * 0.5, 3 * k, 8.5 * k, 'team');
-    s.box(0, W / 2 - 4.5 * k, L * 0.94, 9 * k, 8 * k, 1.2 * k, 'teamDark');
-    s.box(0, -(W / 2 - 4.5 * k), L * 0.94, 9 * k, 8 * k, 1.2 * k, 'teamDark');
-    s.box(-L * 0.34, 0, 7 * k, 14 * k, 11.5 * k, 1 * k, C.gunmetal);
-    for (const side of [-1, 1]) s.rod(-L * 0.48, 7 * k, side * W * 0.2, 0.9 * k, 1.5 * k, C.gunmetal, { yaw: Math.PI, segments: 6 });
-
-    const pivot: Vec3 = [0, 11.5 * k, 0];
-    const gun = tankTurret(15 * k, 16 * k, 1.25 * k, [-2.4 * k, 2.4 * k]);
-    // Missile pods on the turret flanks (decorative: the Mammoth's weapon is its twin cannon)
+    tracks(s, L, W, 9 * k, 8 * k, true);
+    s.taper(0, 0, L * 0.95, W * 0.6, L * 0.7, W * 0.55, 3 * k, 8.5 * k, 'teamDark', -1.5 * k);
     for (const side of [-1, 1]) {
-        gun.housing.box(-1 * k, side * 10.5 * k, 9 * k, 4 * k, 1 * k, 4 * k, C.steelDark);
-        for (const z of [9.6, 11.4]) {
-            for (const y of [2.2, 4]) gun.housing.rod(3.4 * k, y * k, side * z * k, 0.7 * k, 1.2 * k, C.red, { segments: 6, endRadius: 0.25 * k });
+        for (const x of [-10.6, 10.6]) {
+            s.taper(x * k, side * 13.5 * k, 15 * k, 9 * k, 11 * k, 8 * k, 8.35 * k, 2.6 * k, 'team');
+            s.box((x - 2.8) * k, side * 13.5 * k, 2 * k, 8 * k, 10.95 * k, 0.15 * k, C.steel);
+        }
+    }
+    s.box(-L * 0.32, 0, 5 * k, 14 * k, 11.5 * k, 0.6 * k, C.gunmetal);
+    const pivot: Vec3 = [0, 11.5 * k, 0];
+    const gun = tankTurret(15 * k, 17 * k, 1.55 * k, [-4 * k, 4 * k]);
+    for (const side of [-1, 1]) {
+        gun.housing.box(-1 * k, side * 9.3 * k, 11 * k, 5.5 * k, 1 * k, 5 * k, C.steelDark);
+        gun.housing.box(-2 * k, side * 9.3 * k, 6 * k, 5.6 * k, 5 * k, 1.2 * k, 'teamDark');
+        for (const z of [8.2, 10.4]) {
+            gun.housing.rod(4.5 * k, 3.5 * k, side * z * k, 1 * k, 1.8 * k, C.red, { segments: 5, endRadius: 0.25 * k });
         }
     }
     return {
@@ -306,19 +327,24 @@ function flameTank(w: number): ModelDef {
     const t = new Shape();
     t.taper(0, 0, 11 * k, 10 * k, 8.5 * k, 7.5 * k, 0, 4.5 * k, 'team');
     t.box(5 * k, 0, 2 * k, 6 * k, 0.6 * k, 2.6 * k, C.gunmetal);
-    // Orange fuel tanks behind the turret, with feed hoses
+    // A wide, paired orange silhouette stays legible when the turret turns.
     for (const side of [-1, 1]) {
-        t.rod(-11 * k, 2.6 * k, side * 2.4 * k, 2 * k, 6.5 * k, C.fuel, { segments: 10 });
-        t.rod(-4.6 * k, 2.6 * k, side * 2.4 * k, 0.6 * k, 4 * k, C.black, { segments: 5 });
+        const z = side * 4.1 * k;
+        t.rod(-11.5 * k, 2.8 * k, z, 2.65 * k, 9.5 * k, C.fuel, { segments: 8 });
+        t.rod(-8.5 * k, 2.8 * k, z, 2.75 * k, 1.6 * k, C.gunmetal, { segments: 8 });
+        t.box(-5 * k, z, 7 * k, 3 * k, 0, 1.5 * k, C.steelDark);
+        t.rod(-4.3 * k, 3 * k, z, 0.75 * k, 6 * k, C.gunmetal, { segments: 5, yaw: side * 0.24 });
+        t.rod(1.4 * k, 3 * k, side * 5.5 * k, 0.75 * k, 4.9 * k, C.gunmetal, { segments: 5, yaw: -side * 0.65 });
     }
     const nozzles = new Shape();
     const tips: Vec3[] = [];
     for (const side of [-1, 1]) {
-        nozzles.rod(5.5 * k, 2 * k, side * 1.7 * k, 1 * k, 7 * k, C.gunmetal, { segments: 8, endRadius: 1.25 * k });
-        tips.push([12.8 * k, 2 * k, side * 1.7 * k]);
+        nozzles.rod(5.5 * k, 2 * k, side * 2.2 * k, 1.2 * k, 7 * k, C.gunmetal, { segments: 6, endRadius: 1.55 * k });
+        nozzles.rod(10.3 * k, 2 * k, side * 2.2 * k, 1.7 * k, 1.6 * k, C.steel, { segments: 6 });
+        tips.push([12.8 * k, 2 * k, side * 2.2 * k]);
     }
     const flame = new Shape();
-    for (const tip of tips) flame.sphere(tip[0], tip[1], tip[2], 0.9 * k, C.exhaust, [1, 1, 1], 6);
+    for (const tip of tips) flame.gem(tip[0], tip[1], tip[2], 1.5 * k, C.exhaust, [1.45, 0.85, 0.85]);
     return {
         parts: [
             part(s),
@@ -337,22 +363,25 @@ function stealthTank(w: number): ModelDef {
     const s = new Shape();
     tracks(s, L, W, 5 * k, 4.5 * k);
     s.taper(0, 0, L * 0.95, W * 0.92, L * 0.6, W * 0.5, 3 * k, 5 * k, C.obsidian, -1 * k);
-    s.box(0, 0, L * 0.6, 1.2 * k, 8 * k, 0.2 * k, 'team');
+    for (const side of [-1, 1]) {
+        s.taper(-1 * k, side * 8.3 * k, 21 * k, 4.7 * k, 15 * k, 3.3 * k, 4.85 * k, 2.4 * k, 'team', -2 * k);
+    }
     const pivot: Vec3 = [-1 * k, 7 * k, 0];
     const t = new Shape();
     t.cyl(0, 0, 3.5 * k, 4 * k, 0, 1.5 * k, C.obsidian, 8);
     const missiles = [new Shape(), new Shape()];
     const tips: Vec3[] = [];
     [-1, 1].forEach((side, i) => {
-        const z = side * 4.2 * k;
-        t.box(-1 * k, side * 2.4 * k, 2 * k, 1.2 * k, 1.5 * k, 1.8 * k, C.steelDark); // arm
-        t.box(-0.5 * k, z, 9 * k, 3.2 * k, 1.8 * k, 1.8 * k, C.obsidian);           // rail box
-        t.box(-0.5 * k, z, 9.2 * k, 3.4 * k, 2.4 * k, 0.4 * k, 'team');
+        const z = side * 5.2 * k;
+        t.box(-1 * k, side * 3 * k, 4 * k, 5 * k, 1.2 * k, 1.6 * k, C.steelDark);
+        t.box(0, z, 16 * k, 4.9 * k, 1.8 * k, 1.65 * k, 'team');
+        t.box(0, z, 16.4 * k, 3 * k, 2.9 * k, 0.8 * k, C.gunmetal);
+        for (const x of [-5, 5]) t.box(x * k, z, 1.7 * k, 5 * k, 2.5 * k, 1.5 * k, C.steel);
         const m = missiles[i];
-        m.rod(-4.5 * k, 4.4 * k, z, 0.8 * k, 8 * k, C.white, { segments: 6 });
-        m.rod(3.5 * k, 4.4 * k, z, 0.8 * k, 2.2 * k, C.red, { segments: 6, endRadius: 0.1 * k });
-        m.box(-4 * k, z, 1.6 * k, 2.6 * k, 4.1 * k, 0.3 * k, C.red); // fins
-        tips.push([5.7 * k, 4.4 * k, z]);
+        m.rod(-7.5 * k, 5 * k, z, 1.4 * k, 14 * k, C.white, { segments: 6 });
+        m.rod(6.5 * k, 5 * k, z, 1.4 * k, 3.6 * k, C.red, { segments: 6, endRadius: 0.1 * k });
+        m.box(-6.5 * k, z, 2.3 * k, 5.4 * k, 4.7 * k, 0.6 * k, C.red);
+        tips.push([10.1 * k, 5 * k, z]);
     });
     return {
         parts: [
@@ -371,20 +400,26 @@ function artillery(w: number): ModelDef {
     const s = new Shape();
     tracks(s, L, W, 5.5 * k, 5.5 * k);
     s.taper(0, 0, L * 0.85, W * 0.6, L * 0.75, W * 0.55, 2.5 * k, 5 * k, 'team');
-    s.box(-L * 0.38, 0, 3 * k, W * 0.7, 2 * k, 3 * k, C.gunmetal); // recoil spade
+    s.obox(-L * 0.48, 4 * k, 0, 2 * k, 7 * k, W * 0.92, C.steelDark, 0.23); // rear spade
+    for (const side of [-1, 1]) {
+        s.box(-L * 0.36, side * 7 * k, 7 * k, 2 * k, 5.85 * k, 1.6 * k, 'teamDark');
+    }
     const pivot: Vec3 = [-2 * k, 7.5 * k, 0];
     const t = new Shape();
     t.box(-1 * k, 0, 12 * k, 10 * k, 0, 4 * k, 'teamDark');
     t.box(-1 * k, 0, 8 * k, 6 * k, 4 * k, 1.5 * k, C.steelDark);
     t.box(-6.5 * k, 0, 3 * k, 8 * k, 1 * k, 3 * k, C.olive); // ammo box
-    const pitch = 0.32, len = 24 * k;
+    const pitch = 0.22, len = 30 * k;
+    for (const side of [-1, 1]) {
+        t.obox(1 * k, 3.7 * k, side * 3.6 * k, 11 * k, 2 * k, 1.6 * k, 'team', pitch);
+    }
     const barrel = new Shape();
-    barrel.rod(-2 * k, 4 * k, 0, 1.3 * k, len, C.gunmetal, { pitch, segments: 8 });
+    barrel.rod(-2 * k, 4 * k, 0, 1.4 * k, len, C.steelDark, { pitch, segments: 8 });
     barrel.rod(-2 * k, 4 * k, 0, 2 * k, 7 * k, C.steelDark, { pitch, segments: 8 });       // recoil cylinder
     barrel.rod(-2 * k, 5.6 * k, 0, 0.6 * k, 8 * k, C.steel, { pitch, segments: 6 });       // recuperator
     const ex = -2 * k + Math.cos(pitch) * len, ey = 4 * k + Math.sin(pitch) * len;
-    barrel.rod(ex, ey, 0, 1.8 * k, 1.6 * k, C.black, { pitch, segments: 8 });              // muzzle brake
-    const tip: Vec3 = [ex + Math.cos(pitch) * 1.6 * k, ey + Math.sin(pitch) * 1.6 * k, 0];
+    barrel.rod(ex, ey, 0, 2 * k, 2.8 * k, C.black, { pitch, segments: 6 });              // muzzle brake
+    const tip: Vec3 = [ex + Math.cos(pitch) * 2.8 * k, ey + Math.sin(pitch) * 2.8 * k, 0];
     return {
         parts: [
             part(s),
@@ -402,7 +437,7 @@ function mlrs(w: number): ModelDef {
     tracks(s, L, W, 5.5 * k, 5.5 * k);
     s.box(0, 0, L * 0.85, W * 0.62, 2.5 * k, 5 * k, 'team');
     s.box(L * 0.32, 0, 7 * k, W * 0.62, 7.5 * k, 5 * k, 'teamDark');
-    s.box(L * 0.32 + 3.6 * k, 0, 0.3 * k, W * 0.5, 9 * k, 2.6 * k, C.glass);
+    s.obox(L * 0.32 + 3.5 * k, 10.7 * k, 0, 1 * k, 3.8 * k, W * 0.5, C.glass, 0.32);
 
     const pivot: Vec3 = [-4 * k, 7.5 * k, 0];
     const t = new Shape();
@@ -413,19 +448,22 @@ function mlrs(w: number): ModelDef {
     const pitch = 0.4;
     const dx = Math.cos(pitch), dy = Math.sin(pitch);   // along the tubes
     const ux = -Math.sin(pitch), uy = Math.cos(pitch);  // up the front face
-    const cx = 1 * k, cy = 5 * k, len = 13 * k, height = 6 * k, width = 12 * k;
+    const cx = 1 * k, cy = 5 * k, len = 13 * k, height = 6 * k, width = 15 * k;
     t.obox(cx, cy, 0, len, height, width, C.olive, pitch);
     t.obox(cx - dx * 1.5 * k, cy - dy * 1.5 * k, 0, len * 0.7, height + 0.4 * k, width + 0.4 * k, 'teamDark', pitch);
+    for (const offset of [-4, 0, 4]) {
+        t.obox(cx + dx * offset * k, cy + dy * offset * k, 0, 1.4 * k, height + 0.9 * k, width + 0.9 * k, C.steel, pitch);
+    }
     const fx = cx + dx * len / 2, fy = cy + dy * len / 2;
     t.obox(fx, fy, 0, 0.4 * k, height * 0.92, width * 0.92, C.black, pitch);
 
     const rockets: Shape[] = [];
     const tips: Vec3[] = [];
     for (const u of [1.4, -1.4]) {
-        for (const z of [-3.6, 0, 3.6]) {
+        for (const z of [-4.7, 0, 4.7]) {
             const sx = fx - dx * 0.8 * k + ux * u * k, sy = fy - dy * 0.8 * k + uy * u * k;
             const r = new Shape();
-            r.rod(sx, sy, z * k, 0.95 * k, 2.6 * k, C.red, { pitch, segments: 6, endRadius: 0.2 * k });
+            r.rod(sx, sy, z * k, 1.4 * k, 2.6 * k, C.red, { pitch, segments: 6, endRadius: 0.2 * k });
             rockets.push(r);
             tips.push([sx + dx * 2.6 * k, sy + dy * 2.6 * k, z * k]);
         }
@@ -445,27 +483,28 @@ function mlrs(w: number): ModelDef {
 function jeep(w: number): ModelDef {
     const L = w * 0.95, W = w * 0.72, k = w / 22;
     const s = new Shape();
-    wheels(s, [-L * 0.3, L * 0.3], W, 2.6 * k, 2.4 * k);
+    wheels(s, [-L * 0.3, L * 0.3], W, 3 * k, 3.3 * k);
     s.box(0, 0, L * 0.85, W * 0.78, 2.4 * k, 3 * k, 'team');
     s.taper(L * 0.3, 0, L * 0.26, W * 0.74, L * 0.24, W * 0.66, 5.4 * k, 1 * k, 'teamDark');     // hood
     s.box(L * 0.42, 0, 0.6 * k, W * 0.6, 3 * k, 2.2 * k, C.gunmetal);                             // grille
-    s.box(L * 0.14, 0, 0.3 * k, W * 0.7, 5.4 * k, 2.6 * k, C.glass);                              // windshield
+    s.obox(L * 0.14, 7 * k, 0, 0.75 * k, 3.5 * k, W * 0.7, C.glass, 0.45);                              // windshield
     s.box(-L * 0.05, 0, L * 0.3, W * 0.66, 5.4 * k, 0.5 * k, C.olive);                            // open cabin floor / seats
     for (const side of [-1, 1]) s.box(-L * 0.02, side * W * 0.18, 2.4 * k, 2 * k, 5.4 * k, 2 * k, C.gunmetal);
     // Roll bar
     for (const side of [-1, 1]) s.box(-L * 0.12, side * W * 0.34, 0.6 * k, 0.6 * k, 5.4 * k, 4.4 * k, C.gunmetal);
-    s.box(-L * 0.12, 0, 0.6 * k, W * 0.68 + 0.6 * k, 9.8 * k, 0.6 * k, C.gunmetal);
-    s.box(-L * 0.4, 0, L * 0.12, W * 0.7, 5.4 * k, 1.2 * k, C.olive); // spare / jerrycans
+    s.box(-L * 0.12, 0, 1.1 * k, W * 0.68 + 0.6 * k, 9 * k, 1 * k, 'teamDark');
+    s.rod(-L * 0.53, 5 * k, 0, 3.1 * k, 2.4 * k, C.track, { segments: 8 }); // rear spare
+    s.rod(-L * 0.54, 5 * k, 0, 1.55 * k, 0.4 * k, C.steelDark, { segments: 6 });
     const pivot: Vec3 = [-L * 0.28, 5.9 * k, 0];
     const t = new Shape();
-    t.cyl(0, 0, 0.5 * k, 0.7 * k, 0, 2.6 * k, C.gunmetal, 6);
-    t.box(0.5 * k, 0, 3.4 * k, 1.6 * k, 2.6 * k, 1.6 * k, C.gunmetal);
-    t.box(-0.5 * k, 0.9 * k, 1.4 * k, 0.4 * k, 2.4 * k, 1.8 * k, C.olive); // ammo can
+    t.cyl(0, 0, 0.65 * k, 0.85 * k, -0.5 * k, 4.6 * k, C.gunmetal, 6);
+    t.box(0.5 * k, 0, 3.4 * k, 1.8 * k, 4.1 * k, 1.6 * k, C.gunmetal);
+    t.box(-0.5 * k, 1.2 * k, 1.4 * k, 0.9 * k, 4.2 * k, 1.5 * k, C.olive);
     const barrel = new Shape();
-    barrel.rod(2.2 * k, 3.4 * k, 0, 0.45 * k, 6 * k, C.gunmetal, { segments: 6 });
+    barrel.rod(2.2 * k, 4.9 * k, 0, 0.6 * k, 7 * k, C.gunmetal, { segments: 6 });
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.6 * k })],
-        muzzles: turretMuzzles(pivot, [[8.2 * k, 3.4 * k, 0]]),
+        muzzles: turretMuzzles(pivot, [[9.2 * k, 4.9 * k, 0]]),
         emitters: [exhaustAt(-L * 0.48, 2.5 * k, W * 0.3)],
     };
 }
@@ -479,9 +518,12 @@ function apc(w: number): ModelDef {
     // Sloped glacis nose
     s.taper(L * 0.4, 0, L * 0.16, W * 0.74, L * 0.02, W * 0.66, 3.5 * k, 4.5 * k, 'teamDark', -2.5 * k);
     for (const side of [-1, 1]) s.box(0, side * W * 0.39, L * 0.86, 0.6 * k, 6.2 * k, 0.6 * k, 'teamDark'); // fender line
-    s.box(-L * 0.22, 0, 6 * k, 5 * k, 10.5 * k, 0.5 * k, C.gunmetal);
-    s.box(-L * 0.49, 0, 0.5 * k, 6 * k, 3.5 * k, 6 * k, C.gunmetal); // rear ramp
-    for (const side of [-1, 1]) s.box(L * 0.36, side * W * 0.24, 0.4 * k, 1.4 * k, 6.2 * k, 0.9 * k, C.glass); // vision blocks
+    for (const side of [-1, 1]) {
+        s.box(-6.4 * k, side * 2.65 * k, 6.8 * k, 4.8 * k, 10.5 * k, 0.6 * k, C.gunmetal);
+        s.box(-6.4 * k, side * 2.65 * k, 5.6 * k, 3.6 * k, 11.1 * k, 0.35 * k, 'teamDark');
+    }
+    s.box(-L * 0.47, 0, 0.9 * k, 9 * k, 3.5 * k, 6.5 * k, C.gunmetal); // rear ramp
+    s.obox(6 * k, 8.3 * k, 0, 1 * k, 3.3 * k, 10 * k, C.glass, 0.7);
     const pivot: Vec3 = [2 * k, 10.5 * k, 0];
     const t = new Shape();
     t.cyl(0, 0, 2.5 * k, 3 * k, 0, 2.2 * k, 'teamDark', 8);
@@ -502,23 +544,27 @@ function harvester(w: number): ModelDef {
     // Cab (front right)
     s.box(L * 0.28, W * 0.22, 8 * k, 8 * k, 8 * k, 8 * k, C.steelDark);
     s.box(L * 0.28 + 4.1 * k, W * 0.22, 0.4 * k, 6 * k, 11 * k, 4 * k, C.glass);
-    // Forward bulldozer scoop, heaped with ore
-    s.taper(L * 0.47, 0, 5 * k, W * 0.96, 2 * k, W * 0.96, 0.5 * k, 8 * k, C.goldDark, 1.5 * k);
+    s.box(L * 0.28, W * 0.22, 8.6 * k, 8.6 * k, 15 * k, 1 * k, 'team');
+    for (let i = -2; i <= 2; i++) {
+        s.obox(L * 0.53, 1.5 * k, i * 6 * k, 6 * k, 1.7 * k, 3.3 * k, C.steel, -0.13);
+    }
+    // Forward bulldozer scoop
+    s.taper(L * 0.45, 0, 5 * k, W * 0.96, 2 * k, W * 0.96, 0.5 * k, 8 * k, C.goldDark, 0.5 * k);
+    s.box(L * 0.46, 0, 2.6 * k, W, 8.5 * k, 0.85 * k, C.hazard);
     s.box(L * 0.5, 0, 1 * k, W * 0.98, 0.3 * k, 1.2 * k, C.gunmetal);
     for (const side of [-1, 1]) s.box(L * 0.36, side * W * 0.38, 9 * k, 1.4 * k, 4 * k, 1.4 * k, C.gunmetal); // push arms
-    s.gem(L * 0.44, 4.5 * k, -3 * k, 2.6 * k, C.gold, [1.2, 0.7, 1.4]);
-    s.gem(L * 0.45, 4 * k, 4 * k, 2.2 * k, C.goldLight, [1.2, 0.7, 1.2], 1);
     // Cargo hopper
     const tubX = -L * 0.12, tubL = L * 0.55, tubW = W * 0.78;
     s.box(tubX, 0, tubL, tubW, 8 * k, 2 * k, 'teamDark');
     s.box(tubX - tubL / 2 + 0.8 * k, 0, 1.6 * k, tubW, 10 * k, 7 * k, 'teamDark');
     s.box(tubX + tubL / 2 - 0.8 * k, 0, 1.6 * k, tubW, 10 * k, 7 * k, 'teamDark');
-    s.box(tubX, tubW / 2 - 0.8 * k, tubL, 1.6 * k, 10 * k, 7 * k, 'teamDark');
-    s.box(tubX, -tubW / 2 + 0.8 * k, tubL, 1.6 * k, 10 * k, 7 * k, 'teamDark');
+    s.box(tubX, tubW / 2 - 0.8 * k, tubL - 3.2 * k, 1.6 * k, 10 * k, 7 * k, 'teamDark');
+    s.box(tubX, -tubW / 2 + 0.8 * k, tubL - 3.2 * k, 1.6 * k, 10 * k, 7 * k, 'teamDark');
     s.box(tubX, tubW / 2, tubL, 0.4 * k, 13 * k, 1.5 * k, C.hazard);
     s.box(tubX, -tubW / 2, tubL, 0.4 * k, 13 * k, 1.5 * k, C.hazard);
-    s.gem(tubX - 2 * k, 13 * k, -2 * k, 4 * k, C.gold, [1.4, 0.7, 1.2]);
-    s.gem(tubX + 4 * k, 12.5 * k, 3 * k, 3.4 * k, C.goldDark, [1.2, 0.7, 1.1]);
+    s.gem(tubX - 2 * k, 13.5 * k, -2 * k, 6 * k, C.gold, [1.2, 0.84, 1.4]);
+    s.gem(tubX - 3 * k, 14 * k, 4.8 * k, 4.6 * k, C.goldLight, [1.3, 0.9, 1.1], 0.5);
+    s.gem(tubX + 4 * k, 13.3 * k, 3 * k, 4.6 * k, C.goldDark, [1.2, 0.7, 1.1]);
     s.rod(-L * 0.42, 8 * k, -W * 0.3, 0.8 * k, 7 * k, C.gunmetal, { pitch: Math.PI / 2, segments: 6 }); // stack
     // Defensive machine gun on the cab roof
     const pivot: Vec3 = [L * 0.28, 16 * k, W * 0.22];
@@ -543,16 +589,21 @@ function mcv(w: number): ModelDef {
     for (const side of [-1, 1]) s.box(0, side * W * 0.37, L * 0.88, 0.6 * k, 8 * k, 1 * k, 'teamDark');
     // Cab
     s.box(L * 0.36, 0, 9 * k, W * 0.7, 9 * k, 6 * k, 'teamDark');
-    s.box(L * 0.36 + 4.6 * k, 0, 0.4 * k, W * 0.6, 11 * k, 3.2 * k, C.glass);
+    s.obox(L * 0.36 + 4.5 * k, 13 * k, 0, 1.2 * k, 4.8 * k, W * 0.61, C.glass, 0.37);
+    s.box(L * 0.36 + 4.8 * k, 0, 2 * k, 1.8 * k, 10 * k, 5.3 * k, C.gunmetal);
     // Utility hull
     s.box(-L * 0.12, 0, L * 0.5, W * 0.72, 9 * k, 6 * k, C.concrete);
     s.box(-L * 0.12, 0, L * 0.52, W * 0.74, 13 * k, 1.2 * k, 'team');
     // Folded yellow crane: turntable, boom laid along the hull, hook block
     s.cyl(-L * 0.32, 0, 4 * k, 4.4 * k, 14.2 * k, 2 * k, C.steelDark, 10);
     s.box(-L * 0.32, 0, 7 * k, 6 * k, 16.2 * k, 3 * k, C.hazard);
-    s.box(-L * 0.05, 0, L * 0.62, 3.2 * k, 16.5 * k, 2.6 * k, C.hazard);
-    s.box(-L * 0.05, 0, L * 0.6, 3.4 * k, 18.6 * k, 0.4 * k, C.black);
-    s.box(L * 0.27, 0, 2 * k, 2 * k, 13 * k, 3.5 * k, C.gunmetal);
+    s.box(-L * 0.05, 0, L * 0.62, 5 * k, 16.5 * k, 3.3 * k, C.hazard);
+    s.box(-L * 0.05, 0, L * 0.59, 1.3 * k, 19.8 * k, 0.12 * k, C.goldLight);
+    for (const x of [-9, 4]) s.box(x * k, 0, 2 * k, 5.3 * k, 16.4 * k, 3.6 * k, C.gunmetal);
+    for (const side of [-1, 1]) {
+        s.box(-L * 0.12, side * 9 * k, L * 0.5, 5 * k, 15 * k, 0.7 * k, 'team');
+    }
+    s.box(L * 0.26, 0, 3 * k, 4 * k, 13 * k, 4.5 * k, C.gunmetal);
     // Hazard-striped outriggers at the corners
     for (const x of [-L * 0.46, L * 0.22]) {
         for (const side of [-1, 1]) {
@@ -571,19 +622,25 @@ function inductionRig(w: number): ModelDef {
     s.box(0, 0, L * 0.9, W * 0.62, 2.5 * k, 3 * k, C.gunmetal);
     s.box(0, 0, L * 0.88, W * 0.7, 5 * k, 4 * k, C.steel);
     s.box(L * 0.34, 0, 8 * k, W * 0.66, 9 * k, 4.5 * k, 'team');
-    s.box(L * 0.34 + 4.1 * k, 0, 0.4 * k, W * 0.5, 10 * k, 2.8 * k, C.glass);
-    // Folded drilling mast lying along the back, drill head at the rear
-    for (const side of [-1, 1]) s.rod(-L * 0.46, 10 * k, side * 4 * k, 0.9 * k, L * 0.68, C.hazard, { segments: 6, pitch: 0.06 });
-    for (let i = 0; i < 4; i++) s.box(-L * 0.4 + i * 6 * k, 0, 0.8 * k, 8.8 * k, 10 * k + i * 0.35 * k, 0.8 * k, C.hazard);
-    s.rod(-L * 0.5, 9.5 * k, 0, 2.2 * k, 5 * k, C.steelDark, { segments: 8, endRadius: 0.6 * k, yaw: Math.PI });
+    s.obox(L * 0.34 + 4 * k, 12.1 * k, 0, 1.1 * k, 3.7 * k, W * 0.54, C.glass, 0.4);
+    for (const side of [-1, 1]) s.box(-4 * k, side * W * 0.33, 25 * k, 2.8 * k, 8.5 * k, 1.4 * k, 'teamDark');
+    // Stowed ochre mast, offset to clear the coil drums.
+    for (const z of [-8, -1]) s.rod(-L * 0.46, 10 * k, z * k, 1.2 * k, L * 0.68, C.goldDark, { segments: 6, pitch: 0.12, endRadius: 0.8 * k });
+    for (let i = 0; i < 4; i++) {
+        s.obox((-14 + i * 6) * k, (10.45 + i * 0.72) * k, -4.5 * k, 9.5 * k, 1.1 * k, 1.3 * k, C.gold, 0.08, i % 2 ? 0.86 : -0.86);
+    }
+    s.box(-L * 0.46, -4.5 * k, 3 * k, 9 * k, 8 * k, 4.5 * k, C.steelDark);
+    s.rod(-L * 0.49, 10 * k, -4.5 * k, 4.5 * k, 6.5 * k, C.steel, { segments: 8, endRadius: 0.45 * k, yaw: Math.PI });
+    s.rod(-L * 0.55, 10 * k, -4.5 * k, 3.6 * k, 1.2 * k, C.steelDark, { segments: 8, endRadius: 2.8 * k, yaw: Math.PI });
     // Induction coil drums
-    for (const x of [-L * 0.12, L * 0.1]) {
-        s.cyl(x, W * 0.18, 3 * k, 3 * k, 9 * k, 1 * k, C.steelDark, 10);
-        s.cyl(x, W * 0.18, 3 * k, 3 * k, 12.2 * k, 1 * k, C.steelDark, 10);
+    const glow = new Shape();
+    for (const x of [-L * 0.26, 0]) {
+        const z = W * 0.18;
+        s.cyl(x, z, 4.3 * k, 4.3 * k, 9 * k, 1.3 * k, C.steelDark, 8);
+        glow.cyl(x, z, 3.8 * k, 3.8 * k, 10.3 * k, 4 * k, C.amber, 8);
+        s.cyl(x, z, 2.1 * k, 2.4 * k, 14.3 * k, 0.7 * k, C.steelDark, 8);
     }
     s.rod(-L * 0.3, 7 * k, -W * 0.3, 0.7 * k, L * 0.5, C.goldDark, { segments: 6 }); // pipe
-    const glow = new Shape();
-    for (const x of [-L * 0.12, L * 0.1]) glow.cyl(x, W * 0.18, 2.6 * k, 2.6 * k, 10 * k, 2.2 * k, C.amber, 10);
     return { parts: [part(s), part(glow, 'body', 'glow')], emitters: [exhaustAt(L * 0.2, 9.5 * k, -W * 0.3)] };
 }
 
@@ -593,19 +650,24 @@ function demoTruck(w: number): ModelDef {
     wheels(s, [-L * 0.32, -L * 0.1, L * 0.3], W, 2.8 * k, 2.6 * k);
     s.box(0, 0, L * 0.9, W * 0.75, 2.6 * k, 2.5 * k, C.gunmetal);
     s.box(L * 0.3, 0, 8 * k, W * 0.75, 5 * k, 7 * k, 'team');
-    s.box(L * 0.3 + 4.1 * k, 0, 0.4 * k, W * 0.65, 8 * k, 3 * k, C.glass);
+    s.obox(L * 0.3 + 4 * k, 10.1 * k, 0, 1.1 * k, 4.4 * k, W * 0.65, C.glass, 0.35);
     s.box(L * 0.3 + 4.4 * k, 0, 0.5 * k, W * 0.6, 5 * k, 2.4 * k, C.gunmetal); // grille
     s.box(-L * 0.15, 0, L * 0.55, W * 0.78, 5 * k, 1 * k, 'teamDark');
     for (const side of [-1, 1]) s.box(-L * 0.15, side * W * 0.38, L * 0.55, 0.4 * k, 6 * k, 2 * k, 'teamDark'); // bed rails
     for (const [x, z, paint] of [[-9, -3.2, C.red], [-9, 3.2, C.hazard], [-3.5, -3.2, C.hazard], [-3.5, 3.2, C.red]] as const) {
-        s.cyl(x * k, z * k, 2.4 * k, 2.4 * k, 6 * k, 6 * k, paint, 10);
-        s.cyl(x * k, z * k, 2.5 * k, 2.5 * k, 8.4 * k, 0.6 * k, C.black, 10);
-        s.cyl(x * k, z * k, 2.5 * k, 2.5 * k, 11.4 * k, 0.6 * k, C.black, 10);
+        s.cyl(x * k, z * k, 2.6 * k, 2.6 * k, 6 * k, 6.4 * k, paint, 8);
+        s.cyl(x * k, z * k, 2.75 * k, 2.75 * k, 8.4 * k, 1 * k, C.black, 8);
+        s.cyl(x * k, z * k, 2.75 * k, 2.75 * k, 11.2 * k, 0.7 * k, C.black, 8);
+    }
+    // Diagonal tie-down across the load. Visible even with the beacon off.
+    s.box(-6.25 * k, 0, 2.4 * k, 14.8 * k, 12.4 * k, 0.45 * k, C.gunmetal, 0.35);
+    for (const z of [-5, 0, 5]) {
+        s.box((-6.25 - z * 0.36) * k, z * k, 2.6 * k, 2.3 * k, 12.85 * k, 0.15 * k, C.hazard, 0.35);
     }
     // Hazard placards
-    for (const side of [-1, 1]) s.box(-L * 0.15, side * W * 0.4, 3 * k, 0.2 * k, 6.5 * k, 2.6 * k, C.hazard);
+    for (const side of [-1, 1]) s.box(-L * 0.15, side * W * 0.39, 13 * k, 1.2 * k, 6.5 * k, 2.6 * k, C.hazard);
     const lights = new Shape();
-    for (const side of [-1, 1]) lights.sphere(L * 0.3, 12.4 * k, side * 2.4 * k, 0.75 * k, C.energyRed, [1, 0.8, 1], 6);
+    for (const side of [-1, 1]) lights.gem(L * 0.3, 12.5 * k, side * 2.4 * k, 1.55 * k, C.energyRed, [1, 0.8, 1]);
     return {
         parts: [part(s), part(lights, 'body', 'glow', undefined, undefined, { blink: 16 })],
         emitters: [exhaustAt(L * 0.15, 10 * k, W * 0.4)],
@@ -615,32 +677,38 @@ function demoTruck(w: number): ModelDef {
 function heli(w: number): ModelDef {
     const k = w / 20;
     const s = new Shape();
-    s.sphere(1.5 * k, 5 * k, 0, 4.5 * k, 'team', [1.5, 0.85, 0.85], 10);
-    // Tandem cockpit: two stepped canopies
-    s.sphere(6.2 * k, 5 * k, 0, 1.9 * k, C.glass, [1.2, 0.85, 0.9], 8);
-    s.sphere(3.6 * k, 6.6 * k, 0, 2 * k, C.glass, [1.3, 0.85, 0.9], 8);
-    s.rod(-3 * k, 5.6 * k, 0, 1.3 * k, 11 * k, 'teamDark', { yaw: Math.PI, pitch: -0.08, endRadius: 0.55 * k, segments: 6 });
+    s.sphere(1.5 * k, 4.9 * k, 0, 4.5 * k, 'team', [1.65, 0.78, 0.82], 8);
+    // Stepped glass above the nose, with a dark frame between the seats.
+    s.sphere(7 * k, 5.6 * k, 0, 2.45 * k, C.glass, [1.13, 0.75, 0.92], 6);
+    s.obox(5.85 * k, 6.8 * k, 0, 0.7 * k, 3 * k, 4.5 * k, C.gunmetal, 0.3);
+    s.sphere(4.3 * k, 7.4 * k, 0, 2.3 * k, C.glass, [1, 0.77, 1], 8);
+    s.rod(-3 * k, 5.6 * k, 0, 1.65 * k, 11 * k, 'teamDark', { yaw: Math.PI, pitch: 0.08, endRadius: 0.85 * k, segments: 6 });
     s.taper(-13.5 * k, 0, 2.6 * k, 0.6 * k, 1.6 * k, 0.5 * k, 5.6 * k, 4.5 * k, 'teamDark', -1 * k);
-    s.box(-13 * k, 0, 1.6 * k, 6 * k, 6.5 * k, 0.4 * k, 'teamDark');
+    s.box(-12 * k, 0, 1.8 * k, 7 * k, 6.5 * k, 0.55 * k, 'team');
+    s.box(-13.4 * k, 0.55 * k, 0.9 * k, 1.1 * k, 7.15 * k, 0.9 * k, C.steelDark);
     // Nose gun
-    s.sphere(6.5 * k, 2.4 * k, 0, 0.9 * k, C.gunmetal, [1, 1, 1], 6);
+    s.gem(6.5 * k, 2.7 * k, 0, 1.25 * k, C.gunmetal);
     s.rod(6.5 * k, 2.2 * k, 0, 0.3 * k, 3.2 * k, C.gunmetal, { segments: 5 });
     const pods: Vec3[] = [];
     for (const side of [-1, 1]) {
-        s.rod(-5 * k, 0.4 * k, side * 3.6 * k, 0.4 * k, 11 * k, C.gunmetal, { segments: 5 }); // skids
-        s.box(-2 * k, side * 3.2 * k, 0.6 * k, 0.6 * k, 0.4 * k, 2 * k, C.gunmetal);
-        s.box(2.5 * k, side * 3.2 * k, 0.6 * k, 0.6 * k, 0.4 * k, 2 * k, C.gunmetal);
-        // Stub wing with rocket pod
-        s.box(0.5 * k, side * 4.6 * k, 3 * k, 4 * k, 4.4 * k, 0.5 * k, 'teamDark');
-        s.rod(-1.5 * k, 3.4 * k, side * 6 * k, 1.1 * k, 5 * k, C.olive, { segments: 8 });
-        s.rod(3.5 * k, 3.4 * k, side * 6 * k, 1.1 * k, 0.3 * k, C.black, { segments: 8 });
-        pods.push([3.8 * k, 3.4 * k, side * 6 * k]);
+        s.box(0.5 * k, side * 3.6 * k, 11 * k, 0.85 * k, 0, 0.8 * k, C.gunmetal); // skids
+        for (const x of [-2, 2.5]) {
+            s.obox(x * k, 1.9 * k, side * 2.85 * k, 3.8 * k, 0.65 * k, 0.75 * k, C.gunmetal, -1.12, side * Math.PI / 2);
+        }
+        s.box(0.5 * k, side * 5 * k, 3.6 * k, 5.5 * k, 4.4 * k, 0.8 * k, 'team');
+        s.rod(-1.5 * k, 3.4 * k, side * 7 * k, 1.35 * k, 5 * k, C.steel, { segments: 6 });
+        s.rod(3.5 * k, 3.4 * k, side * 7 * k, 1.35 * k, 0.3 * k, C.black, { segments: 6 });
+        pods.push([3.8 * k, 3.4 * k, side * 7 * k]);
     }
-    s.cyl(1.5 * k, 0, 0.7 * k, 0.9 * k, 8.8 * k, 1.8 * k, C.gunmetal, 6);
+    s.cyl(1.5 * k, 0, 0.75 * k, 1.3 * k, 8 * k, 2.6 * k, C.gunmetal, 6);
     const rotor = new Shape();
-    rotor.box(0, 0, 24 * k, 1.3 * k, 0, 0.3 * k, C.black);
-    rotor.box(0, 0, 1.3 * k, 24 * k, 0, 0.3 * k, C.black);
-    rotor.cyl(0, 0, 1.2 * k, 1.2 * k, -0.2 * k, 0.8 * k, C.gunmetal, 6);
+    for (const side of [-1, 1]) {
+        rotor.box(side * 6 * k, 0, 11 * k, 1.45 * k, 0, 0.3 * k, C.black);
+        rotor.box(0, side * 6 * k, 1.45 * k, 11 * k, 0, 0.3 * k, C.black);
+        rotor.box(side * 12.9 * k, 0, 2.8 * k, 1.45 * k, 0, 0.3 * k, C.hazard);
+        rotor.box(0, side * 12.9 * k, 1.45 * k, 2.8 * k, 0, 0.3 * k, C.hazard);
+    }
+    rotor.cyl(0, 0, 1.4 * k, 1.6 * k, -0.2 * k, 0.8 * k, C.steelDark, 6);
     const tail = new Shape();
     tail.box(0, 0, 0.6 * k, 0.2 * k, -2.6 * k, 5.2 * k, C.black);
     tail.box(0, 0, 5.2 * k, 0.2 * k, -0.3 * k, 0.6 * k, C.black);
@@ -648,7 +716,7 @@ function heli(w: number): ModelDef {
         parts: [
             part(s),
             part(rotor, 'spin', 'lit', [1.5 * k, 10.6 * k, 0], 0.85),
-            part(tail, 'spin', 'lit', [-13.4 * k, 7.6 * k, 0.6 * k], 1.1, { spinAxis: 'z' }),
+            part(tail, 'spin', 'lit', [-13.4 * k, 7.6 * k, 1.1 * k], 1.1, { spinAxis: 'z' }),
         ],
         muzzles: pods.map(pos => ({ pos, frame: 'body' as const })),
     };
@@ -659,23 +727,25 @@ function harrier(w: number): ModelDef {
     const s = new Shape();
     s.rod(-10 * k, 3.5 * k, 0, 1.9 * k, 19 * k, C.steel, { endRadius: 1.6 * k, segments: 8 });
     s.rod(9 * k, 3.5 * k, 0, 1.6 * k, 4.5 * k, C.steelDark, { endRadius: 0.2 * k, segments: 8 });
-    s.sphere(5 * k, 5 * k, 0, 1.5 * k, C.gunmetal, [2.2, 0.9, 0.9], 8);
-    s.box(-2 * k, 0, 10 * k, 1 * k, 5.2 * k, 0.3 * k, 'team'); // spine stripe
+    s.sphere(5 * k, 5 * k, 0, 1.5 * k, C.gunmetal, [2.2, 0.9, 0.9], 6);
+    s.box(-2.5 * k, 0, 10 * k, 1.8 * k, 4.9 * k, 0.7 * k, 'team'); // spine stripe
     const missiles = new Shape();
     const muzzles: Muzzle[] = [];
     for (const side of [-1, 1]) {
-        s.box(-1.5 * k, side * 5.5 * k, 7 * k, 10 * k, 3 * k, 0.6 * k, C.steel, side * 0.35);
-        s.box(-3.5 * k, side * 9.4 * k, 2.6 * k, 2.2 * k, 3.1 * k, 0.4 * k, 'team', side * 0.35); // wing tips
-        s.box(-10.5 * k, side * 3 * k, 3.5 * k, 4.5 * k, 3.8 * k, 0.4 * k, C.steelDark, side * 0.35);
-        s.box(1 * k, side * 2.3 * k, 3 * k, 1.2 * k, 2.6 * k, 1.8 * k, C.gunmetal); // intake
-        s.box(-1 * k, side * 6.5 * k, 2 * k, 0.4 * k, 2.2 * k, 0.8 * k, C.gunmetal); // pylon
-        missiles.rod(-3.5 * k, 1.8 * k, side * 6.5 * k, 0.55 * k, 5.5 * k, C.white, { segments: 6 });
-        missiles.rod(2 * k, 1.8 * k, side * 6.5 * k, 0.55 * k, 1.2 * k, C.red, { segments: 6, endRadius: 0.1 * k });
+        const z = side * k;
+        s.profile('xz', [[-6 * k, z], [5 * k, z], [-3 * k, 9 * z], [-6.4 * k, 9 * z]], 3 * k, 0.75 * k, C.steel);
+        s.profile('xz', [[-6.4 * k, 9 * z], [-3 * k, 9 * z], [-5.5 * k, 12 * z], [-7 * k, 12 * z]], 3 * k, 0.75 * k, 'team');
+        s.profile('xz', [[-11 * k, z], [-7 * k, z], [-10.8 * k, 5.5 * z], [-12.5 * k, 5.5 * z]], 3.8 * k, 0.55 * k, 'teamDark');
+        s.rod(-5 * k, 3.5 * k, 2.15 * z, 0.9 * k, 8.5 * k, C.steelDark, { segments: 6, endRadius: 1.45 * k });
+        s.box(3.65 * k, 2.15 * z, 0.45 * k, 2.2 * k, 2.4 * k, 2.2 * k, C.black);
+        s.box(-2.6 * k, side * 6.5 * k, 2.8 * k, 0.7 * k, 2 * k, 1 * k, C.gunmetal); // pylon
+        missiles.rod(-3.5 * k, 1.8 * k, side * 6.5 * k, 0.55 * k, 5.5 * k, C.white, { segments: 4 });
+        missiles.rod(2 * k, 1.8 * k, side * 6.5 * k, 0.55 * k, 1.2 * k, C.red, { segments: 4, endRadius: 0.1 * k });
         muzzles.push({ pos: [3.2 * k, 1.8 * k, side * 6.5 * k], frame: 'body', ammoSlot: 0 });
     }
     s.taper(-9.5 * k, 0, 4.5 * k, 0.6 * k, 2.2 * k, 0.4 * k, 4.6 * k, 4.4 * k, 'team', -1.6 * k);
     const exhaust = new Shape();
-    exhaust.sphere(-10.6 * k, 3.5 * k, 0, 1.3 * k, C.exhaust, [1.3, 0.9, 0.9], 6);
+    exhaust.gem(-10.6 * k, 3.5 * k, 0, 1.3 * k, C.exhaust, [1.3, 0.9, 0.9]);
     // One ammo point (RULES harrier.ammo): both underwing missiles belong to slot 0
     return {
         parts: [part(s), part(exhaust, 'body', 'glow'), part(missiles, 'body', 'lit', undefined, undefined, { ammoSlot: 0 })],
@@ -869,21 +939,22 @@ function airforceCommand(w: number, h: number): ModelDef {
     s.box(44.5, -14, 9, 44, AIRBASE_PAD_HEIGHT, 7, C.concrete);
     s.taper(44.5, -14, 9, 44, 4, 44, AIRBASE_PAD_HEIGHT + 7, 3, 'teamDark');
     s.box(40, -14, 0.3, 30, AIRBASE_PAD_HEIGHT, 6, C.black);
-    // Control tower
-    s.box(39, 27, 14, 14, AIRBASE_PAD_HEIGHT, 26, C.concrete);
-    s.box(39, 27, 14.6, 14.6, AIRBASE_PAD_HEIGHT + 20, 2, 'team');
-    s.taper(39, 27, 15, 15, 17, 17, AIRBASE_PAD_HEIGHT + 26, 5, C.glass);
-    s.box(39, 27, 18, 18, AIRBASE_PAD_HEIGHT + 31, 1.4, 'teamDark');
-    s.rod(46, AIRBASE_PAD_HEIGHT + 32.4, 33, 0.3, 4, C.steel, { pitch: Math.PI / 2, segments: 4 });
+    // Keep the tower on the hangar line, clear of the rightmost parked jet and its health bar.
+    const towerX = 44.5;
+    s.box(towerX, 27, 8, 14, AIRBASE_PAD_HEIGHT, 26, C.concrete);
+    s.box(towerX, 27, 8.6, 14.6, AIRBASE_PAD_HEIGHT + 20, 2, 'team');
+    s.taper(towerX, 27, 9, 15, 9.5, 17, AIRBASE_PAD_HEIGHT + 26, 5, C.glass);
+    s.box(towerX, 27, 10, 18, AIRBASE_PAD_HEIGHT + 31, 1.4, 'teamDark');
+    s.rod(48, AIRBASE_PAD_HEIGHT + 32.4, 33, 0.3, 4, C.steel, { pitch: Math.PI / 2, segments: 4 });
     const beacon = new Shape();
-    beacon.sphere(46, AIRBASE_PAD_HEIGHT + 36.8, 33, 0.9, C.energyRed, [1, 1, 1], 6);
+    beacon.sphere(48, AIRBASE_PAD_HEIGHT + 36.8, 33, 0.9, C.energyRed, [1, 1, 1], 6);
     const radar = new Shape();
     radar.rod(0, 0, 0, 0.5, 3, C.steel, { pitch: Math.PI / 2, segments: 5 });
     radar.box(0, 0, 1.4, 10, 2.5, 3, C.steel);
     return {
         parts: [
             part(s),
-            part(radar, 'spin', 'lit', [39, AIRBASE_PAD_HEIGHT + 32.4, 27], 0.06),
+            part(radar, 'spin', 'lit', [towerX, AIRBASE_PAD_HEIGHT + 32.4, 27], 0.06),
             part(beacon, 'body', 'glow', undefined, undefined, { blink: 30 }),
         ]
     };
@@ -1108,82 +1179,112 @@ function well(active: boolean): ModelDef {
 
 const BUILDERS: Record<string, () => ModelDef> = {
     // Infantry
-    rifle: () => infantry({ helmet: 'teamDark', gear: rifle, muzzle: RIFLE_MUZZLE }),
-    rocket: () => infantry({
-        helmet: 'teamDark',
+    rifle: () => infantry({
+        helmet: 0x89946e,
+        torso: 'team',
         gear: s => {
-            s.rod(-3.5, 11.6, 2.9, 1.2, 10, C.olive, { segments: 8 });
-            s.rod(5.8, 11.6, 2.9, 1.35, 0.7, C.gunmetal, { segments: 8 });
-            s.box(1, 2.9, 1, 0.8, 9.2, 2.4, C.gunmetal); // grip
+            s.box(-2.6, 0, 2.8, 5, 6, 4.8, C.olive);
+            s.box(-2.6, 0, 2.95, 4.9, 8.5, 0.9, C.dirt);
+            s.box(2.5, 1.4, 6.5, 1.65, 8.5, 1.9, C.gunmetal);
+            s.box(7, 1.4, 3.5, 1.15, 8.8, 1.2, C.steelDark);
         },
-        ammo: s => s.rod(6.5, 11.6, 2.9, 1.2, 2.2, C.red, { segments: 8, endRadius: 0.2 }),
-        muzzle: [8.7, 11.6, 2.9],
+        muzzle: [8.75, 9.4, 1.4],
+    }),
+    rocket: () => infantry({
+        helmet: C.olive,
+        grips: [[4.8, 10.1, 3.4], [2, 10.1, 4]],
+        gear: s => {
+            s.rod(-5.3, 11.9, 4, 1.75, 12.6, C.olive, { segments: 6 });
+            s.rod(-5.5, 11.9, 4, 2.1, 2, C.gunmetal, { segments: 6 });
+            s.rod(5.5, 11.9, 4, 2, 2, C.sand, { segments: 6 });
+        },
+        ammo: s => s.rod(7.5, 11.9, 4, 1.5, 2.6, C.red, { segments: 6, endRadius: 0.2 }),
+        muzzle: [10.1, 11.9, 4],
     }),
     engineer: () => infantry({
         helmet: C.hazard,
+        legs: C.steelDark,
+        grips: [[3.5, 8.3, -3.4], [2.4, 6.5, 4.6]],
         gear: s => {
-            s.box(-3.2, 0, 2.2, 5, 6.6, 4.6, C.hazard);
-            s.box(2.6, 2.8, 2, 1, 7.6, 0.8, C.steel);
-        }
+            s.box(3, 0, 2.8, 5.9, 11.85, 0.65, C.hazard); // brim
+            s.box(0.9, 0, 4.4, 1.25, 13.45, 1.3, C.white);
+            s.box(2.4, 4.7, 6.6, 3.2, 2.4, 4.1, C.hazard);
+            s.box(2.4, 4.7, 2.4, 3.3, 5.3, 1.4, C.gunmetal);
+            s.obox(4, 9, -3.4, 1.3, 5, 1.2, C.steel, -0.5);
+            s.box(5.2, -3.4, 1.9, 3.2, 10.4, 1.4, C.steel);
+        },
     }),
     medic: () => infantry({
-        helmet: C.white,
+        grips: [[2.3, 7, -3.8], [3.7, 7.8, 3.4]],
         gear: s => {
-            s.box(-3.2, 0, 2.2, 5, 6.6, 4.6, C.white);
-            s.box(-4.35, 0, 0.1, 3, 8.4, 1, C.red);
-            s.box(-4.35, 0, 0.1, 1, 7.4, 3, C.red);
-            s.box(2.4, 3.4, 2.4, 1.6, 6.4, 2, C.white); // satchel
+            // A flat helmet crown keeps the medical marking visible from every heading.
+            s.cyl(0.9, 0, 2.9, 3.3, 12, 2.25, C.white, 8);
+            s.box(0.9, 0, 4.65, 1.45, 14.25, 0.13, C.red);
+            s.box(0.9, 0, 1.45, 4.65, 14.25, 0.16, C.red);
+            s.box(-3.3, 0, 3.2, 6.3, 5.9, 5.5, C.white);
+            s.box(3.2, 3.7, 3.8, 3.2, 4.7, 3.1, C.white);
         },
-        muzzle: [3.6, 7.6, 3.4],
+        muzzle: [5.1, 7.6, 3.7],
     }),
     sniper: () => infantry({
-        beret: 0x2f4a2a,
+        beret: 0x455b33,
+        torso: C.olive,
+        grips: [[5.7, 9.7, 1.6], [2.6, 9, 2.4]],
         gear: s => {
-            s.rod(-2, 8.8, 0.8, 0.45, 14, C.gunmetal, { segments: 6 });
-            s.rod(1.5, 9.8, 0.8, 0.5, 3.5, C.black, { segments: 6 });
+            s.taper(-3, 0, 6, 9.6, 3.9, 6.8, 3.4, 8.6, 0x647343, 1.6); // trailing camo mantle
+            s.box(5.9, 2.1, 15, 1.35, 9.8, 1.3, C.black);
+            s.box(4.4, 2.1, 5, 1.8, 11, 1.6, C.gunmetal);
+            s.box(12.5, 2.1, 3, 1.8, 9.55, 1.8, C.steelDark);
         },
-        muzzle: [12, 8.8, 0.8],
+        muzzle: [14, 10.45, 2.1],
     }),
     flamer: () => infantry({
         helmet: C.gunmetal,
+        head: C.black,
         gear: s => {
-            s.cyl(-3.2, -1.3, 1.2, 1.2, 6, 6.5, C.fuel, 8);
-            s.cyl(-3.2, 1.3, 1.2, 1.2, 6, 6.5, C.fuel, 8);
-            s.rod(-0.5, 8.6, 0.8, 0.75, 7.5, C.gunmetal, { segments: 6, endRadius: 0.95 });
-            s.box(1.9, 0, 0.8, 1.4, 10.6, 1.2, C.gunmetal); // respirator
+            for (const z of [-2.1, 2.1]) s.cyl(-3.6, z, 1.9, 1.8, 5.4, 7.6, C.fuel, 6);
+            s.rod(0.8, 9, 1.4, 0.85, 6.7, C.gunmetal, { segments: 6, endRadius: 1.3 });
+            s.box(3, 0, 2, 2.4, 10.1, 2.2, C.steelDark);
         },
         glow: s => {
-            for (const z of [-0.75, 0.75]) s.sphere(1.75, 12.6, z, 0.5, C.exhaust, [0.6, 1, 1], 6);
+            s.box(3.25, 0, 0.8, 3.4, 12.1, 0.8, C.exhaust);
+            s.gem(7.7, 9, 1.4, 0.9, C.exhaust);
         },
-        muzzle: [7, 8.6, 0.8],
+        muzzle: [7.7, 9, 1.4],
     }),
     grenadier: () => infantry({
-        helmet: 'teamDark',
+        helmet: C.olive,
+        grips: [[3.6, 8, -1.6], [1.8, 10.8, 5.7]],
         gear: s => {
-            s.rod(-0.5, 8.6, 0.8, 1, 6.5, C.olive, { segments: 8 });
-            s.box(0, 0, 4.4, 6.6, 9.2, 0.9, C.olive);
+            for (let i = -1; i <= 1; i++) s.box(3, i * 2, 1.8, 1.7, 7.3 + i, 2.5, C.sand);
+            s.gem(1.8, 12.1, 5.7, 2.35, C.olive);
+            s.box(1.8, 5.7, 2, 2, 13.6, 0.95, C.hazard);
         },
-        muzzle: [6, 8.6, 0.8],
+        muzzle: [1.8, 13.5, 5.7],
     }),
     commando: () => infantry({
-        beret: C.red,
+        beret: 0xd42822,
         legs: C.gunmetal,
-        torso: C.gunmetal,
+        torso: C.black,
+        grips: [[5.2, 8.8, 0.8], [2, 8.5, 1.8]],
         gear: s => {
-            s.box(-3.2, 0, 2, 4.6, 6.6, 4.2, C.gunmetal);
-            s.box(1.5, -3.2, 2, 1.5, 8.2, 1.5, C.skin);
-            s.box(1.5, 3.2, 2, 1.5, 8.2, 1.5, C.skin);
-            s.rod(-1, 8.8, 0.8, 0.7, 10, C.gunmetal, { segments: 6 });
+            s.box(-2.6, 0, 2.7, 6, 6, 5, C.gunmetal);
+            s.box(4, 1.3, 8.6, 2.2, 8.6, 2.15, C.gunmetal);
+            s.box(4.4, 1.3, 1.65, 1.5, 6.1, 2.6, C.black);
+            s.box(-2.6, 0, 2.8, 1.7, 6.5, 4.7, C.sand);
         },
-        muzzle: [9, 8.8, 0.8],
+        muzzle: [8.3, 9.6, 1.3],
     }),
     hijacker: () => infantry({
-        torso: 'teamDark',
+        torso: C.dirt,
         head: C.black,
         legs: C.black,
+        grips: [[3, 6, -3.4], [3, 8, 3.5]],
         gear: s => {
-            s.dome(-0.2, 0, 12.3, 2.2, C.steelDark, 1, 8); // hood
-            s.rod(1.5, 8.8, 2.8, 0.45, 3, C.gunmetal, { segments: 5 });
+            s.taper(-0.75, 0, 6.4, 7.7, 3.2, 4.2, 9.8, 5, C.obsidian, 0.45); // hood
+            s.box(3.2, 0, 1.2, 4.2, 11.9, 1.6, C.energyBlue);
+            s.box(3.9, 3.6, 3.8, 3.5, 7.9, 1.5, C.black);
+            s.box(3.9, 3.6, 2.4, 2.1, 9.4, 0.2, C.energyBlue);
         },
     }),
 
@@ -1240,7 +1341,7 @@ function genericModel(key: string): ModelDef {
         s.box(0, 0, building.w * 0.7, building.h * 0.7, 2, 18, C.concrete);
         s.box(0, 0, building.w * 0.72, building.h * 0.72, 14, 2.5, 'team');
     } else if (unit?.type === 'infantry') {
-        return infantry({ helmet: 'teamDark', gear: rifle, muzzle: RIFLE_MUZZLE });
+        return getModelDef('rifle');
     } else {
         const w = unit?.w ?? 20;
         tracks(s, w * 0.95, w * 0.8, w * 0.2, w * 0.2);

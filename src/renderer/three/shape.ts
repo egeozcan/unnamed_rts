@@ -102,6 +102,23 @@ export class Shape {
         return this.push(geometry, paint);
     }
 
+    /** Extrude a side (x,y) or plan (x,z) outline along the remaining axis, starting at offset. */
+    profile(plane: 'xy' | 'xz', outline: [number, number][], offset: number, depth: number, paint: Paint): this {
+        const path = new THREE.Shape(outline.map(([x, v]) => new THREE.Vector2(x, plane === 'xy' ? v : -v)));
+        const geometry = new THREE.ExtrudeGeometry(path, { depth, bevelEnabled: false });
+        geometry.translate(0, 0, offset);
+        if (plane === 'xz') geometry.rotateX(-Math.PI / 2);
+        return this.push(geometry, paint);
+    }
+
+    /** Flat hub detail on the outside of a wheel or track. No hidden backs or side walls. */
+    hub(x: number, y: number, z: number, radius: number, paint: Paint): this {
+        const geometry = new THREE.CircleGeometry(radius, 8);
+        if (z < 0) geometry.rotateY(Math.PI);
+        geometry.translate(x, y, z);
+        return this.push(geometry, paint);
+    }
+
     /** Vertical cylinder (or cone frustum) centred on (x, z), standing on y0. */
     cyl(x: number, z: number, radiusTop: number, radiusBottom: number, y0: number, sy: number, paint: Paint, segments = 10): this {
         const geometry = new THREE.CylinderGeometry(radiusTop, radiusBottom, sy, segments);

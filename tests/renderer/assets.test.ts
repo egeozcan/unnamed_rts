@@ -7,6 +7,31 @@ vi.stubGlobal('URL', { createObjectURL: mockCreateObjectURL });
 
 // Now import assets after mocking
 import { initGraphics, getAsset, PLAYER_COLOR, ENEMY_COLOR } from '../../src/renderer/assets';
+import { RULES } from '../../src/data/schemas';
+import { infantry } from '../../src/renderer/assets_data/infantry';
+import { vehicles } from '../../src/renderer/assets_data/vehicles';
+import { turrets } from '../../src/renderer/assets_data/turrets';
+import { SPRITE_SCALE } from '../../src/renderer/assets_data/shared';
+
+describe('unit sprites', () => {
+    const sprites = { ...infantry, ...vehicles };
+
+    it.each(Object.keys(RULES.units))('%s has a team-coloured body even without its turret', key => {
+        expect(sprites[key]).toContain('COL_PRIMARY');
+    });
+
+    it('keeps every sprite and its padded layers centred on the same rotation point', () => {
+        const layers = { ...sprites, ...turrets };
+        const parser = new DOMParser();
+        for (const [key, svg] of Object.entries(layers)) {
+            const root = parser.parseFromString(svg, 'image/svg+xml').documentElement;
+            expect(root.localName, key).toBe('svg');
+            const size = 100 * (SPRITE_SCALE[key] ?? 1);
+            const min = (100 - size) / 2;
+            expect(root.getAttribute('viewBox'), key).toBe(`${min} ${min} ${size} ${size}`);
+        }
+    });
+});
 
 describe('Asset System', () => {
     beforeEach(() => {

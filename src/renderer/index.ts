@@ -1,5 +1,6 @@
-import { type GameState, type Entity, type Projectile, type Particle, type Vector, BUILD_RADIUS, PLAYER_COLORS, type CommandIndicator, TILE_SIZE } from '../engine/types.js';
+import { type GameState, type Entity, type UnitEntity, type Projectile, type Particle, type Vector, BUILD_RADIUS, PLAYER_COLORS, type CommandIndicator, TILE_SIZE } from '../engine/types.js';
 import { getAssetBitmap, initGraphics } from './assets.js';
+import { SPRITE_SCALE, unitArtScale } from './assets_data/shared.js';
 import { RULES } from '../data/schemas/index.js';
 import { getSpatialGrid } from '../engine/spatial.js';
 import { pickEntityAt, setPickLift } from '../engine/picking.js';
@@ -10,13 +11,24 @@ import { getPlacementError } from '../engine/reducers/buildings.js';
 import { isAlly } from '../engine/teams.js';
 import { fxRandom } from './fx-random.js';
 import type { Scene3D, PlacementGhost } from './three/scene.js';
-import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS, HEIGHT_TO_SCREEN, getAltitude, getModelHeight, heightToScreenLift } from './three/projection.js';
+import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS, HEIGHT_TO_SCREEN, getAltitude, getModelHeight, heightToScreenLift, unitBarExtent } from './three/projection.js';
 
 /** World units a 3D model's top is drawn above its ground position (for picking). */
 const pickLift3D = (entity: Entity): number => (getAltitude(entity) + getModelHeight(entity)) * HEIGHT_TO_SCREEN;
 import { type GraphicsMode, isWebGLAvailable, loadGraphicsMode, saveGraphicsMode } from './graphics-mode.js';
 
 const TRAIL_BANDS = 6;
+
+/** Match the 3D poses for units without a separately turning turret. Aircraft have no sim heading. */
+export function spriteHeading(unit: UnitEntity): number {
+    const { movement, combat } = unit;
+    const data = RULES.units[unit.key];
+    if (combat.targetId && (movement.currentSpeed ?? 0) < 0.4 && (data?.fly || data?.type === 'infantry')) {
+        return combat.turretAngle;
+    }
+    if (data?.fly && movement.lastVel) return Math.atan2(movement.lastVel.y, movement.lastVel.x);
+    return movement.rotation;
+}
 
 /** Units/buildings whose turret is drawn separately from the hull. */
 const TURRET_ENTITY_KEYS: ReadonlySet<string> = new Set(['light', 'heavy', 'mammoth', 'artillery', 'flame_tank', 'turret', 'sam_site', 'pillbox', 'jeep']);
@@ -655,6 +667,16 @@ export class Renderer {
         };
     }
 
+    /** Draw with any transparent padding the art needs beyond the entity's gameplay footprint. */
+    private drawSprite(key: string, entity: Entity, zoom: number): boolean {
+        const scale = SPRITE_SCALE[key] ?? 1;
+        const w = entity.w * scale, h = entity.h * scale;
+        const img = getAssetBitmap(key, entity.owner, w, h, zoom * this.pixelRatio);
+        if (!img) return false;
+        this.ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        return true;
+    }
+
     private drawEntity(entity: Entity, camera: { x: number; y: number }, zoom: number, isSelected: boolean, mode: string, tick: number, localPlayerId: number | null, allEntities: Record<string, Entity>, passengerCountByTransport: Map<string, number>) {
         // Skip docked harriers - they are invisible while docked at base
         if (isAirUnit(entity) && entity.airUnit.state === 'docked') {
@@ -689,10 +711,7 @@ export class Renderer {
 
         // Draw entity
         if (entity.type === 'RESOURCE') {
-            const img = getAssetBitmap(entity.key, entity.owner, entity.w, entity.h, zoom * this.pixelRatio);
-            if (img) {
-                ctx.drawImage(img, -entity.w / 2, -entity.h / 2, entity.w, entity.h);
-            } else {
+            if (!this.drawSprite(entity.key, entity, zoom)) {
                 ctx.fillStyle = '#d4af37';
                 ctx.beginPath();
                 ctx.arc(0, 0, 10, 0, Math.PI * 2);
@@ -768,10 +787,9 @@ export class Renderer {
             ctx.stroke();
         } else {
             // Get rotation from movement component for units, 0 for buildings
-            const rotation = isUnit(entity) ? entity.movement.rotation : 0;
+            const rotation = isUnit(entity) ? spriteHeading(entity) : 0;
             ctx.rotate(rotation);
 
-            const img = getAssetBitmap(entity.key, entity.owner, entity.w, entity.h, zoom * this.pixelRatio);
             const playerColor = PLAYER_COLORS[entity.owner] || '#888888';
 
             // Get flash from combat component (units always have it, buildings may have it)
@@ -779,9 +797,7 @@ export class Renderer {
             if (flash > 0) {
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(-entity.w / 2, -entity.h / 2, entity.w, entity.h);
-            } else if (img) {
-                ctx.drawImage(img, -entity.w / 2, -entity.h / 2, entity.w, entity.h);
-            } else {
+            } else if (!this.drawSprite(entity.key, entity, zoom)) {
                 ctx.fillStyle = playerColor;
                 ctx.fillRect(-entity.w / 2, -entity.h / 2, entity.w, entity.h);
             }
@@ -815,12 +831,17 @@ export class Renderer {
                         // Red if reloading, else player color
                         ctx.fillStyle = isReloading ? '#ff0000' : playerColor;
 
-                        // Simple jet shape
+                        // Swept wings and tail, keeping the reloading tint visible at small sizes.
                         ctx.beginPath();
-                        ctx.moveTo(0, -8);
-                        ctx.lineTo(6, 6);
-                        ctx.lineTo(0, 3);
-                        ctx.lineTo(-6, 6);
+                        ctx.moveTo(0, -9);
+                        ctx.lineTo(2, -3);
+                        ctx.lineTo(8, 3);
+                        ctx.lineTo(2, 2);
+                        ctx.lineTo(4, 7);
+                        ctx.lineTo(-4, 7);
+                        ctx.lineTo(-2, 2);
+                        ctx.lineTo(-8, 3);
+                        ctx.lineTo(-2, -3);
                         ctx.closePath();
                         ctx.fill();
                         ctx.strokeStyle = '#000';
@@ -871,12 +892,7 @@ export class Renderer {
                 ctx.rotate(entity.combat.turretAngle);
 
                 // Draw turret asset if available
-                const turretKey = entity.key + '_turret';
-                const turretImg = getAssetBitmap(turretKey, entity.owner, entity.w, entity.h, zoom * this.pixelRatio);
-
-                if (turretImg) {
-                    ctx.drawImage(turretImg, -entity.w / 2, -entity.h / 2, entity.w, entity.h);
-                } else {
+                if (!this.drawSprite(entity.key + '_turret', entity, zoom)) {
                     // Fallback for missing assets or untracked turret entities
                     if (entity.key === 'turret') {
                         ctx.fillStyle = '#111';
@@ -1003,9 +1019,6 @@ export class Renderer {
      * entity whose (possibly lifted) screen centre is (sx, sy).
      */
     private drawStatusBars(entity: Entity, sx: number, sy: number, zoom: number, isSelected: boolean) {
-        const halfExtent = entity.type === 'BUILDING' ? entity.h / 2 : entity.radius;
-        let barBottom = sy - halfExtent * zoom - 3;
-
         if (entity.type === 'RESOURCE') {
             if (entity.hp >= entity.maxHp) return;
             if (!this.oreBarsVisible && this.hoveredResourceId !== entity.id) return;
@@ -1014,14 +1027,23 @@ export class Renderer {
             return;
         }
 
+        const showHealth = entity.hp < entity.maxHp || isSelected;
+        const cargo = isHarvester(entity) ? entity.harvester.cargo : 0;
+        if (!showHealth && cargo <= 0) return;
+
+        let halfExtent = entity.h / 2;
+        if (isUnit(entity)) {
+            halfExtent = this.is3DActive() ? unitBarExtent(entity) : entity.radius * unitArtScale(entity.key);
+        }
+        let barBottom = sy - halfExtent * zoom - 3;
         const width = statusBarWidth(entity, zoom);
-        if (isHarvester(entity) && entity.harvester.cargo > 0) {
-            const ratio = Math.min(1, entity.harvester.cargo / 500); // 500 is capacity
+        if (cargo > 0) {
+            const ratio = Math.min(1, cargo / 500); // 500 is capacity
             this.drawBar(sx - width / 2, barBottom - 3, width, 3, ratio, '#2fe0ff');
             barBottom -= 3 + 2;
         }
 
-        if (entity.hp < entity.maxHp || isSelected) {
+        if (showHealth) {
             const height = entity.type === 'BUILDING' ? 5 : 4;
             const ratio = Math.max(0, Math.min(1, entity.hp / entity.maxHp));
             this.drawBar(sx - width / 2, barBottom - height, width, height, ratio, hpBarColor(ratio));

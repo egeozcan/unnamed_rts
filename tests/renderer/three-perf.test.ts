@@ -7,6 +7,45 @@ import { InstanceBucket } from '../../src/renderer/three/scene';
 import { PLAYER_COLORS } from '../../src/engine/types';
 import { RULES } from '../../src/data/schemas/index';
 
+describe('unit model budgets', () => {
+    const units = Object.keys(RULES.units);
+
+    it('keeps team paint on an upward-facing, permanent body surface', () => {
+        for (const key of units) {
+            const painted = getModelDef(key).parts.some(part => {
+                if (part.mode !== 'body' || part.ammoSlot !== undefined || part.blink) return false;
+                const geometry = part.shape.realizeTeamless();
+                const mix = geometry.getAttribute(TEAM_MIX_ATTRIBUTE);
+                const normal = geometry.getAttribute('normal');
+                const hasPaint = mix.array.some((weight, i) => weight > 0 && normal.getY(i) > 0.5);
+                geometry.dispose();
+                return hasPaint;
+            });
+            expect(painted, key).toBe(true);
+        }
+    });
+
+    it('stays within the original mixed and infantry-only formation budgets', () => {
+        let parts = 0, triangles = 0, infantryTriangles = 0, infantryCount = 0;
+        for (const key of units) {
+            const infantry = RULES.units[key].type === 'infantry';
+            if (infantry) infantryCount++;
+            for (const part of getModelDef(key).parts) {
+                const geometry = part.shape.realizeTeamless();
+                const count = geometry.getAttribute('position').count / 3;
+                parts++;
+                triangles += count;
+                if (infantry) infantryTriangles += count;
+                geometry.dispose();
+            }
+        }
+        // One instanced bucket per part. Compare averages so adding new unit types is possible.
+        expect(parts / units.length).toBeLessThanOrEqual(59 / 24);
+        expect(triangles / units.length).toBeLessThanOrEqual(10648 / 24);
+        expect(infantryTriangles / infantryCount).toBeLessThanOrEqual(2116 / 9);
+    });
+});
+
 describe('owner-independent model geometry', () => {
     const keys = [...Object.keys(RULES.units), ...Object.keys(RULES.buildings), 'ore', 'well_active', 'well_blocked', 'rock_0'];
     const teams = [...PLAYER_COLORS, '#d4af37', '#888888'].map(style => new THREE.Color(style));

@@ -1,5 +1,5 @@
 import { RULES } from '../../data/schemas/index.js';
-import type { Entity } from '../../engine/types.js';
+import type { Entity, UnitEntity, UnitKey } from '../../engine/types.js';
 
 /**
  * Projection shared by the 3D scene and the 2D overlay.
@@ -63,6 +63,18 @@ const MODEL_HEIGHTS: Record<string, number> = {
 };
 
 const INFANTRY_HEIGHT = 14;
+
+// Maximum projected reach beyond the model-height lift, rounded up in world units.
+// Only needed where a model can overhang its radius. Verified against the vertices
+// in three-view.test.ts so the overlay doesn't have to measure geometry during play.
+const UNIT_OVERHANG: Partial<Record<UnitKey, number>> = {
+    rocket: 10, sniper: 13, grenadier: 8, harvester: 18, jeep: 16,
+    light: 19, heavy: 24, artillery: 32, mammoth: 27, heli: 16, induction_rig: 23,
+};
+
+export function unitBarExtent(unit: UnitEntity): number {
+    return Math.max(unit.radius, UNIT_OVERHANG[unit.key] ?? 0);
+}
 
 /** True for units that should be drawn in the air. */
 export function isFlyingKey(key: string): boolean {

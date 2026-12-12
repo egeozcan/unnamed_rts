@@ -9,6 +9,7 @@ import { infantry } from '../../renderer/assets_data/infantry';
 import { defenses } from '../../renderer/assets_data/defenses';
 import { misc } from '../../renderer/assets_data/misc';
 import { turrets } from '../../renderer/assets_data/turrets';
+import { SPRITE_SCALE, unitArtScale } from '../../renderer/assets_data/shared';
 
 /** Page-side half of docs_render: draws 3D model renders and flattened 2D sprites for the docs site. */
 
@@ -37,6 +38,7 @@ function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
         const mesh = new THREE.Mesh(p.shape.realize(TEAM), p.material === 'glow' ? glow : lit);
         mesh.castShadow = p.material === 'lit';
         mesh.receiveShadow = p.material === 'lit';
+        if (p.pivot) mesh.position.set(...p.pivot);
         group.add(mesh);
     }
     group.rotation.y = YAW;
@@ -106,8 +108,13 @@ async function render2d(key: string): Promise<string | null> {
     out.height = SIZE;
     const ctx = out.getContext('2d');
     if (!ctx) return null;
-    ctx.drawImage(await loadSvg(svgs[key]), 0, 0, SIZE, SIZE);
-    if (svgs[key + '_turret']) ctx.drawImage(await loadSvg(svgs[key + '_turret']), 0, 0, SIZE, SIZE);
+    const layers = svgs[key + '_turret'] ? [key, key + '_turret'] : [key];
+    const maxScale = unitArtScale(key);
+    for (const layer of layers) {
+        const size = SIZE * (SPRITE_SCALE[layer] ?? 1) / maxScale;
+        const offset = (SIZE - size) / 2;
+        ctx.drawImage(await loadSvg(svgs[layer]), offset, offset, size, size);
+    }
     return out.toDataURL('image/png');
 }
 

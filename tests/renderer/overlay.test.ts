@@ -2,12 +2,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 
 vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn(() => 'blob:mock-url') });
 
-import { Renderer, getOwnerRelation, hpBarColor, statusBarWidth, extendsBuildRange } from '../../src/renderer/index';
+import { Renderer, getOwnerRelation, hpBarColor, statusBarWidth, extendsBuildRange, spriteHeading } from '../../src/renderer/index';
 import { rasterBucket, getAssetBitmap, initGraphics } from '../../src/renderer/assets';
 import { INITIAL_STATE } from '../../src/engine/reducer';
 import { createPlayerState } from '../../src/engine/reducers/helpers';
-import { createTestBuilding, createTestCombatUnit } from '../../src/engine/test-utils';
-import { type GameState } from '../../src/engine/types';
+import { createTestBuilding, createTestCombatUnit, createTestHarrier } from '../../src/engine/test-utils';
+import { type GameState, Vector } from '../../src/engine/types';
 
 function stateWithTeams(): GameState {
     return {
@@ -74,6 +74,21 @@ describe('sprite raster cache', () => {
         initGraphics();
         expect(getAssetBitmap('conyard', 0, 90, 90, 1)).toBeNull();
         expect(getAssetBitmap('no_such_asset', 0, 90, 90, 1)).toBeNull();
+    });
+});
+
+describe('sprite heading', () => {
+    it('turns stationary infantry toward their target while leaving tank hulls independent', () => {
+        const pose = { rotation: 1, turretAngle: -2, targetId: 'target' };
+        const soldier = createTestCombatUnit({ ...pose, key: 'rifle' });
+        expect(spriteHeading(soldier)).toBe(-2);
+        expect(spriteHeading({ ...soldier, movement: { ...soldier.movement, currentSpeed: 1 } })).toBe(1);
+        expect(spriteHeading(createTestCombatUnit({ ...pose, key: 'heavy' }))).toBe(1);
+    });
+
+    it('uses the last flight direction when the simulation has cleared velocity', () => {
+        const jet = createTestHarrier({ state: 'flying' });
+        expect(spriteHeading({ ...jet, movement: { ...jet.movement, lastVel: new Vector(0, -3) } })).toBe(-Math.PI / 2);
     });
 });
 

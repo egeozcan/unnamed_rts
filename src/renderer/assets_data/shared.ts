@@ -46,7 +46,44 @@ export const SHARED_DEFS = `
     </defs>
 `;
 
-export const TREADS_H = `
-    <rect x="2" y="4" width="96" height="20" fill="url(#treadsPat)" rx="2" stroke="#000" stroke-width="1"/>
-    <rect x="2" y="76" width="96" height="20" fill="url(#treadsPat)" rx="2" stroke="#000" stroke-width="1"/>
-`;
+// Extra transparent space for overhanging equipment. Both renderers of the sprites (game and
+// encyclopedia) scale by the same amount, so the hull and rotation centre stay put.
+export const SPRITE_SCALE: Readonly<Record<string, number>> = {
+    sniper: 1.9,
+    heli: 1.45,
+    artillery_turret: 1.9,
+    light_turret: 1.35,
+    heavy_turret: 1.45,
+    mammoth_turret: 1.4,
+};
+
+export function panel(path: string, color = 'COL_PRIMARY'): string {
+    return `<path d="${path}" fill="${color}"/><path d="${path}" fill="url(#shade)" stroke="none"/>`;
+}
+
+/** Largest layer, including the overhang when it rotates north. Keep bars steady during turns. */
+export function unitArtScale(key: string): number {
+    return Math.max(SPRITE_SCALE[key] ?? 1, SPRITE_SCALE[key + '_turret'] ?? 1);
+}
+
+/** Vector originals are rasterised once per size and team. All units face +X, centred on (50,50). */
+export function unitSprite(content: string, scale = 1): string {
+    const size = 100 * scale;
+    const min = (100 - size) / 2;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${min} ${min} ${size} ${size}">
+        <defs>
+            <linearGradient id="glass" x2="0" y2="100%">
+                <stop stop-color="#d5faff"/><stop offset=".46" stop-color="#80bed8"/>
+                <stop offset=".5" stop-color="#477999"/><stop offset="1" stop-color="#284661"/>
+            </linearGradient>
+            <linearGradient id="steel" x2="0" y2="100%">
+                <stop stop-color="#bac3c8"/><stop offset=".55" stop-color="#798490"/><stop offset="1" stop-color="#414953"/>
+            </linearGradient>
+            <linearGradient id="shade" x2="0" y2="100%">
+                <stop stop-color="#fff" stop-opacity=".32"/><stop offset=".4" stop-opacity="0"/>
+                <stop offset="1" stop-opacity=".42"/>
+            </linearGradient>
+        </defs>
+        <g stroke="#13191e" stroke-width="2" stroke-linejoin="round">${content}</g>
+    </svg>`;
+}
