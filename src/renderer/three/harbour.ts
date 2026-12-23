@@ -452,9 +452,10 @@ function samSite(): ModelDef {
     for (let i = 0; i < 6; i++) {
         const a = i / 6 * Math.PI * 2;
         const petal = (r: number, y: number, side: number): Vec3 => [Math.cos(a) * r - Math.sin(a) * side, y, Math.sin(a) * r + Math.cos(a) * side];
-        const rows: [number, number, number][] = [[7, 2.6, 4], [11.4, 2.4, 5.8], [15.2, 2.2, 4.8], [17.6, 2.2, 0.8]];
+        const rows: [number, number, number][] = [[7, 3, 4], [11.4, 3.4, 5.8], [15.2, 4.6, 4.8], [17.6, 6, 0.8]];
         s.ribbon(rows.map(([r, y, half]) => petal(r, y, -half)), rows.map(([r, y]) => petal(r, y - 0.8, 0)), ivory);
         s.ribbon(rows.map(([r, y]) => petal(r, y - 0.8, 0)), rows.map(([r, y, half]) => petal(r, y, half)), ivory);
+        for (let j = 0; j < 3; j++) limb(s, petal(rows[j][0], rows[j][1] - 0.5, 0), petal(rows[j + 1][0], rows[j + 1][1] - 0.5, 0), 0.7, 0.6, brass);
     }
     s.cyl(0, 0, 9.4, 12.6, 0, 3.6, ivory, 18);
     s.cyl(0, 0, 12.8, 13.4, 0, 1.4, slate, 18);
@@ -472,7 +473,7 @@ function samSite(): ModelDef {
         const on = (d: number): Vec3 => [-4 + cos * d * Math.cos(yaw), 4.6 + sin * d, z + cos * d * Math.sin(yaw)];
         t.rod(...on(-1), 2.3, 3.4, slate, { pitch, yaw, segments: 10 }).rod(...on(2), 2.5, 1.2, brass, { pitch, yaw, segments: 10 });
         missiles.push(new Shape().rod(...on(3), 1.9, 7.4, keel, { pitch, yaw, segments: 10 })
-            .rod(...on(8), 2, 1, brass, { pitch, yaw, segments: 10 }).rod(...on(10.4), 2.3, 5, ember, { pitch, yaw, segments: 8, endRadius: 0.1 }));
+            .rod(...on(8), 2, 1, brass, { pitch, yaw, segments: 10 }).rod(...on(9), 1.95, 1.6, sea, { pitch, yaw, segments: 8 }).rod(...on(10.4), 2.4, 5, brass, { pitch, yaw, segments: 8, endRadius: 0.1 }));
         tips.push(on(15.2));
     }
     return {
@@ -497,7 +498,8 @@ function pillbox(): ModelDef {
     s.cyl(0, 0, 14.4, 14.4, 6.2, 0.9, brass, 24);
     petalDome(s, 0, 0, 6.8, 13.4, 3.6, 12, 'team', 0);
     s.cyl(0, 0, 5.4, 6, 9.4, 1, brass, 16);
-    const pivot: Vec3 = [0, 10.2, 0];
+    // The gun is most of what there is: this is a weapon, not a chapel
+    const pivot: Vec3 = [0, 10.2, 0], size = 1.34;
     const t = new Shape();
     t.sphere(-0.6, 0.6, 0, 4.4, ivory, [1.15, 0.8, 1], 12);
     t.sphere(1.6, 2, 0, 2.4, sea, [1.1, 0.9, 1], 10);
@@ -508,8 +510,8 @@ function pillbox(): ModelDef {
     barrel.rod(9.8, 1.4, 0, 1.2, 2.6, sea, { segments: 8 });
     barrel.rod(12.2, 1.4, 0, 1.6, 2.4, brass, { segments: 8, endRadius: 0.2 });
     return {
-        parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.8 })],
-        muzzles: turretMuzzles(pivot, [[14.6, 1.4, 0]]),
+        parts: [part(s), part(t.scale(size), 'turret', 'lit', pivot), part(barrel.scale(size), 'turret', 'lit', pivot, undefined, { recoil: 0.8 })],
+        muzzles: turretMuzzles(pivot, [[14.6 * size, 1.4 * size, 0]]),
     };
 }
 

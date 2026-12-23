@@ -34,7 +34,7 @@ export function tracks(s: Shape, length: number, width: number, trackWidth: numb
                 [front - inset * 0.5, height], [rear + inset * 0.4, height],
             ], z - trackWidth / 2, trackWidth, C.track);
             for (const x of split ? [-0.42, 0.42] : [-0.66, -0.22, 0.22, 0.66]) {
-                s.hub(centre + x * half, height * 0.42, side * (width / 2 + 0.04), Math.min(height * 0.36, half * 0.2 + 0.6), C.steelDark);
+                s.hub(centre + x * half, height * 0.42, side * (width / 2 + 0.04), Math.min(height * 0.38, half * 0.2 + 0.7), C.armor);
             }
         }
     }
@@ -45,7 +45,7 @@ export function wheels(s: Shape, xs: number[], width: number, radius: number, wh
         for (const side of [-1, 1]) {
             const zInner = side > 0 ? width / 2 - wheelWidth : -width / 2;
             s.rod(x, radius, zInner, radius, wheelWidth, C.track, { yaw: Math.PI / 2, segments: 12 });
-            s.hub(x, radius, side * (width / 2 + 0.04), radius * 0.58, C.steel);
+            s.hub(x, radius, side * (width / 2 + 0.04), radius * 0.62, C.armorLight);
         }
     }
 }

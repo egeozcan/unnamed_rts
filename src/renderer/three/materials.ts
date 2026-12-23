@@ -77,8 +77,8 @@ vSurface = floor( packedSurface / 8.0 );
 #ifdef TEAM_INSTANCED
 vColor.rgb += ${TEAM_MIX_ATTRIBUTE} * ${TEAM_ATTRIBUTE};
 // Trim and lights in the owner's own hue would vanish into the paint. Warm ones turn white, cold ones the
-// orange of a ship's lamp. Ore stays gold, and water stays water
-if ( ${TEAM_MIX_ATTRIBUTE} == 0.0 && vSurface != ${Surface.Crystal}.0 && vSurface != ${Surface.Water}.0 ) {
+// orange of a ship's lamp. Ore stays gold, coals stay hot and water stays water
+if ( ${TEAM_MIX_ATTRIBUTE} == 0.0 && vSurface != ${Surface.Crystal}.0 && vSurface != ${Surface.Water}.0 && vSurface != ${Surface.Flame}.0 ) {
     float vivid = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
     float alike = dot( normalize( color.rgb + 0.001 ), normalize( ${TEAM_ATTRIBUTE} + 0.001 ) );
     float clash = smoothstep( 0.955, 0.985, alike ) * smoothstep( 0.25, 0.45, vivid );
@@ -244,7 +244,7 @@ if ( isRubber ) {
     float link = abs( fract( links ) - 0.5 ) * 2.0;
     float sharp = max( fwidth( links ), 1e-4 );
     float visible = 1.0 - smoothstep( 0.35, 0.8, sharp );
-    diffuseColor.rgb *= mix( 1.0, mix( 0.55, 1.75, smoothstep( 0.3, 0.5, link ) ), visible );
+    diffuseColor.rgb *= mix( 1.0, mix( 0.5, 2.0, smoothstep( 0.3, 0.5, link ) ), visible );
 }
 
 // Bevel: a rounded, worn band along the solid's real corners. Never thinner than a pixel, but fainter then
@@ -280,12 +280,14 @@ grounded *= sky;
 if ( isLamp ) grounded = 1.0;
 // Road dust, thickest on the running gear
 float dust = ( 1.0 - smoothstep( 0.0, uGrounding * 0.9, vGroundY - vLift ) ) * uGrime * ( 0.35 + blotch );
-if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.14, 0.085 ), min( 0.62, dust * 0.85 ) );
+// Yards are swept
+if ( isStone ) dust *= 1.0 - 0.65 * smoothstep( 0.6, 0.9, vSurfNormal.y );
+if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.rgb, isRubber ? vec3( 0.34, 0.28, 0.2 ) : vec3( 0.25, 0.2, 0.135 ), min( 0.62, dust * 0.85 ) );
 diffuseColor.rgb *= grounded;
 `;
 
 const FRAGMENT_ROUGHNESS = /* glsl */ `
-float roughnessFactor = isPaint ? uPaintRoughness : isMetal ? 0.24 : isPlate ? 0.6 : isGlass ? 0.08 : isWater ? 0.16 : isEnamel ? 0.36 : isCrystal ? 0.2 : isLacquer ? 0.13 : isStone ? 0.92 : isCloth ? 1.0 : 0.96;
+float roughnessFactor = isPaint ? uPaintRoughness : isMetal ? 0.24 : isPlate ? 0.6 : isGlass ? 0.08 : isWater ? 0.16 : isEnamel ? 0.36 : isCrystal ? 0.2 : isLacquer ? 0.13 : isLamp ? 0.1 : isStone ? 0.92 : isCloth ? 1.0 : 0.96;
 roughnessFactor = clamp( roughnessFactor + ( 0.5 - detail.a ) * 0.3 * detailAmount + vBurnt * 0.5, 0.06, 1.0 );
 // A glossy bevel only a pixel wide would glitter: the thinner it is on screen, the duller it gets
 roughnessFactor = mix( roughnessFactor, max( roughnessFactor, 0.62 ), bevel * smoothstep( 0.7, 1.6, bevelWidth / uBevel ) );
@@ -315,14 +317,17 @@ const FRAGMENT_REFLECTION = /* glsl */ `
     worldBounce = normalize( worldBounce + vec3( vSurf.x, vSurf.y, vSurf.z ) * 0.012 );
     float fresnel = pow( 1.0 - clamp( normal.z, 0.0, 1.0 ), 4.0 );
     float gloss = 1.0 - roughnessFactor;
-    vec3 tint = isRubber || isCloth || isStone ? vec3( 0.008 ) : isGlass ? vec3( 0.12, 0.2, 0.3 ) : isLacquer ? vec3( 0.1 ) : mix( vec3( 0.045 ), diffuseColor.rgb, metalnessFactor );
+    vec3 tint = isRubber || isCloth || isStone ? vec3( 0.008 ) : isGlass ? vec3( 0.12, 0.2, 0.3 ) : isLacquer ? vec3( 0.1 ) : isLamp ? vec3( isFlame ? 0.0 : 0.05 ) : mix( vec3( 0.045 ), diffuseColor.rgb, metalnessFactor );
     vec3 mirrored = skyLight( worldBounce, roughnessFactor );
     // Lamps ignore the sun and burn hottest where they face the viewer
     if ( isLamp ) {
         // Lit from within: a deep saturated rim, a bright heart, and a glint on the glass over it
-        float heart = min( smoothstep( 0.3, 0.98, normal.z ), smoothstep( -0.4, 3.0, min( edgeDistance, 4.0 ) ) );
+        float depth = min( edgeDistance, 4.0 );
+        // Light swims inside the glass, as in deep water
+        float swirl = sin( vSurf.x * 1.1 + sin( vSurf.z * 0.9 + vSurf.y ) * 1.4 ) * sin( vSurf.z * 1.0 - vSurf.y * 1.2 );
+        float heart = clamp( smoothstep( -0.5, 3.2, depth ) * mix( 0.45, 1.0, smoothstep( 0.3, 0.98, normal.z ) ) + swirl * 0.12, 0.0, 1.0 );
         vec3 deep = diffuseColor.rgb * mix( diffuseColor.rgb, vec3( 1.0 ), 0.25 ) * 0.6;
-        vec3 ember = mix( deep, diffuseColor.rgb * 1.08, smoothstep( 0.0, 0.7, heart ) ) + vec3( 0.42 ) * pow( heart, 4.0 );
+        vec3 ember = mix( deep, diffuseColor.rgb * 1.1, smoothstep( 0.0, 0.7, heart ) ) + ( diffuseColor.rgb * 0.5 + 0.12 ) * pow( heart, 4.0 );
         float glint = smoothstep( 0.955, 0.975, dot( normal, normalize( vec3( -0.42, 0.5, 0.76 ) ) ) );
         outgoingLight = mix( outgoingLight, mix( ember, vec3( 1.0 ), glint * 0.65 ), 1.0 - vBurnt );
     }
@@ -331,7 +336,7 @@ const FRAGMENT_REFLECTION = /* glsl */ `
         float tongue = texture2D( uDetail, vec2( vSurf.x + vSurf.z, vSurf.y * 0.5 ) * 0.075 ).a;
         float heat = clamp( normal.z * 1.25 - 0.15 + ( tongue - 0.5 ) * 1.1, 0.0, 1.0 );
         if ( heat < 0.22 ) discard;
-        outgoingLight = mix( mix( vec3( 0.85, 0.12, 0.01 ), diffuseColor.rgb * 1.15, smoothstep( 0.1, 0.45, heat ) ), vec3( 1.0, 0.8, 0.36 ), smoothstep( 0.55, 1.0, heat ) );
+        outgoingLight = mix( mix( vec3( 0.85, 0.12, 0.01 ), diffuseColor.rgb * 1.15, smoothstep( 0.1, 0.45, heat ) ), vec3( 1.0, 0.66, 0.2 ), smoothstep( 0.6, 1.0, heat ) );
     }
     // Sunlit faces lean warm, the ones turned away take on the blue of the sky
     if ( ! isLamp ) {

@@ -185,8 +185,8 @@ export function makeGroundMaterial({ turf, earth }: GroundTextures): THREE.MeshL
             // The turf stands a little proud: its edge catches the sun on one side and throws a shadow on the other
             ground *= 1.0 - 0.42 * max( cover - coverSun, 0.0 ) + 0.4 * max( coverSun - cover, 0.0 );
             // Rolling ground, lit from the same side
-            float slope = ( form.x - formSun.x ) * 1.5 + ( form.y - formSun.y ) * 2.6;
-            ground *= 1.0 + clamp( slope, -0.24, 0.24 );
+            float slope = ( form.x - formSun.x ) * 1.8 + ( form.y - formSun.y ) * 4.2;
+            ground *= 1.0 + clamp( slope, -0.3, 0.32 );
             diffuseColor.rgb *= ground;`);
     };
     return material;
@@ -286,10 +286,10 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
     return [
         decals(40, 18, makeRutTexture(), ruts),
         decals(44, 44, makeCraterTexture(), craters),
-        strew(shrubGeometry(), shrubs, [0x3f4c26, 0x68713a]),
+        strew(shrubGeometry(), shrubs, [0x55622f, 0x7f8644]),
         strew(new THREE.IcosahedronGeometry(5, 0).scale(1.25, 0.34, 0.95), slabs, [0x655e54, 0x90867a]),
         strew(tuftGeometry(), tufts, [0x5f6b34, 0x8f8f4c]),
-        strew(tuftGeometry().scale(1.35, 0.6, 1.35), scrub, [0x34421f, 0x55642f]),
+        strew(tuftGeometry().scale(1.35, 0.6, 1.35), scrub, [0x465428, 0x66743a]),
         strew(new THREE.IcosahedronGeometry(1.5, 0).scale(1.2, 0.62, 0.9), stones, [0x6f685c, 0x9c9180]),
     ];
 }
@@ -360,13 +360,13 @@ function makeCraterTexture(): THREE.Texture {
     });
 }
 
-/** A low, broad-leaved bush: three whorls of leaves, the inner ones steeper. */
+/** A low, round-leaved bush: three whorls of small leaves, the inner ones steeper. */
 function shrubGeometry(): THREE.BufferGeometry {
     const positions: number[] = [], normals: number[] = [];
-    for (let i = 0; i < 42; i++) {
-        const whorl = i % 3, angle = i * 2.4, reach = 5.6 - whorl * 1.3 + hash2(i, 3), height = 0.1 + whorl * 0.35;
-        const dx = Math.cos(angle), dz = Math.sin(angle), at = reach * 0.55, half = 0.62;
-        const root = [dx * 0.4, 0.2, dz * 0.4], tip = [dx * reach, height * 0.5, dz * reach];
+    for (let i = 0; i < 66; i++) {
+        const whorl = i % 3, angle = i * 2.4, reach = 5 - whorl * 1.35 + hash2(i, 3), height = 0.1 + whorl * 0.35;
+        const dx = Math.cos(angle), dz = Math.sin(angle), at = reach * 0.72, half = 0.68;
+        const root = [dx * reach * 0.42, 0.2 + whorl * 0.25, dz * reach * 0.42], tip = [dx * reach, height * 0.5, dz * reach];
         const left = [dx * at - dz * half, height + 0.4, dz * at + dx * half], right = [dx * at + dz * half, height + 0.4, dz * at - dx * half];
         positions.push(...root, ...left, ...tip, ...root, ...tip, ...right);
         // Each leaf is folded along its midrib: one half faces the sun, the other does not

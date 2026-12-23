@@ -2,7 +2,7 @@ import { Surface, surface } from './surfaces.js';
 
 /** Shared palette. The surface decides the finish (gloss, metalness, wear) each colour gets in the shader. */
 export const C = {
-    track: surface(0x3f4246, Surface.Rubber),
+    track: surface(0x4a4b4c, Surface.Rubber),
     trackTop: surface(0x595d62, Surface.Metal),
     steel: surface(0x9aa0a8, Surface.Metal),
     steelDark: surface(0x62676f, Surface.Metal),
@@ -10,11 +10,11 @@ export const C = {
     black: surface(0x16181b, Surface.Rubber),
     /** Vanguard field armour: the bare, unmarked plate every Vanguard machine and trooper shares. */
     armor: surface(0x939a9d, Surface.Plate),
-    armorDark: surface(0x5e666e, Surface.Plate),
+    armorDark: surface(0x687079, Surface.Plate),
     armorLight: surface(0xbcc1c2, Surface.Plate),
-    concrete: surface(0xb2ae9e, Surface.Stone),
-    concreteDark: surface(0x8a8678, Surface.Stone),
-    slab: surface(0x7f7c70, Surface.Stone),
+    concrete: surface(0xb6b4a8, Surface.Stone),
+    concreteDark: surface(0x85857f, Surface.Stone),
+    slab: surface(0x898b8b, Surface.Stone),
     tarmac: surface(0x44474c, Surface.Stone),
     tarmacLight: surface(0x5f6369, Surface.Stone),
     glass: surface(0x1d4460, Surface.Glass),

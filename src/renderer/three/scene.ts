@@ -326,7 +326,7 @@ export class Scene3D {
     private readonly scene = new THREE.Scene();
     private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAMERA_DISTANCE * 2);
     private readonly sun = new THREE.DirectionalLight(0xfff0d8, 3.9);
-    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x54523c, 0.72);
+    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x54523c, 0.82);
 
     /** Fills the shade on the faces the camera sees. Casts no shadow. */
     private readonly fill = new THREE.DirectionalLight(0xb8ceff, 0.55);

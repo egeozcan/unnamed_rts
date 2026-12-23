@@ -1,6 +1,6 @@
 import type { ModelDef } from './models.js';
 import { C } from './palette.js';
-import { at, oreLoad, part, slab, turretMuzzles, type Vec3 } from './parts.js';
+import { at, limb, oreLoad, part, slab, turretMuzzles, type Vec3 } from './parts.js';
 import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS } from './projection.js';
 import { CURVED_CREASE, type Paint, Shape } from './shape.js';
 
@@ -303,6 +303,16 @@ function techCenter(w: number, h: number): ModelDef {
     lab(12.6, 18, 2.4, 11, 'team');
     s.loft(oct(26.2, 11.8).map(([x, z]) => [x - 7, z + 6] as const), 8, 1.8, oct(25.7, 11.6).map(([x, z]) => [x - 7, z + 6] as const), C.lamp);
     for (const [x, z] of [[-24, 6], [10, 6], [-7, -11], [-7, 23]]) s.box(x, z, 5, 5, 18, 1.6, C.armor);
+    // Mullions, buttresses at the corners, and radial ducts with cooling units across the roof
+    const ring = oct(26.4, 11.9);
+    ring.forEach(([ax, az], i) => {
+        const [bx, bz] = ring[(i + 1) % 8], facing = Math.atan2(bz - az, bx - ax);
+        for (const t of [0.25, 0.5, 0.75]) s.box(-7 + ax + (bx - ax) * t, 6 + az + (bz - az) * t, 1.6, 1.2, 7.6, 2.6, C.armorDark, facing);
+        const turn = Math.atan2(az, ax);
+        s.obox(-7 + ax * 1.02, 8.4, 6 + az * 1.02, 3, 12.4, 3.4, C.armorLight, 0.12, turn);
+        s.box(-7 + ax * 0.58, 6 + az * 0.58, 8.6, 1.6, 18, 1, C.steelDark, turn);
+    });
+    for (const [x, z] of [[-20.4, -7.4], [6.4, -7.4], [-20.4, 19.4], [6.4, 19.4]]) fan(s, x, z, 18, 5);
     s.box(-7, 32.4, 10, 1.6, 2, 9, C.gunmetal);
     s.box(-7, 33, 7, 0.8, 3, 6, C.lamp);
     // Plasma column in a cage of four pylons
@@ -353,6 +363,14 @@ function airforceCommand(w: number, h: number): ModelDef {
         s.box(slot.x, slot.y, 1.3, 4, deck + 0.7, 0.12, C.white);
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.box(slot.x + sx * 9, slot.y + sz * 8, 0.9, 0.9, deck, 0.6, C.lamp);
     }
+    // Lead-in lines from the taxiway, blast screens between the rows, ground crew's clutter and a hazard kerb
+    for (const slot of AIRBASE_SLOT_OFFSETS) if (slot.y > 0) s.box(slot.x, (slot.y + 9 + 23) / 2, 1.2, Math.max(1, 14 - slot.y), deck, 0.14, C.hazard);
+    for (const x of [-16.5, 13.5]) {
+        s.obox(x, deck + 2.2, -1, 1, 5, 16, C.armorLight, 0.35).box(x + 1.6, -1, 3, 15, deck, 1, C.armorDark);
+        s.box(x, 14, 4, 6, deck, 2.4, C.hazard).box(x, 12.6, 3.4, 2.6, deck + 2.4, 1.6, C.glass);
+        crate(s, x - 1, -15, deck, 4, C.olive, 0.3);
+    }
+    for (let i = -7; i <= 7; i++) s.box(i * 6.2, h / 2 - 2.2, 3, 2.5, deck + 1.2, 0.12, C.hazard, 0.5);
     // Taxiway
     s.box(-2, 28, 90, 10, deck, 0.12, C.tarmacLight);
     for (let x = -42; x <= 38; x += 10) s.box(x, 28, 6, 1.1, deck + 0.12, 0.1, C.white);
@@ -405,8 +423,8 @@ function airforceCommand(w: number, h: number): ModelDef {
 function serviceDepot(w: number, h: number): ModelDef {
     const s = new Shape();
     // Cross-shaped drive-on ramps
-    s.box(0, 0, w - 2, 42, 0, 2.6, C.slab);
-    s.box(0, 0, 42, h - 2, 0, 2.6, C.slab);
+    s.box(0, 0, w - 2, 42, 0, 2.6, C.concrete);
+    s.box(0, 0, 42, h - 2, 0, 2.6, C.concrete);
     for (const side of [-1, 1]) {
         for (let i = 0; i < 6; i++) {
             s.box(-17.5 + i * 7, side * (h / 2 - 4), 4.4, 2.2, 2.6, 0.2, C.hazard, 0.5);
@@ -436,8 +454,10 @@ function serviceDepot(w: number, h: number): ModelDef {
     // Workshop clutter in the elbows of the cross, clear of the lanes
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         s.box(sx * 38, sz * 27.4, 13, 10, 0, 2.2, C.concreteDark).box(sx * 27.4, sz * 38, 10, 13, 0, 2.2, C.concreteDark);
-        s.box(sx * 38, sz * 27.4, 11, 7.6, 2.2, 6, C.armor).box(sx * 38, sz * 27.4, 11.8, 8.4, 8.2, 1.2, 'team');
-        s.box(sx * 38, sz * 27.4, 6, 3.6, 9.4, 1, C.steelDark);
+        block(s, sx * 38, sz * 28, 13, 9.6, 2, 9, 'team');
+        fan(s, sx * 40, sz * 28, 11.2, 5);
+        if (sz < 0) rollerDoor(s, sx * 38, sz * 28 + 5, 2, 6, 5.6);
+        else for (const dx of [-3, 0, 3]) s.box(sx * 38 + dx, sz * 28 + 5, 1.8, 0.5, 4.4, 2, C.lamp);
         if (sx * sz > 0) for (const [x, z] of [[25.4, 34.6], [29.8, 36.6], [26, 40]]) for (const y of [2.2, 4.2]) s.cyl(sx * x, sz * z, 2.4, 2.4, y, 1.8, C.track, 12).cyl(sx * x, sz * z, 1.2, 1.2, y + 1.8, 0.1, C.black, 8);
         else for (const [x, z, paint] of [[25.4, 34.6, C.fuel], [29.6, 35.4, C.fuel], [27, 40.4, C.hazard]] as const) s.cyl(sx * x, sz * z, 2, 2, 2.2, 5, paint, 10).cyl(sx * x, sz * z, 2.1, 2.1, 4.2, 0.8, C.gunmetal, 10);
     }
@@ -593,36 +613,40 @@ function pillbox(): ModelDef {
 }
 
 function obelisk(): ModelDef {
-    // Built toward the south of its footprint so the tall needle's on-screen lift stays over the
+    // Built toward the south of its footprint so the tall mast's on-screen lift stays over the
     // footprint (and therefore under the cursor when you click it)
-    const z = 12, needle = z - 2;
+    const z = 12, mast = z - 2;
     const s = new Shape();
-    s.taper(0, z, 38, 35, 34, 31, 0, 2.6, C.concreteDark);
-    for (const side of [-1, 1]) s.box(side * 16.4, z, 1.4, 28, 2.6, 0.5, C.hazard);
-    s.taper(0, z, 27, 27, 19, 19, 2.6, 8, C.armorDark);
-    s.taper(0, z, 20.4, 20.4, 18, 18, 10.6, 1.8, 'team');
-    roofMark(s, 0, z + 14.6, 2.6, 0.7);
-    // Four claws gripping the foot of the monolith
+    s.taper(0, z, 38, 35, 35, 32, 0, 2.6, C.slab);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        s.taper(sx * 12, z + sz * 11, 7.4, 7.4, 4, 4, 2.6, 13, C.armor, -sx * 2.4);
-        s.box(sx * 9.6, z + sz * 11, 4.6, 4.6, 15.2, 1.6, 'team');
-        s.box(sx * 9.6, z + sz * 11, 2.2, 2.2, 16.8, 0.9, C.energyRed);
+        s.box(sx * 14.6, z + sz * 14.8, 5, 1, 2.6, 0.15, C.hazard).box(sx * 16.6, z + sz * 12.8, 1, 5, 2.6, 0.15, C.hazard);
     }
-    // A pylon of poured concrete between two armoured rails
-    s.taper(0, needle, 15, 11, 7.6, 6, 11, 36, C.concrete);
-    for (const side of [-1, 1]) s.taper(side * 5.9, needle, 3.6, 11.8, 2, 6.6, 11, 36, 'team', -side * 3);
-    // Collars in the yards' own hazard yellow, and three capacitors glowing between them
-    for (const [y, k] of [[18, 0.9], [27, 0.78], [36, 0.65]]) {
-        s.box(0, needle, 16.4 * k, 12.6 * k, y, 2, C.armorDark).box(0, needle + 6.3 * k, 9 * k, 0.8, y + 0.4, 1.2, C.hazard);
-        s.box(0, needle + 5.7 * k, 4.4 * k, 1.6, y + 3.2, 4, C.energyRed);
-    }
-    // Horned crown around the crystal
-    s.taper(0, needle, 9, 7.4, 11, 9, 46, 3, C.armor);
+    // Transformer house, with two finned coolers against its flanks
+    block(s, 0, z, 21, 20, 2.6, 9, C.armorDark);
     for (const side of [-1, 1]) {
-        s.taper(side * 5, needle, 2.6, 6, 1.2, 3, 49, 6, C.armorDark, side * 1).taper(side * 5.9, needle, 1.3, 3.2, 0.5, 0.9, 55, 3, 'team', -side * 1.6);
+        s.box(side * 13.4, z, 4, 13, 2.6, 5.4, C.steelDark);
+        for (let i = 0; i < 4; i++) s.box(side * 13.4, z - 4.8 + i * 3.2, 5, 1.2, 3, 5.8, C.armorLight);
     }
-    s.gem(0, 53, needle, 3.8, C.energyRed, [0.85, 1.35, 0.85]);
-    return { parts: [part(s)], muzzles: [{ pos: [0, 56, needle], frame: 'body' }] };
+    rollerDoor(s, 0, z + 10.2, 2.6, 6, 5);
+    // Four-legged steel mast, cross-braced, around a stack of insulators
+    const leg = (sx: number, sz: number, t: number): Vec3 => [sx * (8.4 - 5 * t), 12 + 34 * t, mast + sz * (7.4 - 4.4 * t)];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) limb(s, leg(sx, sz, 0), leg(sx, sz, 1), 1.5, 1.1, 'team');
+    for (const [a, b] of [[0.04, 0.36], [0.36, 0.66], [0.66, 0.94]]) for (const side of [-1, 1]) {
+        limb(s, leg(-side, 1, a), leg(side, 1, b), 0.6, 0.6, C.hazard);
+        limb(s, leg(side, side, a), leg(side, -side, b), 0.6, 0.6, C.hazard);
+    }
+    s.cyl(0, mast, 2.2, 3.4, 12, 35, C.steelDark, 10);
+    for (let i = 0; i < 6; i++) s.cyl(0, mast, 3.4 - i * 0.2, 4.4 - i * 0.25, 15 + i * 5.2, 1.6, C.white, 12);
+    // Emitter: one great red lens in an armoured collar, like a searchlight on a pylon
+    s.box(0, mast, 11, 9.6, 45.4, 2, C.armorDark);
+    s.cyl(0, mast, 6.6, 5.4, 47.4, 3.4, 'team', 12);
+    s.cyl(0, mast, 6.9, 6.9, 50.4, 1, C.armorLight, 12);
+    s.dome(0, mast, 51.2, 5, C.energyRed, 1.15, 12);
+    for (let i = 0; i < 4; i++) {
+        const a = (i + 0.5) * Math.PI / 2;
+        limb(s, [Math.cos(a) * 6.3, 51, mast + Math.sin(a) * 6.3], [Math.cos(a) * 2.2, 57.6, mast + Math.sin(a) * 2.2], 0.9, 0.6, C.armorLight);
+    }
+    return { parts: [part(s)], muzzles: [{ pos: [0, 56, mast], frame: 'body' }] };
 }
 
 function inductionRigDeployed(): ModelDef {
