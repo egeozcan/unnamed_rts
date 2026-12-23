@@ -185,6 +185,8 @@ bool isLacquer = abs( vSurface - ${Surface.Lacquer}.0 ) < 0.5;
 bool isLamp = abs( vSurface - ${Surface.Lamp}.0 ) < 0.5;
 bool isEnamel = abs( vSurface - ${Surface.Enamel}.0 ) < 0.5;
 bool isWater = abs( vSurface - ${Surface.Water}.0 ) < 0.5;
+bool isFlame = abs( vSurface - ${Surface.Flame}.0 ) < 0.5;
+if ( isFlame ) isLamp = true;
 bool isPlate = abs( vSurface - ${Surface.Plate}.0 ) < 0.5;
 
 // Project the detail texture along the face's dominant axis
@@ -250,7 +252,12 @@ float bevelWidth = max( uBevel, pixel * 2.0 );
 float bevel = 1.0 - smoothstep( 0.0, bevelWidth, edgeDistance );
 bevel *= min( 1.0, 0.35 + uBevel / bevelWidth * 0.65 );
 float wearAmount = isRubber || isCloth || isGlass || isLamp ? 0.12 : isLacquer ? 0.25 : isCrystal ? 0.3 : isEnamel ? 0.3 : isWater ? 0.0 : 1.0;
-float wear = bevel * uWear * wearAmount * ( 0.25 + 1.3 * smoothstep( 0.25, 0.75, detail.a * 0.6 + blotch * 0.4 ) );
+float wear = bevel * uWear * wearAmount * ( 0.12 + 1.5 * smoothstep( 0.4, 0.66, detail.a * 0.35 + blotch * 0.65 ) );
+// Rain has drawn the dirt down the walls
+if ( isPaint || isPlate || isStone ) {
+    float streak = texture2D( uDetail, vec2( ( detailUv.x + detailUv.y * 0.03 ) / uTile * 2.3, vSurf.y / uTile * 0.12 + 0.3 ) ).a;
+    diffuseColor.rgb *= 1.0 - 0.34 * uGrime * smoothstep( 0.5, 0.72, streak ) * ( 1.0 - smoothstep( 0.2, 0.5, facing.y ) );
+}
 // Paint chips off along the corners, down to bare metal
 if ( isPaint ) {
     float band = 1.0 - smoothstep( 0.0, uBevel * 4.5, edgeDistance );
@@ -309,6 +316,18 @@ const FRAGMENT_REFLECTION = /* glsl */ `
     vec3 mirrored = skyLight( worldBounce, roughnessFactor );
     // Lamps ignore the sun and burn hottest where they face the viewer
     if ( isLamp ) outgoingLight = mix( outgoingLight, diffuseColor.rgb * ( 0.62 + 0.45 * normal.z ) * mix( 0.6, 1.0, smoothstep( 0.0, 0.9, edgeDistance ) ) + vec3( 0.2 ) * smoothstep( 0.5, 2.4, min( edgeDistance, 3.0 ) ) * pow( max( normal.z, 0.0 ), 4.0 ), 1.0 - vBurnt );
+    if ( isFlame ) {
+        // Tongues lick out where the shape turns away from the viewer
+        float tongue = texture2D( uDetail, vec2( vSurf.x + vSurf.z, vSurf.y * 0.5 ) * 0.075 ).a;
+        float heat = clamp( normal.z * 1.25 - 0.15 + ( tongue - 0.5 ) * 1.1, 0.0, 1.0 );
+        if ( heat < 0.22 ) discard;
+        outgoingLight = mix( mix( vec3( 0.85, 0.12, 0.01 ), diffuseColor.rgb * 1.15, smoothstep( 0.1, 0.45, heat ) ), vec3( 1.0, 0.8, 0.36 ), smoothstep( 0.55, 1.0, heat ) );
+    }
+    // Sunlit faces lean warm, the ones turned away take on the blue of the sky
+    if ( ! isLamp ) {
+        float warmth = dot( ( vec4( normal, 0.0 ) * viewMatrix ).xyz, vec3( ${SUN_DIRECTION.toArray().map(v => v.toFixed(3)).join(', ')} ) );
+        outgoingLight *= mix( vec3( 0.74, 0.84, 1.06 ), vec3( 1.1, 1.05, 0.95 ), smoothstep( -0.1, 0.8, warmth ) );
+    }
     // Keep single-pixel glare from burning out
     if ( ! isLamp ) outgoingLight = min( outgoingLight, diffuseColor.rgb * 1.5 + 0.35 );
     outgoingLight += mirrored * ( tint * ( 0.35 + gloss ) + fresnel * ( 0.08 + 0.5 * gloss ) ) * grounded * ( 1.0 - vBurnt );

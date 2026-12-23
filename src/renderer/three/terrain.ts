@@ -8,7 +8,7 @@ const TURF_SIZE = 1024, EARTH_SIZE = 512;
 
 type Rgb = readonly [number, number, number];
 const GRASS_DARK: Rgb = [66, 74, 46], GRASS: Rgb = [83, 90, 55], GRASS_DRY: Rgb = [112, 107, 68];
-const SOIL: Rgb = [112, 94, 68], SOIL_DARK: Rgb = [84, 70, 52], GRAVEL: Rgb = [128, 116, 95];
+const SOIL: Rgb = [104, 86, 67], SOIL_DARK: Rgb = [74, 61, 49], GRAVEL: Rgb = [130, 120, 104];
 
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -23,7 +23,7 @@ function step(low: number, high: number, value: number): number {
  * The ground is two seamlessly tiling textures, turf and bare earth, blended in the shader by noise that does
  * not repeat within a map. Muted and fine-grained on purpose: units must stand out against it in any team
  * colour. The relief is lit into the textures from the sun's direction. Alpha holds the blending noise (turf)
- * and the height (earth), so soil settles between the tufts and pebbles stay on top.
+ * and the cracks of dried mud (earth), which only open up deep inside bare ground.
  */
 export interface GroundTextures {
     turf: THREE.Texture;
@@ -41,12 +41,28 @@ export function makeGroundTextures(): GroundTextures {
         const tone = fractalNoise(u, v, 16, 4), grain = fractalNoise(u, v, 64, 2);
         out.color = mix(mix(SOIL_DARK, SOIL, step(0, 0.62, tone)), GRAVEL, step(0.55, 0.9, grain) * 0.35);
         out.height = tone * 2.6 + grain * 1.6;
-        out.alpha = tone;
+        out.alpha = step(0.02, 0.1, crackDistance(u * MUD_CELLS, v * MUD_CELLS, MUD_CELLS) + (grain - 0.5) * 0.1);
     });
     const random = randomizer(20);
     for (let n = 0; n < 52000; n++) blade(turf, TURF_SIZE, random);
     for (let n = 0; n < 1500; n++) pebble(earth, EARTH_SIZE, random);
     return { turf: toTexture(turf, TURF_SIZE), earth: toTexture(earth, EARTH_SIZE) };
+}
+
+/** Plates of dried mud across one repeat of the earth texture. */
+const MUD_CELLS = 9;
+
+/** Distance to the nearest border between the plates of a Voronoi diagram that wraps after `cells`. */
+function crackDistance(x: number, y: number, cells: number): number {
+    let first = Infinity, second = Infinity;
+    for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+            const cx = Math.floor(x) + i, cy = Math.floor(y) + j, wx = (cx + cells) % cells, wy = (cy + cells) % cells;
+            const d = Math.hypot(cx + hash2(wx, wy + 40) - x, cy + hash2(wx + 40, wy) - y);
+            if (d < first) { second = first; first = d; } else if (d < second) second = d;
+        }
+    }
+    return second - first;
 }
 
 interface Spot {
@@ -130,24 +146,45 @@ export function makeGroundMaterial({ turf, earth }: GroundTextures): THREE.MeshL
     material.onBeforeCompile = shader => {
         shader.uniforms.uEarth = { value: earth };
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D uEarth;')
-            .replace('#include <map_fragment>', /* glsl */ `
+            .replace('#include <map_pars_fragment>', /* glsl */ `#include <map_pars_fragment>
+            uniform sampler2D uEarth;
             // Every layer is turned against the others, so no two repeats ever line up
-            vec2 turned = vec2( vMapUv.x * 0.8 + vMapUv.y * 0.6, vMapUv.y * 0.8 - vMapUv.x * 0.6 );
-            float fine = texture2D( map, turned * 0.49 ).a;
-            // Bending the coordinates hides the square lattice the noise is built on
-            vec2 bend = vec2( fine, texture2D( map, vMapUv * 0.33 + 0.4 ).a ) - 0.5;
-            float broad = texture2D( map, turned * 0.0254 + 0.21 + bend * 0.03 ).a, middle = texture2D( map, vMapUv.yx * 0.089 + 0.57 + bend * 0.07 ).a;
+            vec2 turnedUv( vec2 uv ) { return vec2( uv.x * 0.8 + uv.y * 0.6, uv.y * 0.8 - uv.x * 0.6 ); }
+            /** Noise at three scales: 40, 200 and 700 world units. */
+            vec3 landform( vec2 uv ) {
+                vec2 turned = turnedUv( uv );
+                float fine = texture2D( map, turned * 0.49 ).a;
+                // Bending the coordinates hides the square lattice the noise is built on
+                vec2 bend = vec2( fine, texture2D( map, uv * 0.33 + 0.4 ).a ) - 0.5;
+                return vec3( fine, texture2D( map, uv.yx * 0.089 + 0.57 + bend * 0.07 ).a, texture2D( map, turned * 0.0254 + 0.21 + bend * 0.03 ).a );
+            }
+            float bareness( vec3 form ) { return dot( form, vec3( 0.17, 0.4, 0.43 ) ); }`)
+            .replace('#include <map_fragment>', /* glsl */ `
+            vec2 turned = turnedUv( vMapUv ), sunward = vec2( -0.92, -0.39 );
+            vec3 form = landform( vMapUv ), formSun = landform( vMapUv + sunward * 0.012 );
+            float fine = form.x, middle = form.y, broad = form.z;
             vec4 turfNear = texture2D( map, vMapUv );
             vec3 turf = mix( turfNear.rgb, texture2D( map, turned * 0.61 + 0.4 ).rgb, 0.25 );
-            turf *= mix( vec3( 0.8, 0.88, 0.84 ), vec3( 1.26, 1.14, 0.92 ), smoothstep( 0.3, 0.7, middle * 0.6 + broad * 0.4 ) );
+            // Lush hollows and sun-dried rises
+            turf *= mix( vec3( 0.72, 0.84, 0.8 ), vec3( 1.26, 1.18, 0.98 ), smoothstep( 0.3, 0.7, middle * 0.55 + broad * 0.25 + fine * 0.2 ) );
             vec4 earth = texture2D( uEarth, vMapUv * ${(GROUND_TILE / EARTH_TILE).toFixed(1)} );
-            earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.25 ) * mix( 0.82, 1.18, fine ) * mix( 0.88, 1.12, middle );
-            float bare = broad * 0.45 + middle * 0.4 + fine * 0.15;
-            float cover = smoothstep( 0.548, 0.592, bare + ( fine - turfNear.a ) * 0.1 + ( turfNear.g - 0.09 ) * 0.25 );
-            // The turf ends in a low, shaded lip
-            float lip = smoothstep( 0.0, 0.35, cover ) * ( 1.0 - smoothstep( 0.35, 0.95, cover ) );
-            diffuseColor.rgb *= mix( turf, earth.rgb, cover ) * ( 1.0 - lip * 0.26 );`);
+            earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.2 ) * mix( 0.74, 1.24, fine ) * mix( 0.88, 1.12, middle );
+            float ragged = ( fine - turfNear.a ) * 0.1 + ( turfNear.g - 0.09 ) * 0.42;
+            float bare = bareness( form ) + ragged, bareSun = bareness( formSun ) + ragged;
+            float cover = smoothstep( 0.556, 0.582, bare ), coverSun = smoothstep( 0.556, 0.582, bareSun );
+            // Deep inside the bare ground the mud has dried out, paled and cracked
+            float parched = smoothstep( 0.61, 0.68, bare );
+            earth.rgb *= mix( 1.0, 1.14, parched ) * mix( 1.0, 0.5 + 0.5 * earth.a, parched );
+            // Damp soil and a fringe of dead grass where the turf gives out
+            earth.rgb *= mix( 0.72, 1.0, smoothstep( 0.565, 0.61, bare ) );
+            turf = mix( turf, turf * vec3( 1.22, 1.1, 0.92 ), smoothstep( 0.525, 0.556, bare ) * 0.7 );
+            vec3 ground = mix( turf, earth.rgb, cover );
+            // The turf stands a little proud: its edge catches the sun on one side and throws a shadow on the other
+            ground *= 1.0 - 0.42 * max( cover - coverSun, 0.0 ) + 0.4 * max( coverSun - cover, 0.0 );
+            // Rolling ground, lit from the same side
+            float slope = ( form.x - formSun.x ) * 1.5 + ( form.y - formSun.y ) * 2.6;
+            ground *= 1.0 + clamp( slope, -0.24, 0.24 );
+            diffuseColor.rgb *= ground;`);
     };
     return material;
 }
@@ -209,10 +246,10 @@ export function makeHoverTexture(): THREE.Texture {
 /** At most this many clumps of scatter, however large the map. */
 const MAX_CLUMPS = 6000;
 
-/** Grass tufts and stones strewn over the map. All of it is lower than a foundation slab or a tank's track. */
+/** Grass tufts, low shrubs, stones and old tracks strewn over the map. All of it is lower than a foundation slab or a tank's track. */
 export function makeScatter(mapWidth: number, mapHeight: number): THREE.InstancedMesh[] {
     const cell = Math.max(38, Math.sqrt(mapWidth * mapHeight / MAX_CLUMPS));
-    const tufts: number[][] = [], stones: number[][] = [], scrub: number[][] = [];
+    const tufts: number[][] = [], stones: number[][] = [], scrub: number[][] = [], shrubs: number[][] = [], slabs: number[][] = [], ruts: number[][] = [], craters: number[][] = [];
     for (let row = 0; row * cell < mapHeight; row++) {
         for (let column = 0; column * cell < mapWidth; column++) {
             const pick = (n: number) => hash2(column * 1.7 + n * 13.1, row * 2.3 + n * 7.7);
@@ -222,6 +259,20 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
             if (valueNoise(x / 210 + 31, z / 210 + 3) > 0.6 && pick(60) > 0.35) {
                 for (let i = 0; i < 4; i++) scrub.push([x + pick(61 + i) * 13, z + pick(66 + i) * 13, pick(70 + i) * 6.3, 1.1 + pick(75 + i) * 0.8, pick(80 + i)]);
             }
+            // Mid-sized landmarks, a few to a screen, and all of them flat enough to drive over
+            if (!stony && pick(90) > 0.9) for (let i = 0; i < 3; i++) shrubs.push([x + pick(91 + i) * 15, z + pick(94 + i) * 15, pick(97 + i) * 6.3, 0.8 + pick(100 + i) * 0.7, pick(103 + i)]);
+            if (stony && pick(90) > 0.86) for (let i = 0; i < 3; i++) slabs.push([x + pick(91 + i) * 13, z + pick(94 + i) * 13, pick(97 + i) * 6.3, 0.5 + pick(100 + i) ** 2 * 0.9, pick(103 + i)]);
+            if (pick(110) > 0.993) craters.push([x, z, 0, 0.55 + pick(111) * 0.6, 1]);
+            if (pick(112) > 0.9945) {
+                let rx = x, rz = z, yaw = pick(113) * 6.3;
+                const bend = (pick(114) - 0.5) * 0.3;
+                for (let i = 0; i < 9; i++) {
+                    if (rx > 0 && rz > 0 && rx < mapWidth && rz < mapHeight) ruts.push([rx, rz, yaw, 1, 1]);
+                    rx += Math.cos(yaw) * 26;
+                    rz -= Math.sin(yaw) * 26;
+                    yaw += bend;
+                }
+            }
             const count = Math.floor(pick(3) * (stony ? 4.4 : 5.4));
             for (let i = 0; i < count; i++) {
                 const spread = 3 + i * 2.6, angle = pick(4 + i) * Math.PI * 2;
@@ -230,6 +281,10 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
         }
     }
     return [
+        decals(40, 18, makeRutTexture(), ruts),
+        decals(44, 44, makeCraterTexture(), craters),
+        strew(shrubGeometry(), shrubs, [0x3f4c26, 0x68713a]),
+        strew(new THREE.IcosahedronGeometry(5, 0).scale(1.25, 0.34, 0.95), slabs, [0x655e54, 0x90867a]),
         strew(tuftGeometry(), tufts, [0x5f6b34, 0x8f8f4c]),
         strew(tuftGeometry().scale(1.35, 0.6, 1.35), scrub, [0x34421f, 0x55642f]),
         strew(new THREE.IcosahedronGeometry(1.5, 0).scale(1.2, 0.62, 0.9), stones, [0x6f685c, 0x9c9180]),
@@ -249,6 +304,75 @@ function strew(geometry: THREE.BufferGeometry, spots: readonly number[][], [dark
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
+}
+
+/** Flat marks on the ground, `w` by `d` world units, drawn by darkening and lightening what is below. */
+function decals(w: number, d: number, map: THREE.Texture, spots: readonly number[][]): THREE.InstancedMesh {
+    const mesh = strew(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0.12, 0), spots, [0xffffff, 0xffffff]);
+    (mesh.material as THREE.Material).dispose();
+    const material = new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false });
+    material.addEventListener('dispose', () => map.dispose());
+    mesh.material = material;
+    mesh.renderOrder = -0.5;
+    return mesh;
+}
+
+function decalTexture(width: number, height: number, sample: (x: number, y: number) => readonly [tone: number, alpha: number]): THREE.DataTexture {
+    const data = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const [tone, alpha] = sample((x + 0.5) / width * 2 - 1, (y + 0.5) / height * 2 - 1);
+            data.set([tone * 1.1, tone * 0.93, tone * 0.74, Math.max(0, Math.min(1, alpha)) * 255], (y * width + x) * 4);
+        }
+    }
+    const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+/** Two ribbed ruts left by a tracked vehicle. The ends fade out, so segments can overlap along a bend. */
+function makeRutTexture(): THREE.Texture {
+    return decalTexture(256, 96, (x, y) => {
+        const off = Math.abs(Math.abs(y) - 0.62), rut = 1 - step(0.18, 0.26, off), berm = step(0.2, 0.26, off) * (1 - step(0.26, 0.36, off));
+        const rib = step(0.3, 0.6, Math.abs((x * 13 + 26) % 1 - 0.5) * 2);
+        const patchy = 0.45 + 0.75 * step(0.3, 0.65, fractalNoise(x * 0.5 + 0.5, y * 0.2 + 0.5, 8, 3));
+        return [rut > berm ? 38 + rib * 26 : 128, (rut * 0.46 + berm * 0.16) * patchy * (1 - step(0.62, 1, Math.abs(x)))];
+    });
+}
+
+/** An old shell hole: dark bowl, lit far wall, a collar of thrown-up soil. */
+function makeCraterTexture(): THREE.Texture {
+    return decalTexture(128, 128, (x, y) => {
+        const wobble = (fractalNoise(x * 0.5 + 0.5, y * 0.5 + 0.5, 4, 3) - 0.5) * 0.3, r = Math.hypot(x, y) + wobble;
+        // The wall away from the sun is lit, the near one shaded; the collar is the other way round
+        const facing = (x * 0.92 + y * 0.39) / Math.max(Math.hypot(x, y), 0.01);
+        const bowl = 1 - step(0.3, 0.56, r), collar = 1 - step(0.5, 0.92, r);
+        const inside = 74 + facing * 26 * step(0.05, 0.4, r), outside = 104 - facing * 24;
+        return [outside + (inside - outside) * bowl, Math.max(bowl * 0.62, collar * 0.5)];
+    });
+}
+
+/** A low, broad-leaved bush: three whorls of leaves, the inner ones steeper. */
+function shrubGeometry(): THREE.BufferGeometry {
+    const positions: number[] = [], normals: number[] = [];
+    for (let i = 0; i < 42; i++) {
+        const whorl = i % 3, angle = i * 2.4, reach = 5.6 - whorl * 1.3 + hash2(i, 3), height = 0.1 + whorl * 0.35;
+        const dx = Math.cos(angle), dz = Math.sin(angle), at = reach * 0.55, half = 0.62;
+        const root = [dx * 0.4, 0.2, dz * 0.4], tip = [dx * reach, height * 0.5, dz * reach];
+        const left = [dx * at - dz * half, height + 0.4, dz * at + dx * half], right = [dx * at + dz * half, height + 0.4, dz * at - dx * half];
+        positions.push(...root, ...left, ...tip, ...root, ...tip, ...right);
+        // Each leaf is folded along its midrib: one half faces the sun, the other does not
+        for (const side of [-1, 1]) for (let v = 0; v < 3; v++) normals.push(dz * side * 0.55 + dx * 0.25, 0.8, -dx * side * 0.55 + dz * 0.25);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    return geometry;
 }
 
 /** A dozen curved blades fanning out from one root. */

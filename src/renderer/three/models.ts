@@ -68,7 +68,7 @@ export interface ModelDef {
 // ---------------------------------------------------------------------------------------------
 
 /** Crews are drawn larger than their collision radius: at normal zoom they are only a few pixels wide. */
-export const INFANTRY_SCALE = 1.22;
+export const INFANTRY_SCALE = 1.3;
 
 export interface InfantryStyle {
     /**
@@ -82,8 +82,8 @@ export interface InfantryStyle {
     girth?: number;
     /** How far the feet stand apart, front to back. */
     stride?: number;
-    /** Mariner's coat reaches the ground instead of the knees. */
-    robed?: boolean;
+    /** Height of the mariner's coat hem; long coats hide the legs. */
+    hem?: number;
     torso?: Paint;
     /** Trooper's plate carrier. */
     vest?: Paint;
@@ -109,14 +109,15 @@ const HEAD_SCALE = 0.84;
 
 function infantry(style: InfantryStyle): ModelDef {
     const trooper = style.build === 'trooper';
-    const { size = 1, girth = 1, stride = 1.7 } = style;
+    // Tidebound crews are taller and narrower, standing upright in a bell of a coat; troopers are squat and plant their feet
+    const { size = trooper ? 1 : 1.05, girth = trooper ? 1.06 : 0.92, stride = trooper ? 2 : 1, hem = 0.3 } = style;
     const legs = style.legs ?? C.pants;
     const torso = style.torso ?? 'team';
     const s = new Shape();
     for (const side of [-1, 1]) {
         // Stagger the feet under a forward-leaning trunk. Keep the centre of the stance on the pick point.
         const foot = 0.3 - side * stride, z = side * (1.6 + girth * 0.4), knee: Vec3 = [foot + 0.9, 4.1, z];
-        limb(s, [0, 7.4, side * 1.4 * girth], knee, 1.65, 1.2, legs);
+        if (trooper || hem > 1.5) limb(s, [0, 7.4, side * 1.4 * girth], knee, 1.65, 1.2, legs);
         limb(s, knee, [foot - 0.2, 1, z], 1.25, 0.95, legs);
         s.taper(foot + 0.5, z, 3.7, trooper ? 2.2 : 1.9, 2.2, 1.7, 0, 1.6, trooper ? C.armorDark : legs, -0.5);
         if (trooper) s.obox(foot + 1.9, 4, z, 0.9, 2.2, 2, C.armor, -0.2); // knee pads
@@ -127,14 +128,13 @@ function infantry(style: InfantryStyle): ModelDef {
     if (trooper) {
         // Barrel chest under a plate carrier with a row of pouches
         chest.loft([[1.7, 1.2], [1.7, -1.2], [0.6, -2.3], [-1.4, -2.2], [-2, -1], [-2, 1], [-1.4, 2.2], [0.6, 2.3]], 5.2, 5.6, 1.4, torso, 0.5);
-        chest.loft([[2.4, 1.4], [2.4, -1.4], [1.4, -2.3], [-1.8, -2.3], [-2.6, -1.1], [-2.6, 1.1], [-1.8, 2.3], [1.4, 2.3]], 6.8, 3.5, 1.18, style.vest ?? C.armorDark, 0.45);
+        chest.loft([[2.4, 1.4], [2.4, -1.4], [1.4, -2.3], [-1.8, -2.3], [-2.6, -1.1], [-2.6, 1.1], [-1.8, 2.3], [1.4, 2.3]], 6.8, 3.5, 1.18, style.vest ?? C.armorLight, 0.45);
         chest.cyl(-0.1, 0, 2.55, 2.55, 5.3, 0.9, C.webbing, 8);
         for (const z of [-1.6, 0, 1.6]) chest.box(2.2, z, 1.1, 1.2, 5.6, 1.6, C.webbing);
     } else {
         // Coat skirts flare out over the legs; the sash and mantle are always in team paint
-        const hem = style.robed ? 0.6 - LEG_LIFT : 2.6;
-        chest.cyl(-0.4, 0, 2.2, style.robed ? 4.3 : 3.4, hem, 6.5 - hem, torso, 10);
-        if (style.robed) chest.cyl(-0.4, 0, 4.25, 4.5, hem, 1, C.goldLight, 10);
+        chest.cyl(-0.4, 0, 2.2, 4.1 - hem * 0.27, hem, 6.5 - hem, torso, 10);
+        if (hem < 0) chest.cyl(-0.4, 0, 4.25, 4.5, hem, 1, C.goldLight, 10);
         for (const side of [-1, 1]) chest.obox(1.2, 4.6, side * 2.1, 2.6, 3.6, 2, C.shell, 0.3, side * 0.7); // tassets
         chest.loft([[1.8, 1.1], [1.8, -1.1], [0.4, -2.1], [-1.7, -1.4], [-1.7, 1.4], [0.4, 2.1]], 6, 4.8, 1.3, torso, 0.5);
         chest.loft([[2.7, 0.8], [2.7, -0.8], [1.3, -2.1], [0.1, -2.1], [0.1, 2.1], [1.3, 2.1]], 6.6, 3.2, 1.22, C.shell, 0.4); // breastplate

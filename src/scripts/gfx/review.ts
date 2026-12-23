@@ -51,12 +51,13 @@ const unitsOf = (faction: FactionId, infantry: boolean): string[] =>
 
 /** Labelled grid of models. */
 function sheet(keys: readonly string[], owner: number, columns: number, cell: number, zoom: number, heading = HERO): Shot {
-    const x0 = 600, y0 = 600, row = cell * 1.12;
+    // Headroom for tall models, whose height is drawn up the screen, and a caption line below
+    const x0 = 600, y0 = 600, row = cell * 1.3;
     const entities: Entity[] = [], labels: { x: number; y: number; text: string }[] = [];
     keys.forEach((key, i) => {
-        const x = x0 + (i % columns + 0.5) * cell, y = y0 + (Math.floor(i / columns) + 0.55) * row;
+        const x = x0 + (i % columns + 0.5) * cell, y = y0 + (Math.floor(i / columns) + 0.66) * row;
         entities.push(place(key, x, y, owner, heading));
-        labels.push({ x, y: y + row * 0.4, text: (RULES.units[key] ?? RULES.buildings[key]).name });
+        labels.push({ x, y: y + row * 0.27, text: (RULES.units[key] ?? RULES.buildings[key]).name });
     });
     const rows = Math.ceil(keys.length / columns);
     return { entities, labels, x: x0, y: y0, zoom, width: columns * cell * zoom, height: Math.round(rows * row * zoom) };
@@ -81,7 +82,7 @@ function battle(owners: readonly [number, number], zoom: number, width: number, 
         const heading = side === 0 ? 0 : Math.PI;
         const crew = unitsOf(faction, true), armor = unitsOf(faction, false);
         const columns: { keys: string[]; step: number; gap: number }[] = [
-            { keys: [...crew, ...crew].slice(0, Math.floor(h / 34)), step: 34, gap: 0 },
+            { keys: [...crew, ...crew].slice(0, Math.floor(h / 44)), step: 44, gap: 0 },
             { keys: armor.slice(0, Math.ceil(armor.length / 2)), step: 62, gap: 58 },
             { keys: armor.slice(Math.ceil(armor.length / 2)), step: 62, gap: 128 },
         ];

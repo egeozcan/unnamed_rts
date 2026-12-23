@@ -20,6 +20,8 @@ export enum Surface {
     /** Fresh markings and warheads: glossy, and never chipped, because they are small. */
     Enamel = 10,
     Water = 11,
+    /** Live coals: white-hot where they face the viewer, dying to a ragged red at the rim. */
+    Flame = 12,
 }
 
 const SURFACES = new Map<number, Surface>();

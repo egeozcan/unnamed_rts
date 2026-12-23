@@ -530,25 +530,26 @@ function samSite(): ModelDef {
         s.box(0, 0, 32, 5, 2.2, 0.8, C.armor, yaw);
     }
     for (const [x, z] of [[-10.6, -10.6], [10.6, -10.6], [-10.6, 10.6], [10.6, 10.6]]) s.cyl(x, z, 2, 2.4, 2.6, 1.6, 'team', 8);
+    s.taper(0, 0, 27, 27, 23, 23, 0, 2.8, C.concrete);
     s.cyl(0, 0, 9.6, 11, 0, 3.4, C.concrete, 12);
     s.cyl(0, 0, 8.2, 8.2, 3.4, 0.3, C.hazard, 14);
     const status = new Shape().cyl(10.6, 10.6, 1, 1, 4.2, 0.8, C.energyGreen, 8);
     const pivot: Vec3 = [0, 3.7, 0];
     const t = new Shape();
     t.cyl(0, 0, 6, 7, 0, 2, C.armorDark, 12);
-    for (const side of [-1, 1]) t.taper(-1, side * 3, 7, 1.6, 4, 1.4, 1.6, 5.6, C.armor);
+    for (const side of [-1, 1]) t.taper(-1, side * 6, 9, 2.6, 5, 2.2, 1.6, 5.6, C.armor);
     // Four big missiles on one cradle: the whole site is a pointer at the sky
     const pitch = 0.62, length = 15;
     const cos = Math.cos(pitch), sin = Math.sin(pitch);
     const missiles: Shape[] = [], tips: Vec3[] = [];
-    t.obox(-0.6, 6, 0, length, 2, 17, 'team', pitch);
-    t.obox(-0.6 - cos * 7.4, 6 - sin * 7.4 + 1.4, 0, 1.4, 5, 18, C.armorDark, pitch);
-    for (const z of [-8.8, 0, 8.8]) t.obox(-0.6 - sin * 1.8, 6 + cos * 1.8, z, length - 1, 2.6, 0.9, C.armorLight, pitch);
-    for (const z of [-6.6, -2.4, 2.4, 6.6]) {
+    t.obox(-0.6, 6, 0, length, 2.4, 20, 'team', pitch);
+    t.obox(-0.6 - cos * 7.4, 6 - sin * 7.4 + 1.4, 0, 1.8, 6, 21, C.armorDark, pitch);
+    for (const z of [-10.2, 0, 10.2]) t.obox(-0.6 - sin * 1.8, 6 + cos * 1.8, z, length - 1, 2.6, 0.9, C.armorLight, pitch);
+    for (const z of [-7.7, -2.7, 2.7, 7.7]) {
         const bx = -0.6 - cos * 6.4 - sin * 3, by = 6 - sin * 6.4 + cos * 3;
         const on = (d: number): Vec3 => [bx + cos * d, by + sin * d, z];
-        missiles.push(new Shape().rod(...on(0), 1.6, 11, C.white, { pitch, segments: 8 }).rod(...on(8.6), 1.7, 1.2, C.hazard, { pitch, segments: 8 })
-            .rod(...on(11), 1.6, 4.4, C.red, { pitch, segments: 8, endRadius: 0.15 }).obox(bx + cos, by + sin, z, 2.6, 0.5, 4, C.red, pitch));
+        missiles.push(new Shape().rod(...on(0), 2.1, 11, C.white, { pitch, segments: 8 }).rod(...on(8.6), 2.2, 1.2, C.hazard, { pitch, segments: 8 })
+            .rod(...on(11), 2.1, 4.6, C.red, { pitch, segments: 8, endRadius: 0.15 }).obox(bx + cos, by + sin, z, 2.6, 0.5, 4, C.red, pitch));
         tips.push(on(15.6));
     }
     const radar = new Shape();
@@ -582,11 +583,13 @@ function pillbox(): ModelDef {
     const pivot: Vec3 = [0, 8.6, 0];
     const t = new Shape().loft([[5.6, 2.4], [5.6, -2.4], [2, -5], [-3.8, -4.6], [-5.6, 0], [-3.8, 4.6], [2, 5]], 0, 2.4, 0.78, C.armor, -0.2);
     t.cyl(-1.2, 0, 1.8, 2, 2.4, 0.5, C.armorDark, 8);
+    t.scale(1.35);
     const barrel = new Shape();
     for (const z of [-1.3, 1.3]) barrel.rod(5, 1.3, z, 0.75, 6.4, C.gunmetal, { segments: 8 }).rod(10.6, 1.3, z, 1, 1.4, C.steel, { segments: 8 });
+    barrel.scale(1.35);
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.8 })],
-        muzzles: turretMuzzles(pivot, [[12, 1.3, -1.3], [12, 1.3, 1.3]]),
+        muzzles: turretMuzzles(pivot, [[16.2, 1.76, -1.76], [16.2, 1.76, 1.76]]),
     };
 }
 

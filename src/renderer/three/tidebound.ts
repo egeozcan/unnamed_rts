@@ -46,7 +46,7 @@ function cap(s: Shape, paint: Paint = ivory): void {
 export const tideboundCrew: Record<string, InfantryStyle> = {
     /** Rifle crew: white coat, short carbine, a gold jib folded on the back. */
     skipper: {
-        build: 'mariner', sleeves: slate, head: keel, torso: 'team', legs: slate, girth: 0.92, stride: 2.4,
+        build: 'mariner', sleeves: slate, head: keel, torso: 'team', legs: slate, stride: 1.4,
         headgear: cap,
         gear: s => {
             // A folded kite: two gold wings standing off the shoulders, so one always faces the camera
@@ -64,7 +64,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
     },
     /** Tank hunter: wide brass storm hat, a fat glass-cored tube on the shoulder. */
     needle: {
-        build: 'mariner', sleeves: slate, head: keel, torso: slate, legs: keel, girth: 1.14, stride: 2.2,
+        build: 'mariner', sleeves: slate, head: keel, torso: slate, legs: keel, girth: 1.02, stride: 1.4,
         grips: [[5, 9.8, 3.4], [1.2, 9.6, 4]],
         headgear: s => {
             // Heavy diver's helm with a team keel
@@ -96,38 +96,38 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             limb(s, [7, 13.4, 3], [7.8, 9.6, 3], 0.25, 0.25, brass);
             s.cyl(7.8, 3, 2.8, 1.2, 5.4, 2.6, brass, 8);
             s.cyl(7.8, 3, 3.1, 3.1, 7.8, 0.6, ivory, 8);
-            // Licks of flame leaping from the coals
-            s.dome(7.8, 3, 8.2, 2.5, ember, 0.8, 8);
-            for (const [a, tall] of [[0.4, 4], [2.5, 2.9], [4.6, 5]]) s.rod(7.8 + Math.cos(a) * 0.9, 9.2, 3 + Math.sin(a) * 0.9, 1.3, tall, a > 4 ? C.exhaust : ember, { pitch: 1.35, yaw: a + 1, segments: 6, endRadius: 0.1, open: true });
+            // A heap of live coals
+            s.dome(7.8, 3, 8.2, 2.5, ember, 0.4, 8);
+            for (const [x, y, z, r] of [[7.3, 9.6, 3.4, 1.5], [8.9, 9.2, 3.8, 1.2], [8.6, 9.3, 1.9, 1.3], [6.6, 9.1, 2, 1.1]]) s.gem(x, y, z, r, C.flame, [1, 0.9, 1], x);
         },
         muzzle: [8.2, 10, 3],
     },
     /** Engineer: a long pearl robe, a helm swept back like a wave, and a great golden tuning fork. */
     tuner: {
-        build: 'mariner', sleeves: slate, head: keel, torso: ivory, legs: slate, girth: 0.92, robed: true,
-        grips: [[3.4, 7.6, -2.8], [4, 7.4, 4.3]],
+        build: 'mariner', sleeves: slate, head: keel, torso: ivory, legs: slate, hem: -1,
+        grips: [[3.4, 7.6, -2.8], [2.8, 7.4, 5.6]],
         headgear: s => {
             s.dome(0.7, 0, 12.2, 3, ivory, 0.95, 10);
             s.profile('xy', [[1.4, 14.4], [-1.6, 15.8], [-8, 14.4], [-1.8, 11.6]], -0.9, 1.8, 'team');
             visor(s);
         },
         gear: s => {
-            limb(s, [4.2, 0.6, 4.6], [4.2, 9.6, 4.6], 0.65, 0.75, keel);
+            limb(s, [2.8, 0.6, 6], [2.8, 9.6, 6], 0.65, 0.75, keel);
             // Round-bottomed fork, turned so that no usual heading shows it edge on
             for (const side of [-1, 1]) {
-                const tine = [[0, 9.4], [2, 10], [2.9, 11.8], [2.9, 18]].map(([out, y]): Point => [4.2 + side * out * 0.38, y, 4.6 + side * out * 0.92]);
-                for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 0.85, 0.85, brass);
-                s.sphere(...tine[3], 1.15, brass, [1, 1, 1], 6);
+                const tine = [[0, 9], [2.4, 9.8], [3.6, 12], [3.6, 18.4]].map(([out, y]): Point => [2.8 + side * out * 0.38, y, 6 + side * out * 0.92]);
+                for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 1.2, 1.2, brass);
+                s.sphere(...tine[3], 1.6, brass, [1, 1, 1], 6);
             }
-            s.gem(4.2, 14.6, 4.6, 1.5, sea, [0.8, 1.6, 0.8]);
+            s.gem(2.8, 14.8, 6, 1.9, sea, [0.8, 1.6, 0.8]);
         },
-        muzzle: [4.4, 14.6, 4.6],
+        muzzle: [3, 14.6, 6],
     },
     /** Heavy guard: finned helm, swallow-tailed cape, a glaive half again as tall as its bearer. */
     lancer: {
         build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: keel,
-        size: 1.06, stride: 2.6,
-        grips: [[3.4, 6.8, 4.2], [5.4, 10.4, 4.8]],
+        size: 1.08, girth: 1, hem: 2.6, stride: 2.6,
+        grips: [[3, 6.8, 5.6], [2.6, 10.4, 6]],
         headgear: s => {
             cap(s);
             s.profile('xy', [[2.6, 14.4], [-0.4, 18.2], [-5, 17], [-3, 13.4]], -0.45, 0.9, 'team');
@@ -138,12 +138,12 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
                 const hem: Point[] = [[-5.4, 3.6, 0], [-8.8, 2.2, side * 3.4], [-4.6, 3.8, side * 5]];
                 s.ribbon(collar, hem, 'team');
             }
-            limb(s, [0.4, 1.4, 4.2], [8.2, 15.4, 5.2], 0.62, 0.62, keel);
-            limb(s, [7.4, 14, 5.1], [8.6, 16.2, 5.2], 1.4, 1.1, brass);
-            s.sphere(0.4, 1.4, 4.2, 1, brass, [1, 1, 1], 6);
-            s.profile('xy', [[7.6, 16.4], [10.4, 15.6], [12.2, 18.8], [12, 22], [9.6, 20]], 4.8, 0.9, sea);
+            limb(s, [3.6, 1.4, 5.2], [1.8, 17.4, 6.6], 0.75, 0.75, keel);
+            limb(s, [2.1, 15.2, 6.4], [1.8, 17.8, 6.6], 1.5, 1.2, brass);
+            s.sphere(3.6, 1.4, 5.2, 1.1, brass, [1, 1, 1], 6);
+            s.profile('xy', [[0, 17.2], [3.8, 17], [4.6, 20.4], [2.6, 24], [-0.4, 20.8]], 6.1, 1.1, sea);
         },
-        muzzle: [12, 21, 5.2],
+        muzzle: [2.6, 23, 6.6],
     },
 };
 
@@ -218,7 +218,13 @@ function skipjack(): ModelDef {
     const row = (x: number, sweep: number, y: number, span: number): Point[] => [-1, -0.55, 0, 0.55, 1].map((t): Point =>
         [x - sweep * t * t, y - 4.6 * t * t, span * t]);
     const luff = row(1, 8.4, 13, 9.6), belly = row(-3.6, 6.6, 14, 10.2), foot = row(-8.6, 5.4, 11.4, 9.4);
-    s.ribbon(luff, belly, silk).ribbon(belly, foot, silk);
+    s.ribbon(luff, belly, silk).ribbon(belly, foot, 'team');
+    // Seam tape, battens and a pearl roundel break up the cloth
+    for (let i = 0; i < 4; i++) limb(s, belly[i], belly[i + 1], 0.4, 0.4, brass);
+    for (const i of [1, 2, 3]) {
+        limb(s, luff[i], belly[i], 0.4, 0.4, brass);
+        limb(s, belly[i], foot[i], 0.4, 0.4, ivory);
+    }
     for (let i = 0; i < 4; i++) limb(s, luff[i], luff[i + 1], 0.8, 0.8, ivory);
     limb(s, [-2.6, 6.8, 0], [-3, 13.8, 0], 0.6, 0.5, ivory);
     for (const side of [-1, 1]) limb(s, [-6, 5.8, side * 6.9], [-9.4, 9.4, side * 8.5], 0.35, 0.35, ivory);
@@ -281,6 +287,12 @@ function veil(): ModelDef {
     s.rod(3.4, 7.1, 9.3, 1.75, 5.4, slate, { yaw: 0.12, pitch: 0.15 });
     s.rod(8.4, 7.9, 9.9, 2, 1.2, ivory, { yaw: 0.12, pitch: 0.15 });
     s.rod(9.6, 8.1, 10, 1.5, 3, brass, { yaw: 0.12, pitch: 0.15, endRadius: 0.2, segments: 6 });
+    // Interceptors stand ready all along the ring, tips outward
+    for (const a of [0.45, 1.25, 2.05]) {
+        const x = -0.6 - Math.cos(a) * 10.9, z = Math.sin(a) * 10.9, yaw = Math.atan2(z, x);
+        s.rod(x, 6, z, 1.7, 3.6, ivory, { pitch: 1.05, yaw, segments: 6 });
+        s.rod(x + Math.cos(yaw) * 1.8, 9.1, z + Math.sin(yaw) * 1.8, 1.25, 2.8, ember, { pitch: 1.05, yaw, segments: 6, endRadius: 0.15, open: true });
+    }
     s.mirrorZ();
     s.cyl(-0.2, 0, 8.6, 7, 1.8, 2.6, keel, 14);
     s.cyl(-0.2, 0, 7.4, 8.4, 4.4, 1.2, slate, 14);

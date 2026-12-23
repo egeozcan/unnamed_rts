@@ -440,11 +440,10 @@ function samSite(): ModelDef {
         const rows: [number, number, number][] = [[7, 2.6, 4], [11.4, 2.4, 5.8], [15.2, 2.2, 4.8], [17.6, 2.2, 0.8]];
         s.ribbon(rows.map(([r, y, half]) => petal(r, y, -half)), rows.map(([r, y]) => petal(r, y - 0.8, 0)), ivory);
         s.ribbon(rows.map(([r, y]) => petal(r, y - 0.8, 0)), rows.map(([r, y, half]) => petal(r, y, half)), ivory);
-        const foot = petal(14, 0, 0);
-        s.cyl(foot[0], foot[2], 2, 2.6, 0, 2.4, slate, 10);
     }
-    s.cyl(0, 0, 8, 10, 0, 3.6, slate, 18);
-    s.cyl(0, 0, 9.4, 9.8, 3, 1, 'team', 18);
+    s.cyl(0, 0, 9.4, 12.6, 0, 3.6, ivory, 18);
+    s.cyl(0, 0, 12.8, 13.4, 0, 1.4, slate, 18);
+    s.cyl(0, 0, 10, 10.6, 2.8, 1.2, 'team', 18);
     s.cyl(0, 0, 8.4, 8.4, 3.4, 0.7, brass, 18);
     const status = new Shape().cyl(0, 0, 7, 7, 3.9, 0.2, sea, 16);
     const pivot: Vec3 = [0, 4, 0];
