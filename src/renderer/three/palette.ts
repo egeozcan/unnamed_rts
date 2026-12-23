@@ -32,7 +32,7 @@ export const C = {
     olive: surface(0x646b40, Surface.Cloth),
     ghillie: surface(0xa5a468, Surface.Cloth),
     camo: surface(0xa39a66, Surface.Cloth),
-    pants: surface(0xb8ae8c, Surface.Cloth),
+    pants: surface(0xc6c0a8, Surface.Cloth),
     glove: surface(0x4c4338, Surface.Cloth),
     webbing: surface(0x8d8160, Surface.Cloth),
     sand: surface(0xbca678, Surface.Cloth),

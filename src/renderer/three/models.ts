@@ -176,8 +176,8 @@ function infantry(style: InfantryStyle): ModelDef {
 
     const head = new Shape().sphere(1.4, 12.2, 0, 2.05, style.head ?? C.skin, [1.05, 1.1, 0.95], 6);
     if (style.helmet !== undefined) {
-        head.dome(0.9, 0, 12.2, 2.75, style.helmet, 0.9, 8);
-        head.cyl(1.2, 0, 2.8, 3.15, 11.9, 0.55, style.helmet, 8); // brim
+        head.dome(0.9, 0, 12.2, 2.75, style.helmet, 0.9, 10);
+        head.cyl(1.2, 0, 2.8, 3.15, 11.9, 0.55, style.helmet, 10); // brim
         for (const side of [-1, 1]) head.box(0.8, side * 2.4, 1.6, 0.7, 10.6, 1.8, C.gunmetal);
     }
     if (style.beret !== undefined) {

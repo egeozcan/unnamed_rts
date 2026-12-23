@@ -230,7 +230,7 @@ float stainAmount = isWater || isGlass || isCrystal || isLamp ? 0.0 : isLacquer 
 diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.62, 0.56, 0.48 ) + vec3( 0.02, 0.016, 0.01 ), stain * stainAmount );
 
 // Light gathers on whatever stands high: separates turrets from hulls and roofs from yards
-diffuseColor.rgb *= isLamp ? 1.0 : mix( 0.8, 1.14, smoothstep( 0.0, uGrounding * 2.6, vGroundY - vLift ) );
+diffuseColor.rgb *= isLamp ? 1.0 : mix( 0.86, 1.24, smoothstep( 0.0, uGrounding * 2.6, vGroundY - vLift ) );
 
 // The sky is brighter toward the sun: no roof or deck is one even tone from end to end
 if ( ! isLamp ) diffuseColor.rgb *= 1.0 + 0.6 * vSunward * smoothstep( 0.3, 0.9, vSurfNormal.y );
@@ -270,7 +270,7 @@ float wearAmount = isRubber ? 0.5 : isCloth || isGlass || isLamp ? 0.12 : isLacq
 float wear = bevel * uWear * wearAmount * ( 0.24 + 1.4 * smoothstep( 0.4, 0.66, detail.a * 0.35 + blotch * 0.65 ) );
 // A vehicle wears where it is used: scraped along the bow and the skirts, sooty around the exhausts
 float forward = uWear > 0.7 && vLayer > 0.5 ? ( vSurf.x - vFrame.x ) * vFrame.z : 0.0;
-wear *= 1.0 + 1.6 * max( forward - 0.1, 0.0 ) + 0.5 * ( 1.0 - smoothstep( 0.0, uGrounding, vGroundY - vLift ) );
+wear *= mix( 1.7, 0.6, smoothstep( 0.0, uGrounding * 1.6, vGroundY - vLift ) ) + 2.2 * max( forward - 0.15, 0.0 );
 if ( ! isLamp && ! isGlass ) diffuseColor.rgb *= 1.0 - 0.5 * smoothstep( 0.24, 0.52, -forward + ( blotch - 0.5 ) * 0.3 ) * step( 0.001, abs( forward ) );
 // Rain has drawn the dirt down the walls
 if ( isPaint || isPlate || isStone ) {
@@ -298,7 +298,15 @@ if ( isLamp ) grounded = 1.0;
 float dust = ( 1.0 - smoothstep( 0.0, uGrounding * 0.9, vGroundY - vLift ) ) * uGrime * ( 0.35 + blotch );
 // Yards are swept
 if ( isStone ) dust *= 1.0 - 0.65 * smoothstep( 0.6, 0.9, vSurfNormal.y );
+// Splashed mud ends in a ragged line partway up a hull
+else if ( uWear > 0.7 ) dust = max( dust, 0.9 * smoothstep( 0.05, 0.16, 0.3 + ( blotch - 0.5 ) * 0.9 - ( vGroundY - vLift ) / uGrounding ) );
 if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.rgb, isRubber ? vec3( 0.34, 0.28, 0.2 ) : vec3( 0.25, 0.2, 0.135 ), min( 0.62, dust * 0.85 ) );
+// Soil has drifted over the rim of a square yard, so that it lies in the ground and not on it
+if ( isStone && vLayer > 0.5 && vGroundY < 4.0 ) {
+    vec2 rim = abs( vSurf.xz - vFrame.xy ) * vFrame.z;
+    float drift = smoothstep( 0.37, 0.45, max( rim.x, rim.y ) + ( blotch - 0.5 ) * 0.22 + ( detail.a - 0.5 ) * 0.06 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.12, 0.075 ) * ( 0.7 + 0.6 * detail.a ), drift * 0.9 );
+}
 diffuseColor.rgb *= grounded;
 `;
 

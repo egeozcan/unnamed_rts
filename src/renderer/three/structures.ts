@@ -428,16 +428,20 @@ function serviceDepot(w: number, h: number): ModelDef {
     for (const side of [-1, 1]) {
         for (let i = 0; i < 6; i++) {
             s.box(-17.5 + i * 7, side * (h / 2 - 4), 4.4, 2.2, 2.6, 0.2, C.hazard, 0.5);
-            s.box(side * (w / 2 - 4), -17.5 + i * 7, 2.2, 4.4, 2.6, 0.2, C.hazard, 0.5);
         }
-        for (const lane of [-13, 13]) {
-            s.box(side * 39, lane, 32, 5, 2.6, 0.25, C.tarmacLight);
-            s.box(lane, side * 39, 5, 32, 2.6, 0.25, C.tarmacLight);
-        }
+        for (const lane of [-13, 13]) s.mark(lane, side * 39, 5, 32, 2.8, C.tarmacLight);
+        // A long workshop hall on either flank, its arched roof ending in a lit door toward the table
+        const hall = (k: number): [number, number][] => [[15.4, 0], [15.4, 7], [12.6, 12.4], [6.8, 16], [0, 17.2], [-6.8, 16], [-12.6, 12.4], [-15.4, 7], [-15.4, 0]].map(([z, y]): [number, number] => [z * k, 2.4 + y * k]);
+        const vault = new Shape().profile('xy', hall(1), 24, 29, C.armorLight, CURVED_CREASE);
+        for (const [x, depth, paint] of [[23.4, 1.8, C.armor], [30.6, 6, 'team'], [42, 6, 'team'], [51.4, 1.8, C.armor]] as const) vault.profile('xy', hall(1.04), x, depth, paint, CURVED_CREASE);
+        vault.box(0, 23.4, 21, 0.7, 2.6, 11, C.black).box(0, 23, 23, 0.8, 13.4, 1.2, C.hazard);
+        for (const x of [-7, 0, 7]) vault.box(x, 23.1, 3.6, 0.6, 14.8, 1, C.lamp);
+        for (const x of [28, 37.6, 47]) vault.box(0, x, 5, 4.4, 19, 1.6, C.armorDark).mark(0, x, 3.4, 3, 20.7, C.black);
+        s.absorb(vault.turn(side * Math.PI / 2));
     }
     // Kerbs and lamps along the ramps give the cross some thickness
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        s.box(sx * 45, sz * 20, 24, 2.2, 2.6, 1.6, C.armor).box(sx * 20, sz * 45, 2.2, 24, 2.6, 1.6, C.armor);
+        s.box(sx * 20, sz * 45, 2.2, 24, 2.6, 1.6, C.armor);
         s.box(sx * 56, sz * 20, 2.6, 3, 2.6, 3, 'team').box(sx * 20, sz * 56, 3, 2.6, 2.6, 3, 'team');
         s.box(sx * 56, sz * 20, 1.4, 1.4, 5.6, 0.7, C.amber).box(sx * 20, sz * 56, 1.4, 1.4, 5.6, 0.7, C.amber);
     }
@@ -461,8 +465,8 @@ function serviceDepot(w: number, h: number): ModelDef {
     }
     // Inspection pits and roller plates on the ramps
     for (const side of [-1, 1]) {
-        s.box(side * 43, 0, 14, 6, 2.6, 0.2, C.black).box(0, side * 43, 6, 14, 2.6, 0.2, C.black);
-        for (let i = 0; i < 5; i++) s.box(side * (37.6 + i * 2.7), 0, 1.2, 6, 2.7, 0.5, C.steel).box(0, side * (37.6 + i * 2.7), 6, 1.2, 2.7, 0.5, C.steel);
+        s.box(0, side * 43, 6, 14, 2.6, 0.2, C.black);
+        for (let i = 0; i < 5; i++) s.box(0, side * (37.6 + i * 2.7), 6, 1.2, 2.7, 0.5, C.steel);
     }
     // Robot welding arms at the two southern corners
     for (const [sx, sz] of [[-1, 1], [1, 1]]) {
@@ -515,18 +519,19 @@ function gunTurret(): ModelDef {
     t.loft([[7.4, -3], [7.4, 3], [3, 6.8], [-6.4, 6.4], [-9.4, 3.6], [-9.4, -3.6], [-6.4, -6.4], [3, -6.8]], 0.3, 5.4, 0.74, 'team', -0.4);
     for (const side of [-1, 1]) t.obox(2.4, 2.8, side * 6.4, 8, 3.8, 1.6, C.armor, 0, side * -0.3);
     t.box(-9.4, 0, 3.4, 8, 1, 3.8, C.armorDark);
-    t.box(7, 0, 3.4, 5.4, 0.8, 4.4, C.gunmetal);
+    t.box(6.8, 0, 3.4, 9, 0.8, 4.4, C.gunmetal);
     stencil(t, '4', 1.6, 0, 5.85, 1.8);
     t.cyl(-2.8, 2.2, 1.8, 2, 5.7, 1, C.armorDark, 8);
     t.box(-2.6, -2.4, 3.2, 2.6, 5.7, 1.3, C.glass);
     const barrel = new Shape();
-    barrel.rod(7.6, 3.2, 0, 2.2, 4, C.steelDark, { endRadius: 1.8, segments: 10 });
-    barrel.rod(11, 3.2, 0, 1.35, 7, C.gunmetal, { segments: 10 });
-    barrel.rod(12.6, 3.2, 0, 1.8, 2.2, C.steel, { segments: 10 });
-    barrel.rod(17.2, 3.2, 0, 2.2, 3, C.black, { segments: 6 });
+    // Twin guns in square jackets
+    for (const z of [-2.4, 2.4]) {
+        barrel.box(9.6, z, 5, 3.2, 1.7, 3, C.steelDark);
+        barrel.rod(12, 3.2, z, 1.2, 6.4, C.steel, { segments: 8 }).rod(17.4, 3.2, z, 1.7, 2.8, C.black, { segments: 6 });
+    }
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.6 }), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 2.6 })],
-        muzzles: turretMuzzles(pivot, [[20.2, 3.2, 0]]),
+        muzzles: turretMuzzles(pivot, [[20.2, 3.2, -2.4], [20.2, 3.2, 2.4]]),
     };
 }
 
@@ -584,9 +589,9 @@ function pillbox(): ModelDef {
     s.loft(slabOf(14.4, 11), 3, 2.6, 1, C.black);
     for (const [x, z] of [[14.6, 11.2], [14.6, -11.2], [-14.6, 11.2], [-14.6, -11.2], [0, 12.6], [0, -12.6]]) s.box(x, z, 4.6, 4, 2.6, 3.2, C.concrete);
     s.loft(slabOf(17.6, 14.2), 5.6, 2, 0.93, C.concrete);
-    s.loft(slabOf(14.6, 11.4), 7.6, 0.7, 0.92, 'team');
+    s.loft(slabOf(16, 12.8), 7.6, 0.8, 0.94, 'team');
     // Upper tier: a second ring of concrete that carries the guns clear of the roof
-    s.loft(slabOf(10.4, 8.4), 8, 3.4, 0.86, C.concrete).loft(slabOf(8.6, 7), 11.4, 0.5, 0.95, C.armorDark);
+    s.loft(slabOf(10.4, 8.4), 8, 3.4, 0.86, 'team').loft(slabOf(8.6, 7), 11.4, 0.5, 0.95, C.armorDark);
     for (const side of [-1, 1]) s.box(0, side * 8, 8, 0.8, 9.2, 1, C.black);
     // Roof furniture in the four corners: ammunition, a periscope, a vent and a radio mast
     crate(s, -11.4, -7.4, 8.2, 4, C.olive, 0.3);
@@ -596,7 +601,8 @@ function pillbox(): ModelDef {
     for (const side of [-1, 1]) s.box(side * 7, 13.4, 4.4, 0.7, 6, 1.2, C.hazard);
     for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
     const pivot: Vec3 = [0, 11.9, 0];
-    const t = new Shape().loft([[5.6, 2.4], [5.6, -2.4], [2, -5], [-3.8, -4.6], [-5.6, 0], [-3.8, 4.6], [2, 5]], 0, 2.4, 0.78, C.armor, -0.2);
+    const t = new Shape().loft([[5.6, 2.4], [5.6, -2.4], [2, -5], [-3.8, -4.6], [-5.6, 0], [-3.8, 4.6], [2, 5]], 0, 2.4, 0.78, C.armorLight, -0.2);
+    t.box(-0.8, 0, 6, 2, 2.4, 0.25, 'team');
     t.cyl(-1.2, 0, 1.8, 2, 2.4, 0.5, C.armorDark, 8);
     t.scale(1.5);
     const barrel = new Shape();
@@ -609,41 +615,44 @@ function pillbox(): ModelDef {
 }
 
 function obelisk(): ModelDef {
-    // Built toward the south of its footprint so the tall mast's on-screen lift stays over the
+    // Built toward the south of its footprint so the tall spire's on-screen lift stays over the
     // footprint (and therefore under the cursor when you click it)
     const z = 12, mast = z - 2;
     const s = new Shape();
     s.taper(0, z, 38, 35, 35, 32, 0, 2.6, C.slab);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        s.box(sx * 14.6, z + sz * 14.8, 5, 1, 2.6, 0.15, C.hazard).box(sx * 16.6, z + sz * 12.8, 1, 5, 2.6, 0.15, C.hazard);
+        s.mark(sx * 14.6, z + sz * 14.8, 5, 1, 2.75, C.hazard).mark(sx * 16.6, z + sz * 12.8, 1, 5, 2.75, C.hazard);
     }
-    // Transformer house, with two finned coolers against its flanks
-    block(s, 0, z, 21, 20, 2.6, 9, C.armorDark);
+    // Armoured plinth with finned coolers against its flanks
+    s.taper(0, z, 25, 23, 20, 18, 2.6, 8, C.armor);
+    s.box(0, z, 21.6, 19.6, 8.4, 1.6, 'team');
     for (const side of [-1, 1]) {
-        s.box(side * 13.4, z, 4, 13, 2.6, 5.4, C.steelDark);
-        for (let i = 0; i < 4; i++) s.box(side * 13.4, z - 4.8 + i * 3.2, 5, 1.2, 3, 5.8, C.armorLight);
+        s.box(side * 13, z, 5, 12, 2.6, 5, C.steelDark);
+        for (let i = 0; i < 4; i++) s.box(side * 13.2, z - 4.8 + i * 3.2, 6, 1.2, 3, 5.6, C.armorLight);
     }
-    rollerDoor(s, 0, z + 10.2, 2.6, 6, 5);
-    // Four-legged steel mast, cross-braced, around a stack of insulators
-    const leg = (sx: number, sz: number, t: number): Vec3 => [sx * (8.4 - 5 * t), 12 + 34 * t, mast + sz * (7.4 - 4.4 * t)];
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) limb(s, leg(sx, sz, 0), leg(sx, sz, 1), 1.5, 1.1, 'team');
-    for (const [a, b] of [[0.04, 0.36], [0.36, 0.66], [0.66, 0.94]]) for (const side of [-1, 1]) {
-        limb(s, leg(-side, 1, a), leg(side, 1, b), 0.6, 0.6, C.hazard);
-        limb(s, leg(side, side, a), leg(side, -side, b), 0.6, 0.6, C.hazard);
+    rollerDoor(s, 0, z + 11.4, 2.6, 6, 4.6);
+    // The spire: a square needle of dark plate between four corner beams, split by burning slots
+    const half = (y: number): number => 7.6 - 3.6 * (y - 10) / 36;
+    s.taper(0, mast, 13, 13, 6.4, 6.4, 10, 36, C.gunmetal);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        for (const [a, b, paint] of [[10, 22, 'team'], [22.6, 34, C.armorLight], [34.6, 46, 'team']] as const) {
+            limb(s, [sx * half(a), a, mast + sz * half(a)], [sx * half(b), b, mast + sz * half(b)], 2.1 - a * 0.02, 2.1 - b * 0.02, paint);
+        }
     }
-    s.cyl(0, mast, 2.2, 3.4, 12, 35, C.steelDark, 10);
-    for (let i = 0; i < 6; i++) s.cyl(0, mast, 3.4 - i * 0.2, 4.4 - i * 0.25, 15 + i * 5.2, 1.6, C.white, 12);
-    // Emitter: a stack of armoured discs with the charge burning between them
-    s.box(0, mast, 11, 9.6, 45.4, 2, C.armorDark);
-    s.cyl(0, mast, 6.6, 5.4, 47.4, 3.4, 'team', 12);
-    s.cyl(0, mast, 6.9, 6.9, 50.4, 1, C.armorLight, 12);
-    s.cyl(0, mast, 4.4, 5.6, 51.4, 4.6, C.energyRed, 12);
-    s.cyl(0, mast, 2.8, 3.8, 56, 1.6, C.armorDark, 12);
-    for (let i = 0; i < 4; i++) {
-        const a = (i + 0.5) * Math.PI / 2;
-        limb(s, [Math.cos(a) * 5.9, 50.8, mast + Math.sin(a) * 5.9], [Math.cos(a) * 5.7, 55, mast + Math.sin(a) * 5.7], 0.7, 0.7, C.armorDark);
+    for (const y of [22, 34]) s.box(0, mast, half(y) * 2 + 3, half(y) * 2 + 3, y - 0.8, 1.6, C.armorDark);
+    for (const [a, b] of [[12, 20], [24, 32], [36, 44]]) {
+        const at = (y: number): number => 6.7 - 3.4 * (y - 10) / 36, length = Math.hypot(b - a, at(a) - at(b)), lean = Math.atan2(at(a) - at(b), b - a);
+        s.rod(0, a, mast + at(a) - 0.4, 1.7, length, C.energyRed, { pitch: Math.PI / 2 - lean, yaw: -Math.PI / 2, segments: 4, endRadius: 1.3 });
+        for (const side of [-1, 1]) s.rod(side * (at(a) - 0.4), a, mast, 1.7, length, C.energyRed, { pitch: Math.PI / 2 - lean, yaw: side > 0 ? Math.PI : 0, segments: 4, endRadius: 1.3 });
     }
-    return { parts: [part(s)], muzzles: [{ pos: [0, 56, mast], frame: 'body' }] };
+    // Head: a hooded projector jutting out over the ground it guards
+    s.box(0, mast, 12, 11, 45.4, 2.4, C.armorDark);
+    s.taper(0, mast - 0.6, 12.6, 13, 6, 6, 47.8, 7.4, 'team');
+    s.taper(0, mast - 0.6, 6.4, 6.4, 0.8, 0.8, 55.2, 2.4, C.armorLight);
+    s.rod(0, 50, mast + 3, 3.9, 6, C.armorLight, { yaw: Math.PI / 2, segments: 10 });
+    s.rod(0, 50, mast + 8.6, 3, 1, C.energyRed, { yaw: Math.PI / 2, segments: 10 });
+    for (const side of [-1, 1]) s.obox(side * 7, 50, mast + 2, 1.4, 6.4, 13, C.armor, 0, 0);
+    return { parts: [part(s)], muzzles: [{ pos: [0, 50, mast + 10], frame: 'body' }] };
 }
 
 function inductionRigDeployed(): ModelDef {

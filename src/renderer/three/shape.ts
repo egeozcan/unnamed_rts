@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { type Surface, surfaceOf } from './surfaces.js';
+import { Surface, surfaceOf } from './surfaces.js';
 
 /**
  * A colour slot on a model. Team slots are resolved per player when the geometry is realised, so one
@@ -259,6 +259,12 @@ export class Shape {
         return this;
     }
 
+    /** Turn everything so far about the vertical axis; a quarter turn takes +z to +x. */
+    turn(yaw: number): this {
+        for (const { geometry } of this.primitives) geometry.rotateY(yaw);
+        return this;
+    }
+
     /** Moves everything added so far. */
     move(x: number, y: number, z: number): this {
         for (const { geometry } of this.primitives) geometry.translate(x, y, z);
@@ -331,12 +337,16 @@ export class Shape {
     private merge(
         colorOf: (paint: Paint) => THREE.Color, teamMixOf: ((paint: Paint) => number) | null, livery: Livery | undefined
     ): THREE.BufferGeometry {
-        const parts = this.primitives.map(({ geometry, paint: original, crease }) => {
+        const solids = this.primitives.map(({ geometry, paint }) =>
+            // Flames are ragged: what stands in them shows
+            typeof paint === 'number' && surfaceOf(paint) === Surface.Flame ? null : convexSolid(geometry));
+        const parts = this.primitives.map(({ geometry, paint: original, crease }, index) => {
             const paint = typeof original === 'number' ? livery?.get(original) ?? original : original;
             const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone();
             flat.deleteAttribute('uv');
             const shaded = shadeFaces(flat.getAttribute('position'), crease, typeof paint === 'number' ? surfaceOf(paint) : 0);
-            const { positions, normals, surface } = this.tumbles ? shaded : withoutUndersides(shaded);
+            const outer = withoutBuried(shaded, solids.filter((solid, i): solid is Solid => i !== index && solid !== null));
+            const { positions, normals, surface } = this.tumbles ? outer : withoutUndersides(outer);
             flat.setAttribute('position', new THREE.BufferAttribute(positions, 3));
             flat.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
 
@@ -357,7 +367,7 @@ export class Shape {
             return flat;
         });
 
-        const merged = mergeGeometries(parts, false);
+        const merged = mergeGeometries(parts.filter(p => p.getAttribute('position').count > 0), false);
         for (const part of parts) part.dispose();
         if (!merged) throw new Error('Failed to merge model geometry');
         merged.computeBoundingSphere();
@@ -453,15 +463,83 @@ function shadeFaces(
     return { positions, normals, surface };
 }
 
+/** A closed convex primitive: its bounds, and the planes (normal, offset) it lies behind. */
+interface Solid {
+    box: THREE.Box3;
+    planes: number[][];
+}
+
+/** How far inside a solid a face has to be to count as buried, in world units. */
+const BURIED = 0.02;
+
+/** The primitive as a convex solid, or null if it is open or has hollows. */
+function convexSolid(geometry: THREE.BufferGeometry): Solid | null {
+    const position = geometry.getAttribute('position'), index = geometry.index;
+    const count = index?.count ?? position.count;
+    const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(i) : i);
+    const edges = new Map<string, number>();
+    const planes = new Map<string, number[]>();
+    for (let t = 0; t < count; t += 3) {
+        const corners = [vertex(t), vertex(t + 1), vertex(t + 2)];
+        const normal = corners[1].clone().sub(corners[0]).cross(corners[2].clone().sub(corners[0]));
+        if (normal.length() < 1e-6) continue;
+        normal.normalize();
+        const plane = [normal.x, normal.y, normal.z, normal.dot(corners[0])];
+        planes.set(plane.map(v => Math.round(v * 1000)).join(), plane);
+        const ids = corners.map(c => c.toArray().map(v => Math.round(v * 1000)).join());
+        for (let i = 0; i < 3; i++) {
+            // Each edge has to be walked once in either direction
+            const [a, b] = [ids[i], ids[(i + 1) % 3]];
+            const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+            edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1));
+        }
+    }
+    if (planes.size < 4 || [...edges.values()].some(balance => balance !== 0)) return null;
+    const box = new THREE.Box3();
+    for (let v = 0; v < position.count; v++) {
+        const x = position.getX(v), y = position.getY(v), z = position.getZ(v);
+        for (const [nx, ny, nz, d] of planes.values()) if (nx * x + ny * y + nz * z - d > BURIED) return null;
+        box.expandByPoint(new THREE.Vector3(x, y, z));
+    }
+    return { box, planes: [...planes.values()] };
+}
+
+/** Drops triangles that lie wholly inside another solid of the model, such as the root of a barrel in its mantlet. */
+function withoutBuried(faces: ShadedFaces, solids: Solid[]): ShadedFaces {
+    const { positions } = faces;
+    const bounds = new THREE.Box3().setFromArray(positions).expandByScalar(BURIED);
+    const near = solids.filter(solid => solid.box.intersectsBox(bounds));
+    if (near.length === 0) return faces;
+    return filterFaces(faces, t => {
+        const p = positions.subarray(t * 3, t * 3 + 9);
+        const [ux, uy, uz, vx, vy, vz] = [p[3] - p[0], p[4] - p[1], p[5] - p[2], p[6] - p[0], p[7] - p[1], p[8] - p[2]];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.hypot(nx, ny, nz) || 1;
+        return !near.some(({ planes }) => planes.every(([x, y, z, d]) => {
+            // Lying against the solid's own surface only counts when facing into it
+            const limit = (nx * x + ny * y + nz * z) / area < -0.99 ? BURIED : -BURIED;
+            for (let v = 0; v < 9; v += 3) if (p[v] * x + p[v + 1] * y + p[v + 2] * z - d > limit) return false;
+            return true;
+        }));
+    });
+}
+
 /** Drops degenerate triangles and those that face the ground. The camera never sees them. */
-function withoutUndersides({ positions, normals, surface }: ShadedFaces): ShadedFaces {
-    let kept = 0;
-    for (let t = 0; t < surface.length; t += 3) {
+function withoutUndersides(faces: ShadedFaces): ShadedFaces {
+    const { positions } = faces;
+    return filterFaces(faces, t => {
         const at = (v: number, axis: number) => positions[(t + v) * 3 + axis];
         const ux = at(1, 0) - at(0, 0), uy = at(1, 1) - at(0, 1), uz = at(1, 2) - at(0, 2);
         const vx = at(2, 0) - at(0, 0), vy = at(2, 1) - at(0, 1), vz = at(2, 2) - at(0, 2);
         const ny = uz * vx - ux * vz, area = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx);
-        if (area < 1e-6 || ny / area < HIDDEN_BELOW) continue;
+        return area >= 1e-6 && ny / area >= HIDDEN_BELOW;
+    });
+}
+
+/** Keeps the triangles that pass; `t` is a triangle's first vertex. Works in place, so each is tested before it moves. */
+function filterFaces({ positions, normals, surface }: ShadedFaces, keep: (t: number) => boolean): ShadedFaces {
+    let kept = 0;
+    for (let t = 0; t < surface.length; t += 3) {
+        if (!keep(t)) continue;
         positions.copyWithin(kept * 3, t * 3, t * 3 + 9);
         normals.copyWithin(kept * 3, t * 3, t * 3 + 9);
         surface.copyWithin(kept, t, t + 3);
