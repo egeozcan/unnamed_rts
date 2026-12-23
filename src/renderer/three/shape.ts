@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { type Surface, surfaceOf } from './surfaces.js';
 
 /**
  * A colour slot on a model. Team slots are resolved per player when the geometry is realised, so one
@@ -14,9 +15,26 @@ const TEAM_DARK = 0.55;
 /** 'teamLight' is the team colour lerped this far toward white. */
 const TEAM_LIGHT_WHITE = 0.35;
 
+/** Faces of round primitives blend into each other up to this angle; their caps stay crisp. */
+const ROUND_CREASE = (80 * Math.PI) / 180;
+/** Flat-sided primitives: only (nearly) coplanar triangles belong together. */
+const FLAT_CREASE = (12 * Math.PI) / 180;
+/** Sides of a curved outline blend, the rim around its lid does not. */
+export const CURVED_CREASE = (40 * Math.PI) / 180;
+/** Triangle altitudes are packed as a fraction of this many world units. */
+export const EDGE_RANGE = 128;
+
+/** Faces pointing further down than this never face the camera, even when a hull leans out of a turn. */
+const HIDDEN_BELOW = -0.78;
+
+export type Outline = readonly (readonly [number, number])[];
+type Point3 = readonly [number, number, number];
+
 interface Primitive {
     geometry: THREE.BufferGeometry;
     paint: Paint;
+    /** Neighbouring faces at a smaller angle than this are shaded as one smooth surface. */
+    crease: number;
 }
 
 interface RodOptions {
@@ -25,6 +43,8 @@ interface RodOptions {
     /** Heading in the ground plane, radians (0 = +X / forward, positive turns toward +Z). */
     yaw?: number;
     segments?: number;
+    /** Leaves out the end caps, for ends that are buried in something. */
+    open?: boolean;
     /** Radius at the far end (defaults to `radius`). */
     endRadius?: number;
 }
@@ -37,6 +57,7 @@ interface RodOptions {
  */
 export class Shape {
     private readonly primitives: Primitive[] = [];
+    private tumbles = false;
 
     /** Axis-aligned box centred on (x, z), standing on y0. */
     box(x: number, z: number, sx: number, sz: number, y0: number, sy: number, paint: Paint, yaw = 0): this {
@@ -93,6 +114,41 @@ export class Shape {
         return this.push(geometry, paint);
     }
 
+    /**
+     * Convex plan outline (x, z) rising from y0 to `top`: either another outline with as many points, or a
+     * scale about the origin (then slid by `topShiftX`). Cast turrets, sloped cabs, hulls with cut corners.
+     * Raise `crease` for curved outlines, whose sides should blend into each other.
+     */
+    loft(outline: Outline, y0: number, height: number, top: Outline | number, paint: Paint, topShiftX = 0, crease = FLAT_CREASE): this {
+        const n = outline.length;
+        const bottom = outline.map(([x, z]) => [x, y0, z]);
+        const upper = typeof top === 'number' ? outline.map(([x, z]) => [x * top + topShiftX, z * top] as const) : top;
+        const lid = upper.map(([x, z]) => [x, y0 + height, z]);
+        const cx = outline.reduce((sum, [x]) => sum + x, 0) / n, cz = outline.reduce((sum, [, z]) => sum + z, 0) / n;
+        let area = 0;
+        for (let i = 0; i < n; i++) {
+            const [ax, az] = outline[i], [bx, bz] = outline[(i + 1) % n];
+            area += (ax - cx) * (bz - cz) - (bx - cx) * (az - cz);
+        }
+        const positions: number[] = [];
+        const triangle = (a: number[], b: number[], c: number[]) => {
+            if (area > 0) positions.push(...a, ...c, ...b);
+            else positions.push(...a, ...b, ...c);
+        };
+        for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n;
+            triangle(bottom[i], bottom[j], lid[j]);
+            triangle(bottom[i], lid[j], lid[i]);
+            if (i > 0 && j > 0) {
+                triangle(lid[0], lid[i], lid[j]);
+                triangle(bottom[0], bottom[j], bottom[i]);
+            }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        return this.push(geometry, paint, crease);
+    }
+
     /** Box centred on (x, y, z), pitched (nose up, around Z) and then yawed (launcher boxes, tilted plates). */
     obox(x: number, y: number, z: number, sx: number, sy: number, sz: number, paint: Paint, pitch = 0, yaw = 0): this {
         const geometry = new THREE.BoxGeometry(sx, sy, sz);
@@ -103,12 +159,12 @@ export class Shape {
     }
 
     /** Extrude a side (x,y) or plan (x,z) outline along the remaining axis, starting at offset. */
-    profile(plane: 'xy' | 'xz', outline: [number, number][], offset: number, depth: number, paint: Paint): this {
+    profile(plane: 'xy' | 'xz', outline: [number, number][], offset: number, depth: number, paint: Paint, crease = FLAT_CREASE): this {
         const path = new THREE.Shape(outline.map(([x, v]) => new THREE.Vector2(x, plane === 'xy' ? v : -v)));
         const geometry = new THREE.ExtrudeGeometry(path, { depth, bevelEnabled: false });
         geometry.translate(0, 0, offset);
         if (plane === 'xz') geometry.rotateX(-Math.PI / 2);
-        return this.push(geometry, paint);
+        return this.push(geometry, paint, crease);
     }
 
     /** A thin triangular panel, with outward normals on both sides for sails and swept wings. */
@@ -116,6 +172,19 @@ export class Shape {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...c, ...b, ...a], 3));
         return this.push(geometry, paint);
+    }
+
+    /** A curved two-sided sheet stretched between two edges with as many points (sails, bent wings). */
+    ribbon(a: readonly Point3[], b: readonly Point3[], paint: Paint): this {
+        const positions: number[] = [];
+        for (let i = 0; i + 1 < a.length; i++) {
+            for (const [p, q, r] of [[a[i], a[i + 1], b[i]], [a[i + 1], b[i + 1], b[i]]]) {
+                positions.push(...p, ...q, ...r, ...r, ...q, ...p);
+            }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        return this.push(geometry, paint, CURVED_CREASE);
     }
 
     /** Flat hub detail on the outside of a wheel or track. No hidden backs or side walls. */
@@ -130,7 +199,7 @@ export class Shape {
     cyl(x: number, z: number, radiusTop: number, radiusBottom: number, y0: number, sy: number, paint: Paint, segments = 10): this {
         const geometry = new THREE.CylinderGeometry(radiusTop, radiusBottom, sy, segments);
         geometry.translate(x, y0 + sy / 2, z);
-        return this.push(geometry, paint);
+        return this.push(geometry, paint, ROUND_CREASE);
     }
 
     /** Hemisphere dome centred on (x, z), sitting on y0. `squash` scales its height. */
@@ -138,14 +207,14 @@ export class Shape {
         const geometry = new THREE.SphereGeometry(radius, segments, Math.max(3, segments >> 1), 0, Math.PI * 2, 0, Math.PI / 2);
         geometry.scale(1, squash, 1);
         geometry.translate(x, y0, z);
-        return this.push(geometry, paint);
+        return this.push(geometry, paint, ROUND_CREASE);
     }
 
     sphere(x: number, y: number, z: number, radius: number, paint: Paint, scale: [number, number, number] = [1, 1, 1], segments = 10): this {
         const geometry = new THREE.SphereGeometry(radius, segments, Math.max(4, segments >> 1));
         geometry.scale(scale[0], scale[1], scale[2]);
         geometry.translate(x, y, z);
-        return this.push(geometry, paint);
+        return this.push(geometry, paint, ROUND_CREASE);
     }
 
     /** Low-poly faceted crystal / rock. */
@@ -159,25 +228,38 @@ export class Shape {
 
     /** Cylinder starting at (x, y, z) and extending `length` along its heading (barrels, struts, booms). */
     rod(x: number, y: number, z: number, radius: number, length: number, paint: Paint, options: RodOptions = {}): this {
-        const { pitch = 0, yaw = 0, segments = 8, endRadius = radius } = options;
-        const geometry = new THREE.CylinderGeometry(endRadius, radius, length, segments);
+        const { pitch = 0, yaw = 0, segments = 8, endRadius = radius, open = false } = options;
+        const geometry = new THREE.CylinderGeometry(endRadius, radius, length, segments, 1, open);
         geometry.rotateZ(-Math.PI / 2);      // along +X, centred
         geometry.translate(length / 2, 0, 0); // starts at origin
         if (pitch) geometry.rotateZ(pitch);
         if (yaw) geometry.rotateY(-yaw);
         geometry.translate(x, y, z);
-        return this.push(geometry, paint);
+        // A square or triangular rod is a prism, not a badly tessellated tube
+        return this.push(geometry, paint, segments > 4 ? ROUND_CREASE : FLAT_CREASE);
+    }
+
+    /** For aircraft, which bank steeply: keeps the undersides that are otherwise left out. */
+    tumbling(): this {
+        this.tumbles = true;
+        return this;
+    }
+
+    /** Scales everything added so far about the origin. */
+    scale(factor: number): this {
+        for (const { geometry } of this.primitives) geometry.scale(factor, factor, factor);
+        return this;
     }
 
     /** Copies every primitive of another shape, mirrored across the X axis (z -> -z). */
     mirrorZ(): this {
         const count = this.primitives.length;
         for (let i = 0; i < count; i++) {
-            const { geometry, paint } = this.primitives[i];
+            const { geometry, paint, crease } = this.primitives[i];
             const mirrored = geometry.clone();
             mirrored.scale(1, 1, -1);
             flipWinding(mirrored);
-            this.primitives.push({ geometry: mirrored, paint });
+            this.primitives.push({ geometry: mirrored, paint, crease });
         }
         return this;
     }
@@ -186,13 +268,17 @@ export class Shape {
         return this.primitives.length === 0;
     }
 
-    private push(geometry: THREE.BufferGeometry, paint: Paint): this {
-        this.primitives.push({ geometry, paint });
+    private push(geometry: THREE.BufferGeometry, paint: Paint, crease = FLAT_CREASE): this {
+        this.primitives.push({ geometry, paint, crease });
         return this;
     }
 
-    /** Merge all primitives into one flat-shaded, vertex-coloured geometry for the given team colour. */
-    realize(team: THREE.Color): THREE.BufferGeometry {
+    /**
+     * Merge all primitives into one vertex-coloured geometry for the given team colour. The fourth colour
+     * component carries surface data for the model shader (see packSurface). `livery` swaps palette colours,
+     * so shared structures can wear their owner's faction finish.
+     */
+    realize(team: THREE.Color, livery?: Livery): THREE.BufferGeometry {
         const teamDark = team.clone().multiplyScalar(TEAM_DARK);
         const teamLight = team.clone().lerp(new THREE.Color(1, 1, 1), TEAM_LIGHT_WHITE);
         const scratch = new THREE.Color();
@@ -201,7 +287,7 @@ export class Shape {
             if (paint === 'teamDark') return teamDark;
             if (paint === 'teamLight') return teamLight;
             return scratch.setHex(paint);
-        }, null);
+        }, null, livery);
     }
 
     /**
@@ -211,32 +297,39 @@ export class Shape {
      * 0 / 0.55 and 'teamLight' (the team colour lerped 35% toward white) 0.35 / 0.65: the same
      * colours `realize` bakes in.
      */
-    realizeTeamless(): THREE.BufferGeometry {
+    realizeTeamless(livery?: Livery): THREE.BufferGeometry {
         const black = new THREE.Color(0, 0, 0);
         const light = new THREE.Color(TEAM_LIGHT_WHITE, TEAM_LIGHT_WHITE, TEAM_LIGHT_WHITE);
         const scratch = new THREE.Color();
         return this.merge(
             paint => paint === 'teamLight' ? light : typeof paint === 'string' ? black : scratch.setHex(paint),
-            paint => paint === 'team' ? 1 : paint === 'teamDark' ? TEAM_DARK : paint === 'teamLight' ? 1 - TEAM_LIGHT_WHITE : 0
+            paint => paint === 'team' ? 1 : paint === 'teamDark' ? TEAM_DARK : paint === 'teamLight' ? 1 - TEAM_LIGHT_WHITE : 0,
+            livery
         );
     }
 
-    private merge(colorOf: (paint: Paint) => THREE.Color, teamMixOf: ((paint: Paint) => number) | null): THREE.BufferGeometry {
-        const parts = this.primitives.map(({ geometry, paint }) => {
+    private merge(
+        colorOf: (paint: Paint) => THREE.Color, teamMixOf: ((paint: Paint) => number) | null, livery: Livery | undefined
+    ): THREE.BufferGeometry {
+        const parts = this.primitives.map(({ geometry, paint: original, crease }) => {
+            const paint = typeof original === 'number' ? livery?.get(original) ?? original : original;
             const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone();
             flat.deleteAttribute('uv');
-            flat.deleteAttribute('normal');
-            flat.computeVertexNormals(); // non-indexed => per-face (flat) normals
+            const shaded = shadeFaces(flat.getAttribute('position'), crease, typeof paint === 'number' ? surfaceOf(paint) : 0);
+            const { positions, normals, surface } = this.tumbles ? shaded : withoutUndersides(shaded);
+            flat.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            flat.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
 
             const color = colorOf(paint);
             const vertexCount = flat.getAttribute('position').count;
-            const colors = new Float32Array(vertexCount * 3);
+            const colors = new Float32Array(vertexCount * 4);
             for (let v = 0; v < vertexCount; v++) {
-                colors[v * 3] = color.r;
-                colors[v * 3 + 1] = color.g;
-                colors[v * 3 + 2] = color.b;
+                colors[v * 4] = color.r;
+                colors[v * 4 + 1] = color.g;
+                colors[v * 4 + 2] = color.b;
+                colors[v * 4 + 3] = surface[v];
             }
-            flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            flat.setAttribute('color', new THREE.BufferAttribute(colors, 4));
             if (teamMixOf) {
                 const mix = new Float32Array(vertexCount).fill(teamMixOf(paint));
                 flat.setAttribute(TEAM_MIX_ATTRIBUTE, new THREE.BufferAttribute(mix, 1));
@@ -250,6 +343,111 @@ export class Shape {
         merged.computeBoundingSphere();
         return merged;
     }
+}
+
+/** Palette swaps: original colour -> replacement. */
+export type Livery = ReadonlyMap<number, number>;
+
+interface ShadedFaces {
+    positions: Float32Array;
+    normals: Float32Array;
+    surface: Float32Array;
+}
+
+/**
+ * Normals and per-vertex surface data of a triangle soup.
+ *
+ * Triangles that meet at less than `crease` share smooth normals. Every other edge is a real corner of the
+ * solid, which the shader bevels and wears. For that it needs to know how far a fragment is from the
+ * triangle's hard edges, without barycentric attributes (some devices are short of attribute slots): vertex
+ * i carries its distance to the opposite edge, and gl_VertexID tells the shader which vertex it is.
+ * Packed as surface * 8 + hard-edge bits + altitude / EDGE_RANGE (always below 1).
+ */
+function shadeFaces(
+    position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, crease: number, kind: Surface
+): ShadedFaces {
+    const count = position.count, triangles = count / 3;
+    const p = (v: number) => [position.getX(v), position.getY(v), position.getZ(v)] as const;
+    const ids = new Map<string, number>();
+    const id = new Int32Array(count);
+    for (let v = 0; v < count; v++) {
+        const key = p(v).map(c => Math.round(c * 1000)).join();
+        let index = ids.get(key);
+        if (index === undefined) ids.set(key, index = ids.size);
+        id[v] = index;
+    }
+
+    // Area-weighted face normals, and the triangles around each corner and edge
+    const face = new Float32Array(triangles * 3), area = new Float32Array(triangles);
+    const corners = new Map<number, number[]>(), edges = new Map<string, number[]>();
+    const edgeKey = (a: number, b: number) => a < b ? `${a},${b}` : `${b},${a}`;
+    const add = <K>(map: Map<K, number[]>, key: K, t: number) => {
+        const list = map.get(key);
+        if (list) list.push(t);
+        else map.set(key, [t]);
+    };
+    for (let t = 0; t < triangles; t++) {
+        const [a, b, c] = [p(t * 3), p(t * 3 + 1), p(t * 3 + 2)];
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const length = Math.hypot(nx, ny, nz);
+        area[t] = length;
+        if (length > 0) face.set([nx / length, ny / length, nz / length], t * 3);
+        else face[t * 3 + 1] = 1;
+        for (let i = 0; i < 3; i++) {
+            add(corners, id[t * 3 + i], t);
+            add(edges, edgeKey(id[t * 3 + (i + 1) % 3], id[t * 3 + (i + 2) % 3]), t);
+        }
+    }
+
+    const limit = Math.cos(crease);
+    const joined = (s: number, t: number) =>
+        face[s * 3] * face[t * 3] + face[s * 3 + 1] * face[t * 3 + 1] + face[s * 3 + 2] * face[t * 3 + 2] >= limit;
+    const normals = new Float32Array(count * 3), surface = new Float32Array(count);
+    for (let t = 0; t < triangles; t++) {
+        let hard = 0;
+        for (let i = 0; i < 3; i++) {
+            const around = edges.get(edgeKey(id[t * 3 + (i + 1) % 3], id[t * 3 + (i + 2) % 3]))!;
+            if (!around.some(s => s !== t && joined(s, t))) hard |= 1 << i;
+        }
+        for (let i = 0; i < 3; i++) {
+            const v = t * 3 + i;
+            let nx = 0, ny = 0, nz = 0;
+            for (const s of corners.get(id[v])!) {
+                if (s !== t && !joined(s, t)) continue;
+                nx += face[s * 3] * area[s];
+                ny += face[s * 3 + 1] * area[s];
+                nz += face[s * 3 + 2] * area[s];
+            }
+            const length = Math.hypot(nx, ny, nz) || 1;
+            normals.set([nx / length, ny / length, nz / length], v * 3);
+
+            const a = p(t * 3 + (i + 1) % 3), b = p(t * 3 + (i + 2) % 3);
+            const base = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+            surface[v] = kind * 8 + hard + Math.min(area[t] / base / EDGE_RANGE, 0.999);
+        }
+    }
+    const positions = new Float32Array(count * 3);
+    for (let v = 0; v < count; v++) positions.set(p(v), v * 3);
+    return { positions, normals, surface };
+}
+
+/** Drops degenerate triangles and those that face the ground. The camera never sees them. */
+function withoutUndersides({ positions, normals, surface }: ShadedFaces): ShadedFaces {
+    let kept = 0;
+    for (let t = 0; t < surface.length; t += 3) {
+        const at = (v: number, axis: number) => positions[(t + v) * 3 + axis];
+        const ux = at(1, 0) - at(0, 0), uy = at(1, 1) - at(0, 1), uz = at(1, 2) - at(0, 2);
+        const vx = at(2, 0) - at(0, 0), vy = at(2, 1) - at(0, 1), vz = at(2, 2) - at(0, 2);
+        const ny = uz * vx - ux * vz, area = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx);
+        if (area < 1e-6 || ny / area < HIDDEN_BELOW) continue;
+        positions.copyWithin(kept * 3, t * 3, t * 3 + 9);
+        normals.copyWithin(kept * 3, t * 3, t * 3 + 9);
+        surface.copyWithin(kept, t, t + 3);
+        kept += 3;
+    }
+    return { positions: positions.slice(0, kept * 3), normals: normals.slice(0, kept * 3), surface: surface.slice(0, kept) };
 }
 
 function flipWinding(geometry: THREE.BufferGeometry): void {

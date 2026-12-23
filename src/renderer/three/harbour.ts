@@ -1,0 +1,490 @@
+import { capsule, course, plan, roundedRect } from './curves.js';
+import type { ModelDef } from './models.js';
+import { C } from './palette.js';
+import { at, part, turretMuzzles, type Vec3 } from './parts.js';
+import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS } from './projection.js';
+import { type Outline, type Paint, Shape } from './shape.js';
+import { TIDE } from './tidebound.js';
+
+/**
+ * Tidebound buildings. Same footprints, doors, landing slots and heights as the shared blueprints in
+ * structures.ts, but a harbour instead of a barracks town: rounded quays, pearl shells, brass ribs, basins of
+ * sea water and sails. No right angle that a Vanguard engineer would recognise.
+ */
+const { keel, slate, ivory, ivoryShade, quay: stone, brass, silk, sea, water, ember } = TIDE;
+
+/** Rounded stone quay with a dark kerb and mooring lamps at the corners. */
+function quay(s: Shape, w: number, h: number, radius: number, lamps = true): void {
+    const outline = roundedRect(w - 1, h - 1, radius);
+    course(s, outline, 0, 1.4, 0, 0.8, slate);
+    course(s, outline, 1.4, 0.6, 1, 1.2, brass);
+    course(s, outline, 1.4, 0.8, 2.2, 2.4, stone);
+    if (!lamps) return;
+    const x = w / 2 - radius * 0.36, z = h / 2 - radius * 0.36;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bollard(s, sx * x, sz * z, 2.2);
+}
+
+function bollard(s: Shape, x: number, z: number, y: number): void {
+    s.cyl(x, z, 1.1, 1.6, y, 2.4, keel, 8);
+    s.sphere(x, y + 3.2, z, 1.3, sea, [1, 1, 1], 6);
+}
+
+/** Sunken pool: brass rim, still water, a lit edge. */
+function basin(s: Shape, outline: Outline, y: number): void {
+    course(s, outline, y, 1.2, 0, 0.3, ivory);
+    course(s, outline, y + 0.5, 0.8, 1, 1, sea);
+    course(s, outline, y + 0.7, 0.7, 1.6, 1.6, water);
+}
+
+/** Fluted dome: a pearl skirt, a crown in `paint`, and brass ribs between the petals. */
+function petalDome(s: Shape, x: number, z: number, y: number, radius: number, height: number, petals: number, paint: Paint = 'team', phase = 0): void {
+    const rows = 5;
+    const point = (row: number, a: number, swell = 0): Vec3 => {
+        const t = row / rows * Math.PI / 2;
+        const r = Math.cos(t) * radius + swell;
+        return [x + Math.cos(a) * r, y + Math.sin(t) * height + swell * 0.6, z + Math.sin(a) * r];
+    };
+    for (let i = 0; i < petals; i++) {
+        const from = phase + i / petals * Math.PI * 2, to = phase + (i + 1) / petals * Math.PI * 2;
+        const lines = [0, 1 / 3, 2 / 3, 1].map(t => {
+            const swell = Math.sin(t * Math.PI) * radius * 0.055;
+            return Array.from({ length: rows + 1 }, (_, row) => point(row, from + (to - from) * t, swell * (1 - row / rows)));
+        });
+        for (let k = 0; k < 3; k++) {
+            s.ribbon(lines[k].slice(0, 3), lines[k + 1].slice(0, 3), ivory);
+            s.ribbon(lines[k].slice(2), lines[k + 1].slice(2), paint);
+        }
+        for (let row = 0; row < rows; row++) {
+            const a = point(row, from, 0.2), b = point(row + 1, from, 0.2);
+            const run = Math.hypot(b[0] - a[0], b[2] - a[2]), rise = b[1] - a[1];
+            s.rod(a[0], a[1], a[2], Math.max(0.5, radius * 0.028), Math.hypot(run, rise) + 0.3, brass,
+                { pitch: Math.atan2(rise, run), yaw: Math.atan2(b[2] - a[2], b[0] - a[0]), segments: 5 });
+        }
+    }
+    s.cyl(x, z, radius * 0.1, radius * 0.16, y + height - 0.4, 1.4, brass, 10);
+}
+
+/** Triangular sail between a mast head and two sheets, bellying to one side. */
+function sail(s: Shape, head: Vec3, tack: Vec3, clew: Vec3, belly: number, paint: Paint): void {
+    const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const steps = [0, 0.25, 0.5, 0.75, 0.97];
+    const luff = steps.map(t => mix(tack, head, t)), leech = steps.map(t => mix(clew, head, t));
+    const middle = steps.map((t, i): Vec3 => {
+        const p = mix(luff[i], leech[i], 0.5);
+        return [p[0], p[1] + belly * 0.4 * (1 - t), p[2] + belly * (1 - t)];
+    });
+    s.ribbon(luff, middle, paint).ribbon(middle, leech, paint);
+}
+
+/** Curved boom sweeping up and over, drawn as short rods. Returns its tip. */
+function boom(s: Shape, x: number, y: number, z: number, reach: number, rise: number, yaw: number, radius: number, paint: Paint): Vec3 {
+    let previous: Vec3 = [x, y, z];
+    for (let i = 1; i <= 6; i++) {
+        const t = i / 6 * Math.PI / 2;
+        const r = (1 - Math.cos(t)) * reach;
+        const next: Vec3 = [x + Math.cos(yaw) * r, y + Math.sin(t) * rise, z + Math.sin(yaw) * r];
+        const run = Math.hypot(next[0] - previous[0], next[2] - previous[2]);
+        const thick = radius * (1 - i / 6 * 0.45);
+        s.rod(...previous, thick, Math.hypot(run, next[1] - previous[1]) + 0.4, i % 2 ? paint : brass,
+            { pitch: Math.atan2(next[1] - previous[1], run), yaw, segments: 8 });
+        previous = next;
+    }
+    return previous;
+}
+
+const shifted = (outline: Outline, x: number, z: number): [number, number][] => outline.map(([px, pz]) => [px + x, pz + z]);
+
+/** Shipyard: a scallop-roofed mould loft beside a basin with a hull on the stocks. */
+function conyard(w: number, h: number): ModelDef {
+    const s = new Shape();
+    quay(s, w, h, 24);
+    s.cyl(-14, -4, 28, 29, 2, 2.4, slate, 28);
+    s.cyl(-14, -4, 26.4, 27, 4.4, 6, ivory, 28);
+    s.cyl(-14, -4, 27, 27, 9.4, 1.4, brass, 28);
+    petalDome(s, -14, -4, 10, 25.6, 14, 10, 'team', 0.2);
+    s.cyl(-14, -4, 6, 6.6, 22.4, 2.4, ivory, 16);
+    s.dome(-14, -4, 24.6, 5, sea, 0.6, 14);
+    // Lit doorway to the south
+    s.box(-14, 23.4, 16, 3, 2, 8, ivory);
+    s.box(-14, 24.8, 11, 1, 2.4, 6, keel);
+    s.box(-14, 25.2, 9, 0.6, 7, 0.8, sea);
+    // Fitting-out basin with a half-planked hull
+    const pool = shifted(roundedRect(24, 62, 11), 28, 6);
+    basin(s, pool, 2.2);
+    const hull = shifted(plan([[-19, 0], [-15, 5.6], [4, 6.6], [20, 0]]).map(([x, z]) => [z, x]), 28, 6);
+    course(s, hull, 3, 3, 1.6, 0.4, keel);
+    course(s, hull, 6, 1.2, 0.4, 0, ivory);
+    course(s, hull, 7.2, 0.2, 1.2, 1.2, slate);
+    for (const z of [-8, -1, 6, 13, 20]) {
+        s.box(28, z, 12.4 - Math.abs(z - 6) * 0.22, 1, 7.2, 1.2, brass);
+        s.rod(28, 7, z, 0.5, 4 - Math.abs(z - 6) * 0.08, brass, { pitch: Math.PI / 2, segments: 5 });
+    }
+    // Swan-neck crane
+    s.cyl(12, -34, 4.4, 5, 2, 5, slate, 14);
+    s.cyl(12, -34, 3.6, 3.6, 7, 1.4, brass, 14);
+    const tip = boom(s, 12, 8, -34, 24, 23, 0.95, 2.6, ivory);
+    s.rod(tip[0], tip[1], tip[2], 0.35, 12, keel, { pitch: -Math.PI / 2, segments: 4 });
+    s.box(tip[0], tip[2], 5, 5, tip[1] - 14, 2, brass, 0.4);
+    for (const [x, z, r] of [[-30, 34, 3.4], [-22, 37, 2.4]]) s.cyl(x, z, r, r, 2.2, 3, brass, 10).cyl(x, z, r * 0.6, r * 0.6, 5.2, 0.3, keel, 10);
+    return { parts: [part(s)], emitters: [{ pos: [-14, 29, -4], kind: 'steam' }] };
+}
+
+/** Tide engine: a captive sphere of sea light turning over a round basin, gripped by three pearl fins. */
+function powerPlant(w: number, h: number): ModelDef {
+    const s = new Shape();
+    quay(s, w, h, 26, false);
+    basin(s, plan([[-24, 0], [-17, 17], [0, 24], [17, 17], [24, 0]], 3), 2.2);
+    s.cyl(0, 0, 9, 13, 3.4, 5, ivory, 20);
+    s.cyl(0, 0, 9.4, 9.4, 8.4, 1.2, brass, 20);
+    s.cyl(0, 0, 6, 8.6, 9.6, 4, slate, 16);
+    s.sphere(0, 22, 0, 10.4, sea, [1, 1, 1], 16);
+    for (const y of [16, 22, 28]) {
+        const r = Math.sqrt(10.4 ** 2 - (y - 22) ** 2) + 0.7;
+        s.cyl(0, 0, r, r, y - 0.6, 1.2, brass, 20);
+    }
+    s.cyl(0, 0, 2, 5, 31.6, 3, ivory, 14).cyl(0, 0, 0.7, 1.2, 34.6, 3.2, brass, 8);
+    const steam: Vec3[] = [];
+    for (let i = 0; i < 3; i++) {
+        const a = Math.PI / 2 + i * Math.PI * 2 / 3;
+        const fin = (r: number, y: number, side: number): Vec3 =>
+            [Math.cos(a) * r - Math.sin(a) * side, y, Math.sin(a) * r + Math.cos(a) * side];
+        // Tapering horn: outer face in team paint, flanks in pearl
+        const outer: [number, number, number][] = [[23, 2, 5.4], [22, 11, 4.8], [18.6, 21, 3.8], [13.4, 29, 2.2], [10.4, 33, 0.6]];
+        const inner: [number, number, number][] = [[14, 2, 4.6], [14.8, 11, 4], [13.4, 20, 3], [10.6, 27, 1.8], [9.6, 32, 0.5]];
+        const line = (rows: typeof outer, sign: number) => rows.map(([r, y, half]) => fin(r, y, half * sign));
+        s.ribbon(line(outer, -1), line(outer, 1), 'team');
+        s.ribbon(line(inner, -1), line(inner, 1), ivoryShade);
+        for (const sign of [-1, 1]) s.ribbon(line(outer, sign), line(inner, sign), ivory);
+        s.rod(...fin(17, 6, 0), 1.6, 8, brass, { yaw: a + Math.PI, segments: 8 });
+        const foot = fin(24.4, 0, 0);
+        s.cyl(foot[0], foot[2], 3, 3.6, 2, 3, slate, 10);
+        const b = a + Math.PI / 3;
+        steam.push([Math.cos(b) * 20, 4, Math.sin(b) * 20]);
+        s.cyl(Math.cos(b) * 20, Math.sin(b) * 20, 2, 2.6, 3, 3, brass, 10);
+        s.cyl(Math.cos(b) * 20, Math.sin(b) * 20, 1.4, 1.4, 6, 0.1, keel, 8);
+    }
+    return { parts: [part(s)], emitters: steam.map(pos => ({ pos, kind: 'steam' as const })) };
+}
+
+/** Pearl works: a long ribbed smelting shell, two onion silos and a round ore pool at the dock. */
+function refinery(w: number, h: number): ModelDef {
+    const s = new Shape();
+    quay(s, w, h, 22);
+    // Ribbed shell lying east-west
+    course(s, shifted(roundedRect(54, 36, 16), -19, -14), 2.2, 7, 0, 0.6, ivory);
+    course(s, shifted(roundedRect(54, 36, 16), -19, -14), 9, 1, -0.4, -0.4, brass);
+    capsule(s, -19, 10, -14, 53, 17, 'team', 0.62);
+    for (const [x, r] of [[-36, 11.6], [-27.6, 15.8], [-19, 17.1], [-10.4, 15.8], [-2, 11.6]]) {
+        for (let i = 0; i < 10; i++) {
+            const a = i / 10 * Math.PI, b = (i + 1) / 10 * Math.PI;
+            const y = Math.sin(a) * r * 0.64, z = -14 + Math.cos(a) * r, y2 = Math.sin(b) * r * 0.64, z2 = -14 + Math.cos(b) * r;
+            s.rod(x, 10 + y, z, 1.1, Math.hypot(z2 - z, y2 - y) + 0.3, ivory, { pitch: Math.atan2(y2 - y, z - z2), yaw: -Math.PI / 2, segments: 5 });
+        }
+    }
+    // Furnace light along the ridge
+    for (const x of [-32, -23.4, -14.8, -6.2]) s.sphere(x, 19.4, -14, 2.4, ember, [1.2, 0.7, 1.5], 8);
+    // Onion silos with amber windows
+    for (const [x, z, k] of [[30, -20, 1], [32, 8, 0.86]]) {
+        s.cyl(x, z, 11 * k, 12 * k, 2, 3, slate, 20);
+        s.sphere(x, 13.4 * k + 2, z, 12 * k, ivory, [1, 0.95, 1], 18);
+        s.cyl(x, z, 12.3 * k, 12.3 * k, 11.6 * k + 2, 3.2 * k, brass, 20);
+        s.cyl(x, z, 12.6 * k, 12.6 * k, 12.5 * k + 2, 1.4 * k, ember, 20);
+        s.cyl(x, z, 4 * k, 10 * k, 20.6 * k + 2, 4.4 * k, 'team', 18);
+        s.cyl(x, z, 1 * k, 4 * k, 25 * k + 2, 5 * k, 'team', 14);
+        s.sphere(x, 31.4 * k + 2, z, 1.8 * k, brass, [1, 1, 1], 8);
+    }
+    s.rod(7, 8, -18, 2, 13, brass, { segments: 10 });
+    s.rod(4, 6, -6, 1.8, 20, brass, { yaw: 0.6, segments: 10 });
+    // Ore pool over the dock on the south side
+    basin(s, shifted(plan([[-15, 0], [-10.6, 10.6], [0, 15], [10.6, 10.6], [15, 0]], 3), -6, 22), 2.2);
+    s.cyl(-6, 22, 9, 6, 3.6, 5, ivory, 18);
+    s.cyl(-6, 22, 9.6, 9.6, 8.6, 1.2, brass, 18);
+    s.cyl(-6, 22, 8.2, 8.2, 9.8, 0.1, keel, 16);
+    s.gem(-7, 10, 21, 5, C.gold, [1.1, 0.6, 1.1], 0.4);
+    s.gem(-3, 10, 24, 3.2, C.goldLight, [1.1, 0.7, 1.1], 0.9);
+    // Spiral flue
+    s.cyl(-43, -30, 2.2, 3.2, 2, 28, ivory, 12);
+    for (let i = 0; i < 4; i++) s.cyl(-43, -30, 3 - i * 0.18, 3.1 - i * 0.18, 7 + i * 6, 1.4, i % 2 ? brass : 'team', 12);
+    s.cyl(-43, -30, 3.4, 2.4, 30, 3, brass, 12);
+    return { parts: [part(s)], emitters: [{ pos: [-43, 34, -30], kind: 'smoke' }] };
+}
+
+/** Crew lodge: an upturned hull for a roof, and training sails on the north quay. */
+function barracks(w: number, h: number): ModelDef {
+    const s = new Shape();
+    quay(s, w, h, 18, false);
+    // Roof ribs follow the hull's plan, narrowing toward the bow in the north
+    const half: [number, number, number][] = [[33, 15, 11], [24, 19.6, 14.4], [12, 20.6, 15.8], [0, 18, 15], [-8, 12, 12.6], [-14, 3, 9.6]];
+    const wall = plan([[33, 0], [33, 14], [22, 19], [0, 17.6], [-13, 0]].map(([z, x]) => [z, x] as const)).map(([z, x]): [number, number] => [x, z]);
+    course(s, wall.reverse(), 2.2, 6, 0.6, 0, ivory);
+    for (const side of [-1, 1]) {
+        const eave = half.map(([z, x]): Vec3 => [side * (x + 0.8), 7, z]);
+        const bilge = half.map(([z, x, top]): Vec3 => [side * x * 0.78, 2 + top * 0.86, z]);
+        const ridge = half.map(([z, , top]): Vec3 => [0, 4 + top, z]);
+        const upper = half.map(([z, x, top]): Vec3 => [side * x * 0.4, 3.6 + top, z]);
+        s.ribbon(eave, bilge, ivory).ribbon(bilge, upper, 'team').ribbon(upper, ridge, 'team');
+        s.facet([0, 15, 33], [side * 11.7, 11.5, 33], [side * 15.8, 7, 33], ivoryShade).facet([0, 15, 33], [side * 15.8, 7, 33], [0, 2, 33], ivoryShade);
+    }
+    for (let i = 0; i + 1 < half.length; i++) {
+        const [z, , top] = half[i], [z2, , top2] = half[i + 1];
+        s.rod(0, 4.3 + top, z, 1, Math.hypot(z - z2, top - top2) + 0.4, brass, { yaw: -Math.PI / 2, pitch: Math.atan2(top2 - top, z - z2), segments: 6 });
+    }
+    s.box(0, 33.6, 10, 1.4, 2, 7.6, brass);
+    s.box(0, 34.2, 7.4, 1, 2, 6.2, keel);
+    s.box(0, 34.6, 6.4, 0.4, 6.6, 0.8, sea);
+    for (const x of [-11, 11]) s.box(x, 33.4, 4, 0.8, 5.4, 2.4, sea);
+    // Training masts
+    for (const [x, paint] of [[-15, 'team'], [9, silk]] as const) {
+        s.rod(x, 2, -20, 0.8, 22, keel, { pitch: Math.PI / 2, segments: 6, endRadius: 0.5 });
+        sail(s, [x, 23, -20], [x + 0.6, 6, -20.5], [x + 14, 6.4, -25], -3, paint);
+        s.rod(x, 5.8, -20, 0.6, 15, brass, { yaw: -0.33, segments: 6 });
+        s.cyl(x, -20, 2.4, 3, 2, 1.6, brass, 10);
+    }
+    return { parts: [part(s)] };
+}
+
+/** Slipway: a vaulted hall astride a launching channel that runs out to the south. */
+function factory(w: number, h: number): ModelDef {
+    const s = new Shape();
+    quay(s, w, h, 20, false);
+    // Launching channel
+    const channel = shifted(roundedRect(40, 56, 10), 0, 19);
+    basin(s, channel, 2);
+    for (const side of [-1, 1]) for (let i = 0; i < 5; i++) s.box(side * 13, 4 + i * 9, 1.4, 4, 3.4, 0.5, brass);
+    for (let i = 0; i < 4; i++) s.box(0, 14 + i * 9, 2, 4, 3.4, 0.3, sea);
+    // Vault: ribs step back to the north, panels alternate between them
+    const arch = (radius: number, height: number): [number, number][] => Array.from({ length: 13 }, (_, i) => {
+        const a = i / 12 * Math.PI;
+        return [Math.cos(a) * radius, 2 + Math.sin(a) ** 0.8 * height];
+    });
+    const bays: [number, number, Paint][] = [[-8, 1, 'team'], [-20, 0.98, ivory], [-32, 0.92, 'team'], [-44, 0.8, ivory]];
+    bays.forEach(([z, k, paint], i) => {
+        const next = bays[i + 1]?.[1] ?? 0.62;
+        const front = arch(43 * k, 29 * k).map(([x, y]): Vec3 => [x, y, z + 6]);
+        const back = arch(43 * next, 29 * next).map(([x, y]): Vec3 => [x, y, i === 3 ? -47 : z - 6]);
+        s.ribbon(front, back, paint);
+        for (let j = 0; j < 12; j++) {
+            const [ax, ay] = front[j], [bx, by] = front[j + 1];
+            s.rod(ax, ay + 0.2, z + 6, 1.3, Math.hypot(bx - ax, by - ay) + 0.5, brass,
+                { pitch: Math.atan2(by - ay, Math.abs(bx - ax)), yaw: bx < ax ? Math.PI : 0, segments: 6 });
+        }
+        if (i === 3) for (let j = 0; j < 12; j++) s.facet(back[j], back[j + 1], [0, 2, -47], ivoryShade);
+    });
+    // Glazed gable set back in the mouth
+    for (let j = 0; j < 12; j++) {
+        const mouth = arch(42, 28);
+        s.facet([mouth[j][0], mouth[j][1], -3], [mouth[j + 1][0], mouth[j + 1][1], -3], [0, 2, -3], keel);
+    }
+    for (const x of [-30, -15, 0, 15, 30]) s.box(x, -2.6, 1.6, 0.8, 2, 27 * Math.sqrt(Math.max(0, 1 - (x / 44) ** 2)), slate);
+    s.box(0, -2.2, 70, 0.8, 13, 1.4, brass);
+    for (const x of [-12, -4, 4, 12]) s.box(x, -2, 5, 0.6, 15.4, 5, sea);
+    s.box(0, -1.8, 26, 0.8, 3, 9, keel);
+    s.dome(0, -20, 30, 5.4, sea, 0.55, 14);
+    s.cyl(0, -20, 5.8, 6.4, 28.4, 2, brass, 14);
+    // Lantern towers either side of the channel
+    for (const side of [-1, 1]) {
+        const x = side * 34, z = 26;
+        s.cyl(x, z, 11.4, 12.4, 2, 3, slate, 20);
+        s.cyl(x, z, 9, 11, 5, 9, ivory, 20);
+        s.cyl(x, z, 9.8, 9.8, 13.4, 1.6, brass, 20);
+        petalDome(s, x, z, 14.8, 9.2, 6, 8, 'team', 0.4);
+        s.sphere(x, 23, z, 2, sea, [1, 1, 1], 8);
+        boom(s, x - side * 6, 12, z - 8, 18, 8, side > 0 ? Math.PI : 0, 1.5, ivory);
+    }
+    return {
+        parts: [part(s)],
+        emitters: [{ pos: [0, 34, -20], kind: 'steam' }],
+    };
+}
+
+/** Observatory: a glass dome under turning brass rings, with a moat and four spires. */
+function techCenter(w: number, h: number): ModelDef {
+    const s = new Shape();
+    quay(s, w, h, 26, false);
+    const moat = plan([[-33, 0], [-23.4, 23.4], [0, 33], [23.4, 23.4], [33, 0]], 3);
+    basin(s, moat, 2);
+    s.cyl(0, 0, 25, 26, 3, 5, ivory, 28);
+    s.cyl(0, 0, 25.6, 25.6, 8, 1.4, brass, 28);
+    petalDome(s, 0, 0, 8.6, 24, 7, 12, 'team', 0.1);
+    s.cyl(0, 0, 13, 14.4, 11, 3.6, slate, 24);
+    s.cyl(0, 0, 13.4, 13.4, 14.6, 1, brass, 24);
+    s.sphere(0, 15.4, 0, 11.2, sea, [1, 1, 1], 18);
+    s.box(0, 30, 9, 12, 3, 3, ivory);
+    s.box(0, 25.6, 9, 2, 3, 7, brass);
+    s.box(0, 26.4, 6.4, 1, 3, 5.6, keel);
+    for (const [x, z] of [[-30, -30], [30, -30], [-30, 30], [30, 30]]) {
+        s.cyl(x, z, 4, 5, 2, 3, slate, 12);
+        s.cyl(x, z, 1, 3.4, 5, 15, ivory, 12);
+        s.cyl(x, z, 2.7, 2.9, 9, 1.4, 'team', 12);
+        s.gem(x, 22, z, 1.9, sea, [0.8, 1.6, 0.8]);
+    }
+    const ring = (radius: number, tilt: number): Shape => {
+        const r = new Shape();
+        for (let i = 0; i < 20; i++) {
+            const at = (k: number): Vec3 => {
+                const a = k / 20 * Math.PI * 2, lift = Math.sin(a) * radius * Math.sin(tilt);
+                return [Math.cos(a) * radius, lift, Math.sin(a) * radius * Math.cos(tilt)];
+            };
+            const a = at(i), b = at(i + 1), run = Math.hypot(b[0] - a[0], b[2] - a[2]);
+            r.rod(...a, 0.8, Math.hypot(run, b[1] - a[1]) + 0.2, brass, { pitch: Math.atan2(b[1] - a[1], run), yaw: Math.atan2(b[2] - a[2], b[0] - a[0]), segments: 5 });
+        }
+        r.sphere(radius, 0, 0, 1.7, silk, [1, 1, 1], 8);
+        return r;
+    };
+    return {
+        parts: [
+            part(s),
+            part(ring(13.4, 0.9), 'spin', 'lit', [0, 18.4, 0], 0.03),
+        ],
+    };
+}
+
+/** Roost: lily-pad landing rings on a curved mole, watched over by a lighthouse. */
+function airforceCommand(w: number, h: number): ModelDef {
+    const s = new Shape();
+    const deck = AIRBASE_PAD_HEIGHT;
+    const mole = roundedRect(w - 1, h - 1, 18);
+    course(s, mole, 0, deck - 0.8, 0, 0.8, keel);
+    course(s, mole, deck - 1, 0.8, 0.6, 0.8, ivory);
+    course(s, mole, deck - 1, 0.95, 3, 3, slate);
+    for (const slot of AIRBASE_SLOT_OFFSETS) {
+        s.cyl(slot.x, slot.y, 11.2, 11.6, deck - 0.4, 0.5, ivory, 26);
+        s.cyl(slot.x, slot.y, 10.2, 10.2, deck, 0.2, 'team', 26);
+        s.cyl(slot.x, slot.y, 8.4, 8.4, deck, 0.3, stone, 24);
+        for (let i = 0; i < 6; i++) {
+            const a = i / 6 * Math.PI * 2;
+            s.box(slot.x + Math.cos(a) * 5.6, slot.y + Math.sin(a) * 5.6, 4.4, 0.8, deck, 0.4, brass, a);
+        }
+        s.cyl(slot.x, slot.y, 1.4, 1.4, deck, 0.5, sea, 10);
+    }
+    // Promenade with inlaid light along the south side
+    course(s, shifted(roundedRect(74, 8, 4), -6, 30), deck - 0.1, 0.3, 0, 0, stone);
+    for (let x = -38; x <= 26; x += 8) s.cyl(x, 30, 1, 1, deck + 0.2, 0.3, sea, 8);
+    // Wing-shaped hangar along the east edge
+    const rib = (z: number, k: number): Vec3[] => [[42.2, deck, z], [42.5, deck + 5 * k, z], [44, deck + 7.6 * k, z], [46, deck + 7.2 * k, z], [48, deck + 4 * k, z], [48.8, deck, z]];
+    const stations: [number, number][] = [[-31, 0.35], [-24, 0.85], [-14, 1], [-4, 0.95], [4, 0.6]];
+    for (let i = 0; i + 1 < stations.length; i++) s.ribbon(rib(...stations[i]), rib(...stations[i + 1]), i % 2 ? ivory : 'team');
+    // Lighthouse on the hangar line, clear of the rightmost pad
+    const x = 45, z = 21;
+    s.cyl(x, z, 4.2, 4.6, deck - 0.4, 3.4, slate, 16);
+    s.cyl(x, z, 2.5, 3.6, deck + 3, 18, ivory, 16);
+    s.cyl(x, z, 3.2, 3.5, deck + 7, 3.4, 'team', 16);
+    s.cyl(x, z, 2.8, 3, deck + 14, 3.4, 'team', 16);
+    s.cyl(x, z, 4.5, 3, deck + 21, 2, ivory, 16);
+    s.cyl(x, z, 4.5, 4.5, deck + 23, 0.8, brass, 16);
+    s.cyl(x, z, 2.9, 2.9, deck + 23.8, 5.4, sea, 14);
+    s.cyl(x, z, 0.9, 4.2, deck + 29.2, 4, 'team', 16);
+    s.cyl(x, z, 0.4, 1, deck + 33.2, 4.4, brass, 8);
+    const beam = new Shape();
+    for (const side of [-1, 1]) beam.taper(0, side * 3.5, 1.2, 1, 2.4, 1.2, -1.6, 4, brass);
+    return { parts: [part(s), part(beam, 'spin', 'lit', [x, deck + 26, z], 0.06)] };
+}
+
+/** Low round foundation with six brass buttresses. */
+function plinth(s: Shape, radius: number, height: number): void {
+    s.cyl(0, 0, radius * 0.94, radius, 0, height * 0.45, slate, 20);
+    s.cyl(0, 0, radius * 0.74, radius * 0.9, height * 0.45, height * 0.55, ivory, 20);
+    for (let i = 0; i < 6; i++) {
+        const a = (i + 0.5) / 6 * Math.PI * 2;
+        s.obox(Math.cos(a) * radius * 0.84, height * 0.6, Math.sin(a) * radius * 0.84, 5, 1.6, 2.2, brass, -0.75, a);
+    }
+}
+
+/** Lance emplacement: a pearl limpet with one long ringed barrel and a single eye. */
+function gunTurret(): ModelDef {
+    const s = new Shape();
+    plinth(s, 17.4, 6.6);
+    s.cyl(0, 0, 11, 11, 6.6, 0.5, sea, 20);
+    const pivot: Vec3 = [0, 7, 0];
+    const t = new Shape();
+    const crown = plan([[-9.6, 0], [-7.6, 6.6], [2, 7.6], [9, 0]]);
+    course(t, crown, 0.2, 2, 0.4, 0, ivory);
+    course(t, crown, 2.2, 0.5, 0, 0.4, brass);
+    course(t, crown, 2.7, 3, 0.4, 3, 'team');
+    t.dome(-1.6, 0, 5.4, 3, sea, 0.8, 12);
+    t.ribbon([[-6, 4.6, 0], [-9, 7.4, 0], [-12, 9, 0]], [[-10, 2.6, 0], [-11.6, 5, 0], [-12.6, 9, 0]], brass);
+    const barrel = new Shape();
+    barrel.rod(5.6, 2.8, 0, 2.2, 4.4, ivory, { segments: 12, endRadius: 1.7 });
+    barrel.rod(9.6, 2.8, 0, 1.1, 8, slate, { segments: 10 });
+    for (const x of [10.6, 13, 15.4]) barrel.rod(x, 2.8, 0, 1.9, 0.9, brass, { segments: 12 });
+    barrel.rod(17.4, 2.8, 0, 1.3, 1.6, sea, { segments: 8, endRadius: 0.5 });
+    return {
+        parts: [part(s), part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.6 }), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 2.6 })],
+        muzzles: turretMuzzles(pivot, [[19, 2.8, 0]]),
+    };
+}
+
+/** Harpoon battery: four brass bolts fanned in an open pearl flower. */
+function samSite(): ModelDef {
+    const s = new Shape();
+    for (let i = 0; i < 4; i++) {
+        const a = (i + 0.5) / 4 * Math.PI * 2;
+        const petal = (r: number, y: number, side: number): Vec3 => [Math.cos(a) * r - Math.sin(a) * side, y, Math.sin(a) * r + Math.cos(a) * side];
+        const rows: [number, number, number][] = [[6, 3, 5], [11, 2.6, 6.8], [15.6, 3, 5], [18.4, 4.4, 0.8]];
+        s.ribbon(rows.map(([r, y, half]) => petal(r, y, -half)), rows.map(([r, y]) => petal(r, y - 0.8, 0)), ivory);
+        s.ribbon(rows.map(([r, y]) => petal(r, y - 0.8, 0)), rows.map(([r, y, half]) => petal(r, y, half)), ivory);
+        s.ribbon(rows.map(([r, y, half]) => petal(r, y + 0.5, -half * 0.45)), rows.map(([r, y, half]) => petal(r, y + 0.5, half * 0.45)), 'team');
+        const foot = petal(14, 0, 0);
+        s.cyl(foot[0], foot[2], 2, 2.6, 0, 2.4, slate, 10);
+    }
+    s.cyl(0, 0, 8, 10, 0, 3.6, slate, 18);
+    s.cyl(0, 0, 8.4, 8.4, 3.2, 0.7, brass, 18);
+    const status = new Shape().cyl(0, 0, 7, 7, 3.9, 0.2, sea, 16);
+    const pivot: Vec3 = [0, 4, 0];
+    const t = new Shape();
+    t.cyl(0, 0, 5, 5.8, 0, 1.6, ivory, 16);
+    t.dome(0, 0, 1.6, 4.8, ivory, 0.75, 14);
+    const pitch = 0.75, cos = Math.cos(pitch), sin = Math.sin(pitch);
+    const missiles: Shape[] = [], tips: Vec3[] = [];
+    for (const [z, yaw] of [[-6.8, -0.12], [-3, -0.05], [3, 0.05], [6.8, 0.12]]) {
+        t.rod(-3.4, 3, z, 1.7, 9.4, 'team', { pitch, yaw, segments: 10 });
+        const mouth: Vec3 = [-3.4 + cos * 9.4, 3 + sin * 9.4, z + Math.sin(yaw) * cos * 9.4];
+        t.rod(mouth[0] - cos, mouth[1] - sin, mouth[2], 2.1, 1.4, brass, { pitch, yaw, segments: 10 });
+        t.rod(-3.4, 3, z, 2.1, 1.4, slate, { pitch, yaw, segments: 10 });
+        missiles.push(new Shape().rod(mouth[0], mouth[1], mouth[2], 1, 2, ivory, { pitch, yaw, segments: 6 })
+            .rod(mouth[0] + cos * 1.8, mouth[1] + sin * 1.8, mouth[2], 1.9, 3.8, ember, { pitch, yaw, segments: 6, endRadius: 0.1 }));
+        tips.push([mouth[0] + cos * 5, mouth[1] + sin * 5, mouth[2]]);
+    }
+    t.rod(0, 2, -7.6, 1, 15.2, brass, { yaw: Math.PI / 2, segments: 8 });
+    return {
+        parts: [
+            part(s),
+            part(status, 'body', 'glow', undefined, undefined, { blink: 50 }),
+            part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.3 }),
+            ...missiles.map((m, i) => part(m, 'turret', 'lit', pivot, undefined, { ammoSlot: i })),
+        ],
+        muzzles: tips.map((tip, i) => ({ pos: at(pivot, tip), frame: 'turret' as const, ammoSlot: i })),
+        ammoSlots: 4,
+    };
+}
+
+/** Watch shell: a ribbed limpet with a glowing slit, and a brass swivel lance on its crown. */
+function pillbox(): ModelDef {
+    const s = new Shape();
+    s.cyl(0, 0, 16, 17, 0, 2.6, slate, 24);
+    s.cyl(0, 0, 14.4, 15.4, 2.6, 1.6, ivory, 24);
+    s.cyl(0, 0, 12.6, 12.6, 4.2, 2.2, keel, 24);
+    s.cyl(0, 0, 12.8, 12.8, 4.9, 0.8, sea, 24);
+    s.cyl(0, 0, 14.4, 14.4, 6.2, 0.9, brass, 24);
+    petalDome(s, 0, 0, 6.8, 13.4, 3.6, 12, 'team', 0);
+    s.cyl(0, 0, 5.4, 6, 9.4, 1, brass, 16);
+    const pivot: Vec3 = [0, 10.2, 0];
+    const t = new Shape();
+    t.sphere(-0.6, 0.6, 0, 4.4, ivory, [1.15, 0.8, 1], 12);
+    t.sphere(1.6, 2, 0, 2.4, sea, [1.1, 0.9, 1], 10);
+    for (const side of [-1, 1]) t.box(2.6, side * 2.8, 6.4, 1.3, 0.2, 2.4, 'team');
+    const barrel = new Shape();
+    barrel.rod(3, 1.4, 0, 1.6, 6, slate, { segments: 8, endRadius: 1.2 });
+    barrel.rod(8.6, 1.4, 0, 1.9, 1.2, brass, { segments: 10 });
+    barrel.rod(9.8, 1.4, 0, 1.2, 2.6, sea, { segments: 8 });
+    barrel.rod(12.2, 1.4, 0, 1.6, 2.4, brass, { segments: 8, endRadius: 0.2 });
+    return {
+        parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.8 })],
+        muzzles: turretMuzzles(pivot, [[14.6, 1.4, 0]]),
+    };
+}
+
+export const harbour: Record<string, (w: number, h: number) => ModelDef> = {
+    conyard, power: powerPlant, refinery, barracks, factory, tech: techCenter, airforce_command: airforceCommand,
+    turret: gunTurret, sam_site: samSite, pillbox,
+};

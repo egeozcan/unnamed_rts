@@ -1,0 +1,264 @@
+import * as THREE from 'three';
+import { fractalNoise, hash2, valueNoise } from './noise.js';
+
+/** World units covered by one repeat of the turf and of the bare-earth texture. */
+export const GROUND_TILE = 220;
+const EARTH_TILE = 110;
+const TURF_SIZE = 1024, EARTH_SIZE = 512;
+
+type Rgb = readonly [number, number, number];
+const GRASS_DARK: Rgb = [66, 74, 46], GRASS: Rgb = [83, 90, 55], GRASS_DRY: Rgb = [112, 107, 68];
+const SOIL: Rgb = [112, 94, 68], SOIL_DARK: Rgb = [84, 70, 52], GRAVEL: Rgb = [128, 116, 95];
+
+function mix(a: Rgb, b: Rgb, t: number): Rgb {
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function step(low: number, high: number, value: number): number {
+    const t = Math.max(0, Math.min(1, (value - low) / (high - low)));
+    return t * t * (3 - 2 * t);
+}
+
+/**
+ * The ground is two seamlessly tiling textures, turf and bare earth, blended in the shader by noise that does
+ * not repeat within a map. Muted and fine-grained on purpose: units must stand out against it in any team
+ * colour. The relief is lit into the textures from the sun's direction. Alpha holds the blending noise (turf)
+ * and the height (earth), so soil settles between the tufts and pebbles stay on top.
+ */
+export interface GroundTextures {
+    turf: THREE.Texture;
+    earth: THREE.Texture;
+}
+
+export function makeGroundTextures(): GroundTextures {
+    const turf = paint(TURF_SIZE, (u, v, out) => {
+        const tone = fractalNoise(u, v, 22, 4);
+        out.color = tone < 0.5 ? mix(GRASS_DARK, GRASS, step(0.25, 0.5, tone)) : mix(GRASS, GRASS_DRY, step(0.5, 0.85, tone));
+        out.height = fractalNoise(u, v, 64, 2) * 1.5 + tone * 1.4;
+        out.alpha = fractalNoise(u, v, 4, 6);
+    });
+    const earth = paint(EARTH_SIZE, (u, v, out) => {
+        const tone = fractalNoise(u, v, 16, 4), grain = fractalNoise(u, v, 64, 2);
+        out.color = mix(mix(SOIL_DARK, SOIL, step(0, 0.62, tone)), GRAVEL, step(0.55, 0.9, grain) * 0.35);
+        out.height = tone * 2.6 + grain * 1.6;
+        out.alpha = tone;
+    });
+    const random = randomizer(20);
+    for (let n = 0; n < 34000; n++) blade(turf, TURF_SIZE, random);
+    for (let n = 0; n < 620; n++) pebble(earth, EARTH_SIZE, random);
+    return { turf: toTexture(turf, TURF_SIZE), earth: toTexture(earth, EARTH_SIZE) };
+}
+
+interface Spot {
+    color: Rgb;
+    height: number;
+    alpha: number;
+}
+
+function paint(size: number, sample: (u: number, v: number, out: Spot) => void): Float32Array {
+    const heights = new Float32Array(size * size), data = new Float32Array(size * size * 4);
+    const spot: Spot = { color: [0, 0, 0], height: 0, alpha: 0 };
+    for (let i = 0; i < size * size; i++) {
+        sample((i % size) / size, Math.floor(i / size) / size, spot);
+        heights[i] = spot.height;
+        data.set(spot.color, i * 4);
+        data[i * 4 + 3] = spot.alpha * 255;
+    }
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            // Rows run south to north (v = 0 is the plane's +Z edge)
+            const row = y * size, east = heights[row + (x + 1) % size], west = heights[row + (x + size - 1) % size];
+            const north = heights[(y + 1) % size * size + x], south = heights[(y + size - 1) % size * size + x];
+            const light = 1 + Math.max(-0.3, Math.min(0.32, (east - west) * 0.55 + (north - south) * 0.22));
+            for (let c = 0; c < 3; c++) data[(row + x) * 4 + c] *= light;
+        }
+    }
+    return data;
+}
+
+function toTexture(source: Float32Array, size: number): THREE.Texture {
+    const texture = new THREE.DataTexture(Uint8Array.from(source, value => Math.max(0, Math.min(255, value))), size, size, THREE.RGBAFormat);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+function randomizer(seed: number): () => number {
+    return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+/** Scales one texel's brightness, wrapping around the edges. `color` replaces it by `amount` first. */
+function touch(data: Float32Array, size: number, x: number, y: number, amount: number, factor: number, color?: Rgb): void {
+    const i = ((y % size + size) % size * size + (x % size + size) % size) * 4;
+    for (let c = 0; c < 3; c++) data[i + c] += ((color ? color[c] : data[i + c]) * factor - data[i + c]) * amount;
+}
+
+/** One blade of grass, spread over neighbouring texels so that it has no pixel stairs. */
+function blade(data: Float32Array, size: number, random: () => number): void {
+    const x0 = random() * size, y0 = random() * size;
+    const length = 4 + random() * 7, lean = (random() - 0.5) * 1.3, factor = random() < 0.5 ? 0.7 : 1.16 + random() * 0.24;
+    for (let t = 0; t < length; t++) {
+        const x = x0 + lean * t, y = Math.floor(y0 + t), cell = Math.floor(x), fade = 0.75 * (1 - t / length * 0.7);
+        touch(data, size, cell, y, (1 - (x - cell)) * fade, factor);
+        touch(data, size, cell + 1, y, (x - cell) * fade, factor);
+    }
+}
+
+/** A half-buried stone, lit from the upper left, with a soft edge and a shadow to the lower right. */
+function pebble(data: Float32Array, size: number, random: () => number): void {
+    const x0 = random() * size, y0 = random() * size;
+    const r = 0.9 + random() ** 4 * 2.6, squash = 0.7 + random() * 0.3, tone = 0.86 + random() * 0.24;
+    const reach = Math.ceil(r) + 2;
+    for (let j = -reach; j <= reach; j++) {
+        for (let i = -reach; i <= reach; i++) {
+            const x = Math.floor(x0) + i, y = Math.floor(y0) + j, dx = x - x0, dy = (y - y0) / squash;
+            const shadow = Math.max(0, Math.min(1, r - Math.hypot(dx - 1, dy + 1) + 0.5));
+            const cover = Math.max(0, Math.min(1, r - Math.hypot(dx, dy) + 0.5));
+            if (shadow > 0) touch(data, size, x, y, shadow * 0.6, 0.72);
+            if (cover > 0) touch(data, size, x, y, cover * 0.8, tone * (1 + (dy - dx) / r * 0.14), GRAVEL);
+        }
+    }
+}
+
+export function makeGroundMaterial({ turf, earth }: GroundTextures): THREE.MeshLambertMaterial {
+    const material = new THREE.MeshLambertMaterial({ map: turf, vertexColors: true });
+    material.onBeforeCompile = shader => {
+        shader.uniforms.uEarth = { value: earth };
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D uEarth;')
+            .replace('#include <map_fragment>', /* glsl */ `
+            // Every layer is turned against the others, so no two repeats ever line up
+            vec2 turned = vec2( vMapUv.x * 0.8 + vMapUv.y * 0.6, vMapUv.y * 0.8 - vMapUv.x * 0.6 );
+            float fine = texture2D( map, turned * 0.49 ).a;
+            // Bending the coordinates hides the square lattice the noise is built on
+            vec2 bend = vec2( fine, texture2D( map, vMapUv * 0.33 + 0.4 ).a ) - 0.5;
+            float broad = texture2D( map, turned * 0.0254 + 0.21 + bend * 0.03 ).a, middle = texture2D( map, vMapUv.yx * 0.089 + 0.57 + bend * 0.07 ).a;
+            vec4 turfNear = texture2D( map, vMapUv );
+            vec3 turf = mix( turfNear.rgb, texture2D( map, turned * 0.61 + 0.4 ).rgb, 0.25 );
+            turf *= mix( vec3( 0.8, 0.88, 0.84 ), vec3( 1.26, 1.14, 0.92 ), smoothstep( 0.3, 0.7, middle * 0.6 + broad * 0.4 ) );
+            vec4 earth = texture2D( uEarth, vMapUv * ${(GROUND_TILE / EARTH_TILE).toFixed(1)} );
+            earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.25 ) * mix( 0.82, 1.18, fine ) * mix( 0.88, 1.12, middle );
+            float bare = broad * 0.45 + middle * 0.4 + fine * 0.15;
+            float cover = smoothstep( 0.535, 0.605, bare + ( fine - turfNear.a ) * 0.1 );
+            // The turf ends in a low, shaded lip
+            float lip = smoothstep( 0.0, 0.35, cover ) * ( 1.0 - smoothstep( 0.35, 0.95, cover ) );
+            diffuseColor.rgb *= mix( turf, earth.rgb, cover ) * ( 1.0 - lip * 0.16 );`);
+    };
+    return material;
+}
+
+/** Soft round falloff, for contact shade under vehicles and the light under hovering hulls. */
+export function makeContactTexture(): THREE.Texture {
+    const size = 64;
+    const data = new Uint8Array(size * size * 4).fill(255);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const r = Math.hypot(x - size / 2 + 0.5, y - size / 2 + 0.5) / (size / 2);
+            data[(y * size + x) * 4 + 3] = 255 * step(0, 1, 1.25 * (1 - r));
+        }
+    }
+    const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    texture.magFilter = texture.minFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+/** Trodden earth around a building: a soft-edged square with a ragged rim. */
+export function makeFoundationTexture(): THREE.Texture {
+    const size = 128;
+    const data = new Uint8Array(size * size * 4).fill(255);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const dx = Math.abs(x / size - 0.5) * 2, dy = Math.abs(y / size - 0.5) * 2;
+            const edge = 1 - (dx ** 3.2 + dy ** 3.2) ** (1 / 3.2);
+            const ragged = edge + (fractalNoise(x / size, y / size, 7, 4) - 0.5) * 0.3;
+            data[(y * size + x) * 4 + 3] = 255 * step(0, 0.3, ragged) * step(0, 0.06, edge);
+        }
+    }
+    const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    texture.magFilter = texture.minFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+/** Downwash under a hovering hull: a bright rippled skirt around it, and nothing where its shadow lies. */
+export function makeHoverTexture(): THREE.Texture {
+    const size = 128;
+    const data = new Uint8Array(size * size * 4).fill(255);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
+            const r = (Math.abs(dx) ** 2.6 + Math.abs(dy) ** 2.6) ** (1 / 2.6);
+            const angle = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
+            const spray = fractalNoise(angle, r * 0.3, 24, 2);
+            const ripple = 0.7 + 0.3 * Math.sin(r * 34 + spray * 5);
+            data[(y * size + x) * 4 + 3] = 255 * step(0.42, 0.62, r) * (1 - step(0.6, 0.86 + spray * 0.14, r)) * ripple * (0.55 + spray * 0.6);
+        }
+    }
+    const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    texture.magFilter = texture.minFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+/** At most this many clumps of scatter, however large the map. */
+const MAX_CLUMPS = 6000;
+
+/** Grass tufts and stones strewn over the map. All of it is lower than a foundation slab or a tank's track. */
+export function makeScatter(mapWidth: number, mapHeight: number): THREE.InstancedMesh[] {
+    const cell = Math.max(38, Math.sqrt(mapWidth * mapHeight / MAX_CLUMPS));
+    const tufts: number[][] = [], stones: number[][] = [];
+    for (let row = 0; row * cell < mapHeight; row++) {
+        for (let column = 0; column * cell < mapWidth; column++) {
+            const pick = (n: number) => hash2(column * 1.7 + n * 13.1, row * 2.3 + n * 7.7);
+            const x = (column + pick(1)) * cell, z = (row + pick(2)) * cell;
+            const stony = valueNoise(x / 170 + 5, z / 170 + 9) > 0.56;
+            const count = Math.floor(pick(3) * (stony ? 4.4 : 5.4));
+            for (let i = 0; i < count; i++) {
+                const spread = 3 + i * 2.6, angle = pick(4 + i) * Math.PI * 2;
+                (stony ? stones : tufts).push([x + Math.cos(angle) * spread, z + Math.sin(angle) * spread, pick(20 + i) * 6.3, 0.55 + pick(30 + i) ** 2 * 0.8, pick(40 + i)]);
+            }
+        }
+    }
+    return [
+        strew(tuftGeometry(), tufts, [0x5f6b34, 0x8f8f4c]),
+        strew(new THREE.IcosahedronGeometry(1.5, 0).scale(1.2, 0.62, 0.9), stones, [0x6f685c, 0x9c9180]),
+    ];
+}
+
+function strew(geometry: THREE.BufferGeometry, spots: readonly number[][], [dark, light]: [number, number]): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial(), Math.max(1, spots.length));
+    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const color = new THREE.Color(), low = new THREE.Color(dark), high = new THREE.Color(light);
+    spots.forEach(([x, z, yaw, scale, tone], i) => {
+        matrix.compose(new THREE.Vector3(x, 0, z), turn.setFromAxisAngle(up, yaw), new THREE.Vector3(scale, scale, scale));
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, color.lerpColors(low, high, tone));
+    });
+    mesh.count = spots.length;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    return mesh;
+}
+
+/** A dozen curved blades fanning out from one root. */
+function tuftGeometry(): THREE.BufferGeometry {
+    const positions: number[] = [], normals: number[] = [];
+    for (let i = 0; i < 11; i++) {
+        const angle = i * 2.4, reach = 1.1 + (i % 4) * 0.6, height = 2.2 - (i % 4) * 0.35;
+        const dx = Math.cos(angle), dz = Math.sin(angle);
+        const left = [-dz * 0.32, 0, dx * 0.32], right = [dz * 0.32, 0, -dx * 0.32], tip = [dx * reach, height, dz * reach];
+        // Both faces are lit like the ground they grow from (a double-sided material would darken one)
+        positions.push(...left, ...right, ...tip, ...right, ...left, ...tip);
+        for (let v = 0; v < 6; v++) normals.push(0, 1, 0);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    return geometry;
+}

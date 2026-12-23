@@ -6,6 +6,8 @@ import { getModelDef, hasCustomModel } from '../../src/renderer/three/models';
 import { GRAPHICS_MODE_STORAGE_KEY, loadGraphicsMode, saveGraphicsMode } from '../../src/renderer/graphics-mode';
 import { RULES } from '../../src/data/schemas/index';
 import { createEntity, INITIAL_STATE } from '../../src/engine/reducer';
+import { factionIds } from '../../src/engine/factions';
+import type { FactionId } from '../../src/engine/types';
 import { isUnit } from '../../src/engine/type-guards';
 import { createTestBuilding, createTestCombatUnit, createTestHarrier } from '../../src/engine/test-utils';
 
@@ -20,9 +22,9 @@ function toScreen(camera: THREE.OrthographicCamera, x: number, height: number, y
     return { x: ((ndc.x + 1) / 2) * WIDTH, y: ((1 - ndc.y) / 2) * HEIGHT, depth: ndc.z };
 }
 
-function modelBounds(key: string): THREE.Box3 {
+function modelBounds(key: string, owner?: FactionId): THREE.Box3 {
     const bounds = new THREE.Box3();
-    for (const part of getModelDef(key).parts) {
+    for (const part of getModelDef(key, owner).parts) {
         const geometry = part.shape.realize(new THREE.Color(0.2, 0.4, 1));
         geometry.computeBoundingBox();
         const box = geometry.boundingBox!.clone();
@@ -102,7 +104,10 @@ describe('3D models', () => {
         const entity = RULES.units[key]
             ? createTestCombatUnit({ key: key as CombatUnitKey })
             : createTestBuilding({ key: key as BuildingKey });
-        expect(Math.abs(modelBounds(key).max.y - getModelHeight(entity))).toBeLessThanOrEqual(1.5);
+        // Each faction has its own architecture, but bars and picking don't look at the owner
+        for (const faction of factionIds) {
+            expect(Math.abs(modelBounds(key, faction).max.y - getModelHeight(entity)), faction).toBeLessThanOrEqual(1.5);
+        }
     });
 
     it.each(unitKeys)('%s clears its status bars even when aiming back over the hull', key => {
@@ -129,9 +134,9 @@ describe('3D models', () => {
         }
     });
 
-    it.each(buildingKeys)('%s stays within its footprint', key => {
+    it.each(buildingKeys.flatMap(key => factionIds.map(faction => [key, faction] as const)))('%s (%s) stays within its footprint', (key, faction) => {
         const { w, h } = RULES.buildings[key];
-        const bounds = modelBounds(key);
+        const bounds = modelBounds(key, faction);
         expect(bounds.min.x).toBeGreaterThanOrEqual(-w / 2 - 0.5);
         expect(bounds.max.x).toBeLessThanOrEqual(w / 2 + 0.5);
         expect(bounds.min.z).toBeGreaterThanOrEqual(-h / 2 - 0.5);
@@ -139,8 +144,8 @@ describe('3D models', () => {
         expect(bounds.min.y).toBeGreaterThanOrEqual(-0.001);
     });
 
-    it.each([...unitKeys, ...buildingKeys])('%s has consistent weapon metadata (muzzles, ammo slots)', key => {
-        const def = getModelDef(key);
+    it.each([...unitKeys, ...buildingKeys].flatMap(key => factionIds.map(faction => [key, faction] as const)))('%s (%s) has consistent weapon metadata (muzzles, ammo slots)', (key, faction) => {
+        const def = getModelDef(key, faction);
         const slots = def.ammoSlots ?? 0;
         for (const part of def.parts) {
             if (part.ammoSlot !== undefined) expect(part.ammoSlot).toBeLessThan(slots);

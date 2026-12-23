@@ -1,0 +1,802 @@
+import { C } from './palette.js';
+import { at, exhaustAt, part, tracks, turretMuzzles, type Vec3, wheels } from './parts.js';
+import type { InfantryStyle, ModelDef, ModelPart, Muzzle } from './models.js';
+import { Shape } from './shape.js';
+
+/**
+ * Vanguard vehicles: heavy industry on tracks and tyres. Bare grey field armour below, team paint on the
+ * glacis, hood and turret, cut corners, bolted-on skirts and a white chevron. Sizes are world units, authored
+ * for the footprints in rules.json. The camera looks down at 40 degrees, so roofs carry the detail.
+ */
+
+/** The regiment's mark, painted on a flat roof or hood. Points forward. */
+function chevron(s: Shape, x: number, z: number, y: number, size = 1): void {
+    for (const side of [-1, 1]) s.box(x, z + side * 1.05 * size, 3.2 * size, 1.05 * size, y, 0.14, C.white, side * -0.78);
+}
+
+/** Mudguards over the tracks, with a drooping front lip and bolted side skirts. */
+function fenders(s: Shape, rear: number, front: number, z: number, width: number, y: number, skirt: number): void {
+    const length = front - rear, x = (front + rear) / 2;
+    for (const side of [-1, 1]) {
+        s.box(x, side * z, length, width, y, 0.8, C.armor);
+        s.obox(front + 1.1, y - 0.25, side * z, 2.6, 0.7, width, C.armor, -0.5);
+        const plates = Math.max(2, Math.round(length / 9));
+        for (let i = 0; i < plates; i++) {
+            const plate = length / plates;
+            s.box(rear + (i + 0.5) * plate, side * (z + width / 2 - 0.1), plate - 0.7, 0.8, y - skirt, skirt + 0.5, C.armorDark);
+        }
+    }
+}
+
+/** Slatted engine deck. */
+function grille(s: Shape, x: number, z: number, length: number, width: number, y: number): void {
+    s.box(x, z, length, width, y, 0.4, C.gunmetal);
+    for (let i = 0; i < 3; i++) s.box(x + (i - 1) * length * 0.3, z, length * 0.13, width * 0.86, y + 0.4, 0.35, C.steel);
+}
+
+/** Stub exhausts and tail lamps across the back plate. */
+function tail(s: Shape, x: number, y: number, z: number): void {
+    for (const side of [-1, 1]) {
+        s.rod(x + 0.8, y, side * z, 0.9, 2.4, C.steelDark, { yaw: Math.PI, segments: 6 });
+        s.box(x, side * (z + 2.2), 0.5, 1.4, y - 0.4, 0.9, C.red);
+    }
+}
+
+function headlamps(s: Shape, x: number, y: number, z: number): void {
+    for (const side of [-1, 1]) s.box(x, side * z, 1.3, 1.7, y, 1.3, C.lamp);
+}
+
+/** Eight-sided turret plan: flat mantlet face, cut cheeks, narrower bustle. */
+function turretPlan(front: number, rear: number, halfWidth: number): [number, number][] {
+    const half: [number, number][] = [
+        [front, halfWidth * 0.5], [front * 0.42, halfWidth], [rear * 0.55, halfWidth * 0.95], [rear, halfWidth * 0.62],
+    ];
+    return [...half, ...half.map(([x, z]): [number, number] => [x, -z]).reverse()];
+}
+
+/** Barrel with a sleeve, a bore evacuator and a slotted muzzle brake. Returns the tip. */
+function cannon(s: Shape, x: number, y: number, z: number, radius: number, length: number): Vec3 {
+    s.rod(x, y, z, radius * 1.5, length * 0.26, C.steelDark, { segments: 8, endRadius: radius * 1.3 });
+    s.rod(x + length * 0.26, y, z, radius, length * 0.6, C.gunmetal, { segments: 8 });
+    s.rod(x + length * 0.46, y, z, radius * 1.45, length * 0.16, C.steel, { segments: 8 });
+    s.rod(x + length * 0.86, y, z, radius * 1.65, length * 0.14, C.black, { segments: 6 });
+    return [x + length, y, z];
+}
+
+function hatch(s: Shape, x: number, z: number, y: number, radius: number): void {
+    s.cyl(x, z, radius, radius * 1.15, y, 0.9, C.armorDark, 8);
+    s.cyl(x, z, radius * 0.72, radius * 0.72, y + 0.9, 0.3, C.gunmetal, 8);
+}
+
+function gun(housing: Shape, barrel: Shape, tips: Vec3[], pivot: Vec3, kick: number): { parts: ModelPart[]; muzzles: Muzzle[] } {
+    return {
+        parts: [
+            part(housing, 'turret', 'lit', pivot, undefined, { recoil: kick * 0.22 }),
+            part(barrel, 'turret', 'lit', pivot, undefined, { recoil: kick }),
+        ],
+        muzzles: turretMuzzles(pivot, tips),
+    };
+}
+
+/** Scout tank: a long bare wedge on exposed road wheels, a tiny turret set far back, a needle of a gun. */
+function light(): ModelDef {
+    const s = new Shape();
+    tracks(s, 27, 18.4, 3.6, 5.2);
+    s.profile('xy', [[-12, 1.6], [10, 1.6], [14.4, 3.6], [-1, 8], [-12.6, 8]], -5.6, 11.2, 'team');
+    s.box(-7.4, 0, 9, 11.8, 4, 3.2, C.armor);
+    for (const side of [-1, 1]) {
+        s.obox(-11.2, 6.4, side * 7.2, 5, 3, 3.6, C.armorDark, 0.1);
+        s.rod(-13, 8.4, side * 7.2, 0.28, 7, C.gunmetal, { pitch: 1.9, segments: 4, endRadius: 0.12 });
+    }
+    grille(s, -9.6, 0, 4.2, 7, 8);
+    headlamps(s, 11.2, 4.6, 4.2);
+    tail(s, -13, 5.2, 2.4);
+    const pivot: Vec3 = [-3.4, 8, 0];
+    const housing = new Shape().loft(turretPlan(6, -6.6, 5.3), 0, 3.8, 0.7, 'team', -0.4);
+    housing.box(5, 0, 2.4, 4.2, 0.6, 2.6, C.gunmetal);
+    housing.box(-6, 0, 2.6, 6.4, 0.6, 2.4, C.armor);
+    hatch(housing, -1.8, 1.4, 3.8, 1.7);
+    const barrel = new Shape();
+    const tip = cannon(barrel, 5.4, 1.9, 0, 0.95, 13.6);
+    const { parts, muzzles } = gun(housing, barrel, [tip], pivot, 2.2);
+    return { parts: [part(s), ...parts], muzzles, emitters: [exhaustAt(-15, 5.2, 2.4)] };
+}
+
+/** Main battle tank: low and wide on bare running gear, all broad round turret and one long gun. */
+function heavy(): ModelDef {
+    const s = new Shape();
+    tracks(s, 34, 29, 6.8, 7);
+    s.profile('xy', [[-15.6, 2], [13, 2], [17.4, 5], [13.8, 7], [-16, 7]], -7.8, 15.6, C.armorDark);
+    s.profile('xy', [[-4, 6.4], [17, 5.4], [8.4, 9.2], [-4, 9.2]], -7.8, 15.6, 'team');
+    s.box(-10, 0, 12.4, 15.6, 6.6, 2.4, C.armor);
+    for (const side of [-1, 1]) {
+        s.obox(0, 7.5, side * 11.2, 29, 0.9, 6.6, C.armor);
+        s.obox(15.4, 6.6, side * 11.2, 4.4, 0.9, 6.6, 'team', -0.5);
+        for (const x of [-9.4, -2.6]) s.box(x, side * 12, 5, 3.4, 7.9, 2, C.armorDark);
+        s.rod(-13.6, 9.2, side * 5.4, 1.9, 5, C.steelDark, { yaw: side * 0.001, segments: 8 }); // fuel drums
+    }
+    grille(s, -9.6, 0, 6, 8, 9);
+    headlamps(s, 13.6, 7.3, 5.6);
+    tail(s, -16.6, 6, 4);
+    const pivot: Vec3 = [0.6, 9.2, 0];
+    const oval = [[8.8, 3.6], [8.8, -3.6], [5, -8], [-3.4, -8.8], [-9.6, -5.6], [-10.8, 0], [-9.6, 5.6], [-3.4, 8.8], [5, 8]] as const;
+    const housing = new Shape().loft(oval, 0, 2.4, 1, C.armor);
+    housing.loft(oval, 2.4, 3.2, 0.7, 'team', -0.8);
+    housing.box(8.6, 0, 3.6, 7.4, 0.8, 3.6, C.gunmetal);
+    hatch(housing, -3, 2.9, 5.6, 2.1);
+    chevron(housing, -2, -2.4, 5.6, 1);
+    housing.rod(-9, 3, 4.4, 0.25, 8, C.gunmetal, { pitch: 1.8, segments: 4, endRadius: 0.1 });
+    const barrel = new Shape();
+    const tip = cannon(barrel, 9.6, 2.6, 0, 1.45, 17.4);
+    barrel.rod(15.6, 2.6, 0, 2.05, 3.6, C.armor, { segments: 10 });
+    const { parts, muzzles } = gun(housing, barrel, [tip], pivot, 2.8);
+    return { parts: [part(s), ...parts], muzzles, emitters: [exhaustAt(-18.8, 6, 4), exhaustAt(-18.8, 6, -4)] };
+}
+
+/** Four independent track pods, twin guns and shoulder missile racks. */
+function mammoth(): ModelDef {
+    const s = new Shape();
+    tracks(s, 38, 36, 9, 8, true);
+    s.profile('xy', [[-17, 2.4], [14, 2.4], [18.6, 6], [15.4, 8.6], [-18, 8.6]], -9, 18, C.armorDark);
+    s.profile('xy', [[-6, 8], [17.6, 7.6], [9.6, 11.8], [-6, 11.8]], -9, 18, 'team');
+    s.profile('xy', [[-18.4, 7.8], [-6, 7.8], [-6, 11.4], [-16.6, 11.4]], -9, 18, C.armor);
+    for (const side of [-1, 1]) {
+        for (const x of [-10.8, 10.8]) {
+            s.taper(x, side * 13.6, 15.6, 9.4, 11.6, 8, 8, 3.2, x > 0 ? 'team' : C.armor);
+            s.box(x, side * 18, 12, 0.9, 3.6, 5, C.armorDark);
+            s.box(x - 3.4, side * 13.6, 1.8, 8.1, 11.15, 0.2, C.white);
+        }
+        grille(s, -12, side * 4.4, 5.6, 6.6, 11.4);
+    }
+    headlamps(s, 14, 9.4, 6.4);
+    tail(s, -18.4, 7.4, 4.4);
+    const pivot: Vec3 = [0, 11.6, 0];
+    const housing = new Shape().loft(turretPlan(9.4, -10, 8.6), 0, 6, 0.76, 'team', -0.6);
+    housing.box(-10.4, 0, 3, 10, 0.8, 3.6, C.armorDark);
+    housing.box(8.6, 0, 2.8, 11.6, 1.2, 3.6, C.gunmetal);
+    for (const side of [-1, 1]) {
+        // Missile boxes stand clear above the hull, warheads showing in their open lids
+        housing.box(-1.4, side * 8.8, 5, 3.4, 1.4, 3, C.armorDark);
+        housing.obox(-1, 6.6, side * 11.4, 14.4, 5.6, 7, C.armor, 0.12);
+        housing.obox(-1.3, 9.6, side * 11.4, 13, 0.4, 5.8, C.black, 0.12);
+        for (const x of [-5.2, -1.2, 2.8]) for (const z of [9.9, 12.9]) housing.sphere(x, 9.6 + x * 0.12, side * z, 1.35, C.red, [1, 0.8, 1], 6);
+        housing.obox(6, 7.4, side * 11.4, 0.9, 6, 7.4, C.hazard, 0.12);
+    }
+    hatch(housing, -3, 0, 6, 2.2);
+    chevron(housing, 2.6, 0, 6, 1.1);
+    const barrel = new Shape();
+    const tips = [-3.7, 3.7].map(z => cannon(barrel, 9.4, 3, z, 1.35, 16.6));
+    const { parts, muzzles } = gun(housing, barrel, tips, pivot, 3);
+    return { parts: [part(s), ...parts], muzzles, emitters: [exhaustAt(-20.6, 7.4, 4.4), exhaustAt(-20.6, 7.4, -4.4)] };
+}
+
+/** Flame tank: a long hull carrying two fat orange fuel bottles, with a stubby twin-nozzle turret up front. */
+function flameTank(): ModelDef {
+    const s = new Shape();
+    tracks(s, 33, 21.6, 5, 5.8);
+    s.profile('xy', [[-15.4, 2], [13, 2], [16.4, 4.6], [14, 6.2], [-15.8, 6.2]], -5.8, 11.6, C.armorDark);
+    s.profile('xy', [[2, 5.8], [16, 5.4], [10, 8.6], [2, 8.6]], -6.2, 12.4, 'team');
+    s.box(-7.4, 0, 17.4, 19.6, 6, 1.4, C.armor);
+    fenders(s, 0.6, 13, 8.3, 4.8, 6, 2.2);
+    for (const side of [-1, 1]) {
+        const z = side * 4.7;
+        s.rod(-15, 11, z, 4.3, 14.6, C.fuel, { segments: 12 });
+        s.sphere(-15, 11, z, 4.3, C.fuel, [0.42, 1, 1], 12).sphere(-0.4, 11, z, 4.3, C.fuel, [0.42, 1, 1], 12);
+        for (const x of [-12.8, -4.6]) s.rod(x, 11, z, 4.5, 1.4, C.armorDark, { segments: 12 });
+        s.rod(-8.8, 11, z, 4.42, 1.5, C.hazard, { segments: 12 });
+        s.rod(-1, 8, side * 4, 0.9, 6, C.steel, { segments: 6, pitch: -0.1 });
+    }
+    s.box(-8, 0, 9, 1.6, 13.8, 1, C.gunmetal);
+    headlamps(s, 13.6, 6.4, 4.8);
+    tail(s, -15.8, 4.6, 3.4);
+    const pivot: Vec3 = [6, 8.4, 0];
+    const t = new Shape().loft(turretPlan(5, -4.4, 4.8), 0, 4, 0.76, 'team');
+    t.box(4.4, 0, 2.2, 7, 0.7, 2.7, C.gunmetal);
+    hatch(t, -0.8, 0, 4, 1.5);
+    const nozzles = new Shape();
+    const tips = [-1, 1].map((side): Vec3 => {
+        const z = side * 2.3;
+        nozzles.rod(5, 2, z, 1.2, 4.6, C.gunmetal, { segments: 8 });
+        nozzles.rod(8.6, 2, z, 1.3, 3.4, C.steel, { segments: 8, endRadius: 2.2 });
+        nozzles.gem(11.8, 2, z, 1.7, C.exhaust, [1.5, 0.85, 0.85]);
+        return [12.4, 2, z];
+    });
+    return {
+        parts: [
+            part(s),
+            part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.3 }),
+            part(nozzles, 'turret', 'lit', pivot),
+        ],
+        muzzles: turretMuzzles(pivot, tips),
+        emitters: [exhaustAt(-18, 4.6, 3.4)],
+    };
+}
+
+/** Missile tank: an open launcher on a low skirted hull. Two missiles as long as the tank, nose up. */
+function stealth(): ModelDef {
+    const s = new Shape();
+    tracks(s, 26.6, 23, 5.4, 5);
+    s.profile('xy', [[-12.6, 2], [11, 2], [14, 4.6], [9, 7], [-13, 7]], -6.4, 12.8, C.armorDark);
+    s.profile('xy', [[4, 6.4], [13.8, 4.8], [9.4, 7.8], [4, 7.8]], -6.6, 13.2, 'team');
+    fenders(s, -12, 9.6, 8.9, 5.2, 5.4, 2.4);
+    for (const side of [-1, 1]) s.box(6, side * 8.9, 6.4, 4.8, 6.2, 0.6, 'team');
+    s.box(-4.6, 0, 15, 12, 7, 0.6, C.armor);
+    headlamps(s, 11, 5.8, 5);
+    tail(s, -13, 5, 3);
+    const pivot: Vec3 = [-2, 7.4, 0];
+    const t = new Shape().cyl(0, 0, 4.4, 5, 0, 1.6, C.steelDark, 10);
+    t.box(-1, 0, 6, 4.4, 1.4, 4.6, 'team');
+    chevron(t, -0.8, 0, 6, 1);
+    const missiles = [new Shape(), new Shape()];
+    const pitch = 0.24, cos = Math.cos(pitch), sin = Math.sin(pitch);
+    const tips = [-1, 1].map((side, i): Vec3 => {
+        const z = side * 5.3;
+        t.box(-1, side * 2.9, 3, 2.6, 2, 2.6, C.gunmetal);
+        t.obox(0, 4, z, 15.4, 1.3, 3.2, C.armorDark, pitch);
+        for (const x of [-5.4, 4.6]) t.obox(x * cos, 4.4 + x * sin, z, 1.8, 2.4, 5.2, 'team', pitch);
+        const m = missiles[i];
+        const on = (d: number): Vec3 => [d * cos - sin * 2.6, 4 + d * sin + cos * 2.6, z];
+        m.rod(...on(-9), 2, 15.6, C.armorLight, { pitch, segments: 10 });
+        m.rod(...on(6.6), 2, 5.2, C.red, { pitch, segments: 10, endRadius: 0.1 });
+        for (const d of [-4.4, 3.2]) m.rod(...on(d), 2.08, 1.2, C.hazard, { pitch, segments: 10 });
+        const fin = on(-7.6);
+        m.obox(fin[0], fin[1], z, 3, 0.6, 6.8, C.armorDark, pitch).obox(fin[0], fin[1], z, 3, 6.4, 0.6, C.armorDark, pitch);
+        return on(11.6);
+    });
+    return {
+        parts: [
+            part(s),
+            part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.3 }),
+            ...missiles.map((m, i) => part(m, 'turret', 'lit', pivot, undefined, { ammoSlot: i })),
+        ],
+        muzzles: tips.map((tip, i) => ({ pos: at(pivot, tip), frame: 'turret' as const, ammoSlot: i })),
+        ammoSlots: 2,
+        emitters: [exhaustAt(-15, 5, 3)],
+    };
+}
+
+/** Self-propelled howitzer: a huge raised barrel on an open deck, spades at the back. */
+function artillery(): ModelDef {
+    const s = new Shape();
+    tracks(s, 28.5, 23.4, 5.6, 5.6);
+    s.profile('xy', [[-13, 2], [11, 2], [14.2, 4.8], [12, 6], [-13.4, 6]], -6.2, 12.4, C.armorDark);
+    s.profile('xy', [[3, 5.6], [14, 5.2], [10, 8.2], [3, 8.2]], -6.4, 12.8, 'team');
+    s.box(-5, 0, 16, 12.8, 5.6, 1.4, C.armor);
+    fenders(s, -12.4, 10.6, 9, 5.2, 5.7, 2);
+    s.obox(-14.4, 4, 0, 1.6, 7.4, 20, C.steelDark, 0.24); // recoil spade
+    for (const side of [-1, 1]) {
+        s.box(-13.4, side * 6.6, 4, 1.8, 3.4, 1.6, C.hazard);
+        s.box(-9, side * 9, 7, 3.6, 6.5, 2.4, C.armorDark);
+    }
+    headlamps(s, 12, 6.2, 4.8);
+    const pivot: Vec3 = [-2, 7, 0];
+    const pitch = 0.24, length = 28;
+    const t = new Shape().cyl(-0.6, 0, 5.4, 6, 0, 1.2, C.steelDark, 10);
+    for (const side of [-1, 1]) {
+        t.obox(0.6, 4.2, side * 3.7, 12, 5, 1.3, 'team', pitch);         // cradle cheeks
+        t.obox(4.6, 5, side * 5.6, 1, 6, 4.4, C.armor, 0.2, side * -0.2); // gun shield
+    }
+    t.box(-6.6, 0, 4.4, 7, 1.2, 3.4, C.armor);
+    for (const z of [-2.2, 0, 2.2]) t.rod(-8, 5.2, z, 0.95, 3.6, C.goldDark, { segments: 6, endRadius: 0.4 });
+    const barrel = new Shape();
+    barrel.rod(-3, 4, 0, 2.3, 9, C.steelDark, { pitch, segments: 8 });
+    barrel.rod(-2, 4.2, 0, 1.45, length, C.steel, { pitch, segments: 8 });
+    barrel.rod(-1, 6.9, 0, 0.9, 11, C.gunmetal, { pitch, segments: 6 });
+    const ex = -2 + Math.cos(pitch) * length, ey = 4.2 + Math.sin(pitch) * length;
+    barrel.rod(ex, ey, 0, 2.3, 3.2, C.black, { pitch, segments: 8 });
+    const tip: Vec3 = [ex + Math.cos(pitch) * 3.2, ey + Math.sin(pitch) * 3.2, 0];
+    return {
+        parts: [
+            part(s),
+            part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.6 }),
+            part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 5 }),
+        ],
+        muzzles: turretMuzzles(pivot, [tip]),
+        emitters: [exhaustAt(-13, 5, 5)],
+    };
+}
+
+/** Rocket truck: eight wheels, a flat-faced cab, and a box of six tubes held up on arms behind it. */
+function mlrs(): ModelDef {
+    const s = new Shape();
+    wheels(s, [-11, -4, 10.4], 22.6, 3.4, 3.6);
+    s.box(-1, 0, 28, 12, 2.6, 3.4, C.armorDark);
+    s.box(-4.4, 0, 18, 13.4, 5.8, 1.6, C.armor);
+    s.profile('xy', [[5, 5.8], [14, 5.8], [14, 8], [11, 12], [5, 12]], -7, 14, 'team');
+    s.obox(12.7, 10, 0, 0.8, 4.2, 11.6, C.glass, 0.64);
+    s.box(14.4, 0, 1.2, 15, 3.6, 2, C.gunmetal);
+    for (const side of [-1, 1]) s.box(12.7, side * 0.01 + side * 6.2, 1, 1, 8, 3.6, C.armorDark);
+    chevron(s, 7.6, 0, 12, 0.9);
+    for (const side of [-1, 1]) {
+        s.box(10.2, side * 9.2, 8.6, 4, 6.8, 0.9, 'team');
+        s.box(-7.4, side * 9.2, 14.6, 4, 6.8, 0.8, C.armor);
+        s.obox(-14.6, 3.6, side * 8.4, 1.4, 5.4, 2.4, C.hazard, -0.3); // stabiliser feet
+    }
+    headlamps(s, 13.8, 6.2, 5);
+    tail(s, -14, 4.6, 3.2);
+
+    const pivot: Vec3 = [-4, 7.4, 0];
+    const t = new Shape().cyl(0, 0, 4.4, 5, 0, 1.6, C.steelDark, 10);
+    for (const side of [-1, 1]) t.box(-1, side * 3, 3, 1, 1.6, 7.4, C.steelDark); // elevation arms
+    const pitch = 0.52;
+    const dx = Math.cos(pitch), dy = Math.sin(pitch);   // along the tubes
+    const ux = -Math.sin(pitch), uy = Math.cos(pitch);  // up the front face
+    const cx = 1, cy = 9.4, len = 14, height = 6.4, width = 15.4;
+    t.obox(cx, cy, 0, len, height, width, C.armor, pitch);
+    // Team panels on the roof between armoured ribs
+    t.obox(cx + ux * (height / 2 + 0.1), cy + uy * (height / 2 + 0.1), 0, len * 0.92, 0.5, width * 0.9, 'team', pitch);
+    for (const offset of [-5.4, 0, 5.4]) {
+        t.obox(cx + dx * offset, cy + dy * offset, 0, 1.5, height + 1.1, width + 0.9, C.armorDark, pitch);
+    }
+    const fx = cx + dx * len / 2, fy = cy + dy * len / 2;
+    t.obox(fx, fy, 0, 0.5, height * 0.9, width * 0.92, C.black, pitch);
+
+    const rockets: Shape[] = [];
+    const tips: Vec3[] = [];
+    for (const u of [1.5, -1.5]) {
+        for (const z of [-4.8, 0, 4.8]) {
+            const sx = fx - dx * 0.8 + ux * u, sy = fy - dy * 0.8 + uy * u;
+            t.rod(sx + dx * 0.6, sy + dy * 0.6, z, 1.75, 0.7, C.steel, { pitch, segments: 8 });
+            const r = new Shape();
+            r.rod(sx, sy, z, 1.35, 3, C.red, { pitch, segments: 6, endRadius: 0.2 });
+            rockets.push(r);
+            tips.push([sx + dx * 3, sy + dy * 3, z]);
+        }
+    }
+    return {
+        parts: [
+            part(s),
+            part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.4 }),
+            ...rockets.map((r, i) => part(r, 'turret', 'lit', pivot, undefined, { ammoSlot: i })),
+        ],
+        muzzles: tips.map((tip, i) => ({ pos: at(pivot, tip), frame: 'turret' as const, ammoSlot: i })),
+        ammoSlots: rockets.length,
+        emitters: [exhaustAt(-15, 4.6, 3.2)],
+    };
+}
+
+/** Open-topped scout car: big wheels, windscreen, roll bar and a pintle gun. */
+function jeep(): ModelDef {
+    const s = new Shape();
+    wheels(s, [-6.6, 6.6], 16.4, 3.2, 3.4);
+    s.box(0, 0, 19, 9, 2.2, 1.8, C.armorDark);
+    s.box(-1, 0, 19, 10.4, 3.8, 1.8, C.armor);
+    s.profile('xy', [[2.6, 5], [10, 5], [10.4, 6.4], [9.4, 7.4], [2.6, 7.9]], -4.9, 9.8, 'team'); // hood
+    chevron(s, 6.2, 0, 7.6, 0.8);
+    for (const side of [-1, 1]) {
+        for (const x of [-6.6, 6.6]) s.taper(x, side * 6.6, 8, 3.5, 5.6, 3, 5.6, 1.5, 'team');
+        s.box(0, side * 4.9, 6, 1, 5.2, 1.9, 'team');                        // doors
+        s.box(-2, side * 2.5, 2.6, 2.6, 5.4, 2.4, C.webbing);                // seats
+        s.box(-4.4, side * 4.6, 0.9, 0.9, 5.4, 5.2, C.gunmetal);
+    }
+    s.obox(2.4, 8.4, 0, 0.6, 3.6, 9.4, C.glass, 0.42);
+    s.box(-4.4, 0, 1, 10.1, 10.2, 0.9, C.gunmetal);
+    s.box(10.4, 0, 1.2, 10.6, 3, 1.8, C.gunmetal);                           // bumper
+    headlamps(s, 10.2, 5, 3.6);
+    s.rod(-11.4, 5.8, 0, 3, 2, C.track, { segments: 10 });
+    s.rod(-11.6, 5.8, 0, 1.5, 0.5, C.steel, { segments: 8 });
+    const pivot: Vec3 = [-6, 6, 0];
+    const t = new Shape().cyl(0, 0, 0.7, 1, -0.6, 4.6, C.gunmetal, 6);
+    t.box(0.6, 0, 4, 2, 4, 1.8, C.gunmetal);
+    t.box(1.6, 0, 0.7, 5, 3.6, 2.6, C.armor);
+    t.box(-0.4, 1.6, 2, 1.4, 4.1, 1.6, C.webbing);
+    const barrel = new Shape().rod(2.4, 4.9, 0, 0.7, 7, C.gunmetal, { segments: 6 });
+    return {
+        parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.6 })],
+        muzzles: turretMuzzles(pivot, [[9.4, 4.9, 0]]),
+        emitters: [exhaustAt(-10.4, 2.5, 4.6)],
+    };
+}
+
+/** Troop carrier: a tall slab-sided box on eight wheels, with roof hatches and a gun far forward. */
+function apc(): ModelDef {
+    const s = new Shape();
+    wheels(s, [-9, -3.2, 2.8, 8.6], 20.6, 2.9, 3);
+    s.box(0, 0, 23, 13, 2, 2.4, C.armorDark);
+    s.profile('xy', [[-13, 3.6], [11.6, 3.6], [14, 6.4], [11.4, 9.6], [-13, 9.6]], -8.2, 16.4, C.armor);
+    s.profile('xy', [[-12.8, 9.2], [11.8, 9.2], [7, 13.4], [-12.2, 13.4]], -7.6, 15.2, 'team');
+    s.box(-4, 0, 14.6, 10, 13.4, 0.35, C.armor);
+    for (const side of [-1, 1]) {
+        s.box(-0.6, side * 9, 24, 2, 5.6, 0.7, C.armorDark);                 // sponson over the wheels
+        for (const x of [-8.6, -4, 0.6]) {
+            s.box(x, side * 2.5, 3.8, 4.2, 13.7, 0.55, C.armorDark);
+            s.box(x, side * 2.5, 2.7, 3.1, 14.2, 0.3, C.armorLight);
+            s.box(x, side * 7.7, 2.4, 0.4, 10.4, 1.2, C.black);              // firing ports
+        }
+        s.obox(9.6, 11.6, side * 3.6, 3.4, 0.7, 4, C.glass, -0.72);
+        s.box(-13.4, side * 5.6, 1.4, 3, 9.4, 2.6, C.armorDark);
+    }
+    s.box(-13.4, 0, 0.9, 9, 3, 8.6, C.armorDark);                           // rear ramp
+    s.box(14, 0, 1, 12, 5.6, 1.2, C.hazard);
+    headlamps(s, 13, 7.6, 5.4);
+    const pivot: Vec3 = [4.4, 13.4, 0];
+    const t = new Shape().loft(turretPlan(3.8, -3.6, 3.4), 0, 2.6, 0.78, C.armorDark);
+    t.cyl(-0.8, 0, 1.5, 1.7, 2.6, 0.5, C.gunmetal, 8);
+    t.box(3.2, 0, 2, 4.4, 0.4, 1.9, C.gunmetal);
+    const barrel = new Shape();
+    for (const z of [-1.1, 1.1]) barrel.rod(4, 1.4, z, 0.7, 6.4, C.gunmetal, { segments: 6 }).rod(9, 1.4, z, 1, 1.8, C.black, { segments: 6 });
+    return {
+        parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.6 })],
+        muzzles: turretMuzzles(pivot, [[10.8, 1.4, -1.1], [10.8, 1.4, 1.1]]),
+        emitters: [exhaustAt(-14, 11, 7)],
+    };
+}
+
+/** Ore hauler: tall hopper full of ore, offset cab, wide yellow blade with teeth. */
+function harvester(): ModelDef {
+    const s = new Shape();
+    tracks(s, 30.6, 30, 6.4, 6.4);
+    s.box(-1, 0, 28, 18, 2.6, 4.8, C.armorDark);
+    s.box(6, -5.4, 10.6, 9.4, 7.2, 2.8, C.armor);                            // engine bay
+    grille(s, 6, -5.4, 7, 7, 10);
+    // Cab
+    s.box(9.4, 6.6, 9, 9, 7.2, 5.2, 'team');
+    s.box(9.4, 6.6, 7.6, 8, 12.4, 2.8, C.glass);
+    s.box(9.2, 6.6, 9.2, 9.2, 15.1, 1, 'team');
+    // Blade
+    s.profile('xy', [[14, 0.6], [16.6, 0.4], [17.6, 2.4], [16.4, 6], [17, 9], [14.4, 9]], -14.6, 29.2, C.hazard);
+    s.box(15.8, 0, 2.4, 29.6, 9, 0.7, C.armorDark);
+    for (let i = -3; i <= 3; i++) s.obox(18, 1.5, i * 4.4, 4.4, 1.5, 2.1, C.steel, -0.16);
+    for (const side of [-1, 1]) s.box(11.4, side * 11.6, 9, 1.8, 3.4, 1.8, C.gunmetal);
+    // Hopper: grey ribs, team-painted walls
+    const x = -5, length = 19.4, width = 24.6;
+    s.box(x, 0, length, width, 7, 2.4, C.armorDark);
+    for (const side of [-1, 1]) {
+        s.box(x + side * (length / 2 - 0.8), 0, 1.6, width, 9, 7.6, 'team');
+        s.box(x, side * (width / 2 - 0.8), length - 3.2, 1.6, 9, 7.6, 'team');
+        s.box(x, side * (width / 2 + 0.1), length, 0.6, 14.6, 1.4, C.hazard);
+        for (const rib of [-6.4, 0, 6.4]) s.box(x + rib, side * (width / 2 + 0.2), 1.4, 0.8, 8, 6.6, C.armor);
+    }
+    s.gem(x - 2, 12.6, -2.6, 6.6, C.gold, [1.15, 0.72, 1.35]);
+    s.gem(x - 3.4, 12.8, 5.4, 4.8, C.goldLight, [1.2, 0.8, 1.1], 0.5);
+    s.gem(x + 4.4, 12.4, 3, 4.6, C.goldDark, [1.1, 0.74, 1.2], 1);
+    s.gem(x + 4, 12.6, -7, 3.8, C.goldLight, [1.1, 0.8, 1], 2);
+    s.rod(3.2, 9, -11, 1, 7, C.gunmetal, { pitch: Math.PI / 2, segments: 6 });
+    const pivot: Vec3 = [9.4, 16, 6.6];
+    const t = new Shape().cyl(0, 0, 0.7, 1, 0, 0.8, C.gunmetal, 6);
+    t.box(0.4, 0, 2.8, 1.4, 0.6, 1.1, C.gunmetal);
+    const barrel = new Shape().rod(1.6, 1.1, 0, 0.45, 4.4, C.gunmetal, { segments: 5 });
+    return {
+        parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.5 })],
+        muzzles: turretMuzzles(pivot, [[6, 1.1, 0]]),
+        emitters: [exhaustAt(3.2, 16, -11)],
+    };
+}
+
+/** A base on wheels: eight tyres, a folded yellow crane over prefab decks. */
+function mcv(): ModelDef {
+    const s = new Shape();
+    wheels(s, [-16.4, -6.6, 5, 15.2], 35.4, 4, 4);
+    s.box(0, 0, 40, 21, 2.4, 3.2, C.armorDark);
+    s.box(-1, 0, 41, 27, 5.4, 2.6, C.armor);
+    // Cab
+    s.profile('xy', [[11.4, 6], [21.8, 6], [21.8, 10], [18.6, 15.4], [11.4, 15.4]], -12.4, 24.8, 'team');
+    s.obox(20.5, 12.6, 0, 0.9, 5.4, 21.4, C.glass, 0.54);
+    for (const z of [-3.6, 3.6]) s.obox(20.6, 12.7, z, 1.2, 5.6, 1, C.armorDark, 0.54);
+    s.box(21.6, 0, 1.6, 25.4, 5, 2.6, C.hazard);
+    headlamps(s, 21.8, 8, 9.4);
+    chevron(s, 14.6, 0, 15.4, 1.4);
+    for (const side of [-1, 1]) {
+        s.box(14.6, side * 8.4, 4.6, 5.4, 15.4, 1, C.armorDark);
+        s.gem(17.2, 16.2, side * 11, 1, C.amber);
+    }
+    // Prefab hull: grey container walls under team-painted roof panels
+    s.box(-6.4, 0, 30, 25.4, 8, 6, C.armorLight);
+    for (const x of [-20, -12.4, -4.8, 2.8, 7.8]) s.box(x, 0, 1.3, 26.4, 8, 6.4, C.armorDark);
+    for (const side of [-1, 1]) {
+        s.box(-6.4, side * 9.2, 28, 7, 14, 0.9, 'team');
+        grille(s, 3, side * 9.2, 5, 5, 14.9);
+        s.box(-8, side * 9.2, 7, 4.6, 14.9, 0.7, C.armor);
+        hatch(s, -16.4, side * 9.2, 14.9, 1.9);
+        for (const x of [-19.8, 9.6]) {
+            s.box(x, side * 15, 4.2, 3.4, 1.8, 5, C.hazard);
+            s.box(x, side * 15, 4.5, 3.7, 3.8, 1, C.black);
+        }
+    }
+    // Crane
+    s.cyl(-15, 0, 4.4, 4.8, 14, 1.8, C.steelDark, 10);
+    s.box(-15, 0, 7.4, 6.6, 15.8, 3, C.hazard);
+    s.box(-2.4, 0, 27, 4.4, 16.2, 2.6, C.hazard);
+    for (const x of [-9, -2.4, 4.2]) s.box(x, 0, 1.4, 4.7, 16.1, 3, C.gunmetal);
+    s.box(10.6, 0, 3, 4, 12, 5.6, C.gunmetal);
+    s.box(-20, 0, 2, 9, 9, 4.4, C.gunmetal);
+    return { parts: [part(s)], emitters: [exhaustAt(11, 15, 11)] };
+}
+
+/** Mobile extractor: a tracked drill crane, its boom lying past a half-width cab, amber coils behind. */
+function inductionRig(): ModelDef {
+    const s = new Shape();
+    tracks(s, 34, 31, 7, 6.6);
+    s.box(-1, 0, 33, 18, 2.6, 4.4, C.armorDark);
+    s.box(-2, 0, 33, 25, 6.6, 2, C.armor);
+    fenders(s, -16.4, 14, 12, 7, 6.6, 2.2);
+    // Half cab on the right
+    s.profile('xy', [[5.4, 8.4], [15.4, 8.4], [15.4, 11.4], [12.6, 16], [5.4, 16]], 2.4, 10.6, 'team');
+    s.obox(14.3, 13.4, 7.7, 0.9, 4.6, 9, C.glass, 0.55);
+    s.box(8.6, 13.1, 5, 0.4, 11.4, 3, C.glass);
+    chevron(s, 8.4, 7.7, 16, 1);
+    s.box(15.6, 0, 1.6, 26, 5, 2.4, C.hazard);
+    for (const z of [-10.8, 10.8]) s.box(16, z, 1.3, 2, 7.4, 1.5, C.lamp);
+    // Lattice boom reaching over the nose, with the drill on its end
+    const y = 13, z = -6.4;
+    for (const dz of [-2.6, 2.6]) for (const dy of [0, 4]) s.box(-0.6, z + dz, 33, 1.1, y + dy - 0.5, 1, C.hazard);
+    for (let i = 0; i < 6; i++) {
+        const x = -14 + i * 5.4;
+        s.obox(x, y + 4, z, 7.4, 0.8, 0.9, C.hazard, 0, i % 2 ? 0.78 : -0.78);
+        s.obox(x, y + 2, z + 2.6, 6.6, 0.8, 0.8, C.hazard, i % 2 ? 0.7 : -0.7);
+    }
+    for (const x of [-15, 9]) s.box(x, z, 2.4, 7.6, 8, 10.4, C.armorDark);
+    s.rod(15.6, y + 2, z, 3.8, 2.4, C.armorDark, { segments: 12 });
+    s.rod(18, y + 2, z, 3.2, 1, C.steelDark, { segments: 12 });
+    s.rod(19, y + 2, z, 3, 5, C.steel, { segments: 8, endRadius: 0.3 });
+    for (const d of [0.4, 1.9]) s.rod(19 + d, y + 2, z, 3.5 - d * 0.6, 0.6, C.gunmetal, { segments: 8 });
+    // Induction coils
+    for (const x of [-13, -2.6]) {
+        s.cyl(x, 6.6, 5.4, 5.8, 8.4, 1.2, C.armorDark, 14);
+        s.cyl(x, 6.6, 4.6, 4.6, 9.6, 4.4, C.amber, 14);
+        for (const h of [10.4, 12.4]) s.cyl(x, 6.6, 5, 5, h, 0.8, C.gunmetal, 14);
+        s.cyl(x, 6.6, 4.4, 5, 14, 1, 'team', 14);
+        s.cyl(x, 6.6, 1.8, 2.2, 15, 0.8, C.steelDark, 8);
+    }
+    tail(s, -18, 7, 6);
+    return { parts: [part(s)], emitters: [exhaustAt(-20, 7, 6)] };
+}
+
+/** Flatbed stacked with red and yellow drums under a hazard strap. Unmistakably a bomb. */
+function demoTruck(): ModelDef {
+    const s = new Shape();
+    wheels(s, [-9.6, -2.6, 9], 21.6, 3, 3);
+    s.box(0, 0, 26, 14, 2.4, 2.4, C.armorDark);
+    s.profile('xy', [[3.8, 4.6], [14, 4.6], [14, 8], [11, 12], [3.8, 12]], -8, 16, 'team');
+    s.obox(12.7, 10, 0, 0.8, 4.4, 13.4, C.glass, 0.64);
+    s.box(14, 0, 1.2, 16.4, 3.4, 2.2, C.hazard);
+    headlamps(s, 14, 6, 6);
+    s.box(-5.4, 0, 18, 16.8, 4.8, 1, C.armor);
+    for (const side of [-1, 1]) {
+        s.box(-5.4, side * 8.2, 18, 0.8, 5.6, 2.2, C.hazard);
+        for (const x of [-11.6, -5.4, 0.8]) s.box(x, side * 8.3, 1.8, 0.9, 5.5, 2.4, C.black);
+    }
+    const drums = [[-10.4, -3.9, C.red], [-10.4, 3.9, C.hazard], [-3.2, -3.9, C.hazard], [-3.2, 3.9, C.red]] as const;
+    for (const [x, z, paint] of drums) {
+        s.cyl(x, z, 3.2, 3.2, 5.8, 6.4, paint, 10);
+        s.cyl(x, z, 3.35, 3.35, 8.2, 1, C.black, 10);
+        s.cyl(x, z, 1.3, 1.3, 12.2, 0.35, C.black, 6);
+    }
+    s.box(-6.8, 0, 2.2, 16.6, 12.4, 0.5, C.black, 0.4);
+    for (const z of [-5.4, 0, 5.4]) s.box(-6.8 - z * 0.42, z, 2.4, 2.4, 12.55, 0.45, C.hazard, 0.4);
+    const lights = new Shape();
+    for (const side of [-1, 1]) lights.gem(6.6, 12.6, side * 4.4, 1.6, C.energyRed, [1, 0.8, 1]);
+    return {
+        parts: [part(s), part(lights, 'body', 'glow', undefined, undefined, { blink: 16 })],
+        emitters: [exhaustAt(4, 10, 8.6)],
+    };
+}
+
+/** Gunship: tandem canopy, stub wings with rocket pods, hazard-tipped rotor. */
+function heli(): ModelDef {
+    const s = new Shape(), k = 1.22;
+    s.sphere(1, 5.2, 0, 5, 'team', [1.55, 0.82, 0.92], 12);
+    s.sphere(0, 3.7, 0, 4.4, C.armor, [1.6, 0.66, 0.94], 10);
+    s.sphere(6.8, 5.4, 0, 3, C.glass, [1.15, 0.84, 0.98], 10);
+    s.sphere(4, 7.8, 0, 2.7, C.glass, [1.1, 0.8, 1], 10);
+    s.box(-3.6, 0, 6.4, 4.6, 7.6, 2.2, C.armor);
+    s.obox(5.8, 6.8, 0, 0.6, 3, 4.6, C.armorDark, 0.3);
+    s.rod(-4, 5.6, 0, 3.4, 9.4, 'team', { yaw: Math.PI, pitch: 0.08, endRadius: 1.7, segments: 8 });
+    s.taper(-13, 0, 4, 1.1, 2.4, 0.8, 5.4, 5.4, 'team', -1.2);
+    s.box(-11.4, 0, 2.8, 8.4, 6.2, 0.8, C.armor);
+    s.rod(-8.4, 5.95, 0, 2.72, 1.4, C.white, { yaw: Math.PI, pitch: 0.08, endRadius: 2.45, segments: 8 });
+    s.gem(6.5, 2.6, 0, 1.3, C.gunmetal);
+    s.rod(6.5, 2.1, 0, 0.45, 3.6, C.gunmetal, { segments: 5 });
+    const pods: Vec3[] = [];
+    for (const side of [-1, 1]) {
+        s.box(0.5, side * 3.7, 11, 0.9, 0, 0.8, C.gunmetal);
+        for (const x of [-2, 2.8]) s.obox(x, 1.9, side * 2.9, 3.8, 0.7, 0.8, C.gunmetal, -1.12, side * Math.PI / 2);
+        s.box(0.3, side * 5, 4, 6, 4.3, 0.9, C.armor);
+        s.rod(-1.8, 7.4, side * 1.9, 1.15, 4.4, C.steelDark, { segments: 8 });
+        s.rod(-1.7, 3.4, side * 7.2, 1.5, 5.2, C.armorDark, { segments: 8 });
+        s.rod(3.4, 3.4, side * 7.2, 1.2, 0.8, C.red, { segments: 6 });
+        pods.push([4.2 * k, 3.4 * k, side * 7.2 * k]);
+    }
+    s.cyl(1.2, 0, 0.8, 1.6, 8, 2.6, C.gunmetal, 6);
+    const rotor = new Shape();
+    for (const side of [-1, 1]) {
+        rotor.box(side * 5.8, 0, 10.4, 1.7, 0, 0.35, C.steelDark);
+        rotor.box(0, side * 5.8, 1.7, 10.4, 0, 0.35, C.steelDark);
+        rotor.box(side * 11.5, 0, 1, 1.7, 0, 0.36, C.white);
+        rotor.box(0, side * 11.5, 1.7, 1, 0, 0.36, C.white);
+    }
+    rotor.cyl(0, 0, 1.4, 1.7, -0.2, 0.8, C.steelDark, 6);
+    const tailRotor = new Shape().box(0, 0, 0.6, 0.2, -2.6, 5.2, C.black).box(0, 0, 5.2, 0.2, -0.3, 0.6, C.black);
+    return {
+        parts: [
+            part(s.scale(k)),
+            part(rotor.scale(k), 'spin', 'lit', [1.2 * k, 10.6 * k, 0], 0.85),
+            part(tailRotor.scale(k), 'spin', 'lit', [-13.2 * k, 7.8 * k, 1.3 * k], 1.1, { spinAxis: 'z' }),
+        ],
+        muzzles: pods.map(pos => ({ pos, frame: 'body' as const })),
+    };
+}
+
+/** Jump jet: grey airframe, team-painted wing tips, spine and tail, big shoulder intakes. */
+function harrier(): ModelDef {
+    const s = new Shape(), k = 1.14;
+    s.rod(-10.4, 3.6, 0, 2.3, 12, C.armor, { endRadius: 2.7, segments: 8 });
+    s.rod(1.6, 3.6, 0, 2.7, 7.4, C.armor, { endRadius: 1.8, segments: 8 });
+    s.rod(9, 3.6, 0, 1.8, 4.8, 'team', { endRadius: 0.2, segments: 8 });
+    s.sphere(4.6, 5.5, 0, 1.6, C.glass, [2.2, 0.95, 0.95], 8);
+    s.box(-3.4, 0, 10, 2.2, 5.8, 0.7, 'team');
+    const missiles = new Shape();
+    const muzzles: Muzzle[] = [];
+    for (const side of [-1, 1]) {
+        s.profile('xz', [[-6.4, side], [5.2, side], [-2.6, 8 * side], [-6.6, 8 * side]], 3.2, 0.8, C.armorLight);
+        s.profile('xz', [[-6.6, 8 * side], [-2.6, 8 * side], [-5.4, 12 * side], [-7.4, 12 * side]], 3.2, 0.8, 'team');
+        s.box(-4.4, side * 5, 1, 5, 4, 0.15, C.white, side * -0.5);
+        s.profile('xz', [[-11.4, side], [-7, side], [-10.6, 5.8 * side], [-12.6, 5.8 * side]], 3.9, 0.6, 'team');
+        s.rod(-4.6, 3.7, 2.2 * side, 1.1, 8.4, C.armor, { segments: 8, endRadius: 1.6 });
+        s.box(3.7, 2.2 * side, 0.4, 2.2, 2.6, 2.2, C.black);
+        s.box(-2.6, side * 6.5, 2.8, 0.7, 2, 1.2, C.gunmetal);
+        missiles.rod(-3.7, 1.8, side * 6.5, 0.7, 5.6, C.white, { segments: 6 });
+        missiles.rod(1.9, 1.8, side * 6.5, 0.7, 1.5, C.red, { segments: 6, endRadius: 0.1 });
+        muzzles.push({ pos: [3.4 * k, 1.8 * k, side * 6.5 * k], frame: 'body', ammoSlot: 0 });
+    }
+    s.taper(-9.5, 0, 4.6, 0.7, 2.2, 0.5, 4.6, 4.4, 'team', -1.8);
+    s.gem(-10.8, 3.6, 0, 1.5, C.exhaust, [1.3, 0.9, 0.9]);
+    // One ammo point (RULES harrier.ammo): both underwing missiles belong to slot 0
+    return {
+        parts: [part(s.scale(k)), part(missiles.scale(k), 'body', 'lit', undefined, undefined, { ammoSlot: 0 })],
+        muzzles,
+        ammoSlots: 1,
+    };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Infantry. One stance, one uniform: the tool, the headgear and the pack tell the specialists apart.
+// ---------------------------------------------------------------------------------------------
+
+export const vanguardCrew: Record<string, InfantryStyle> = {
+    rifle: {
+        build: 'trooper', helmet: C.armor, torso: 'team',
+        gear: s => {
+            s.box(-3.4, 0, 2.8, 5, 6, 4.4, C.olive);
+            s.rod(-3.4, 11, -2.8, 1.3, 5.6, C.sand, { yaw: Math.PI / 2, segments: 8 }); // bedroll
+            s.box(3.4, 1.4, 7, 1.7, 8.5, 2, C.gunmetal);
+            s.box(8, 1.4, 3.6, 1.1, 8.9, 1.1, C.steel);
+            s.box(1.6, 1.4, 2.4, 1.9, 8.3, 1.4, C.sand);
+            s.box(3.6, 1.4, 1.6, 1.4, 6.6, 2, C.black);
+            s.box(0.6, 0, 4.4, 1.4, 14, 0.75, 'team'); // helmet stripe
+        },
+        muzzle: [9.8, 9.4, 1.4],
+    },
+    rocket: {
+        build: 'trooper', helmet: C.armor,
+        grips: [[4.8, 10.1, 3.4], [2, 10.1, 4]],
+        gear: s => {
+            s.rod(-6.4, 12, 4.2, 2.1, 14, C.white, { segments: 8 });
+            s.rod(-8.4, 12, 4.2, 3.3, 2.6, C.gunmetal, { segments: 8, endRadius: 2 });
+            for (const x of [-2.6, 3.4]) s.rod(x, 12, 4.2, 2.2, 1.1, C.hazard, { segments: 8 });
+            s.rod(6.4, 12, 4.2, 2.4, 1.6, C.gunmetal, { segments: 8 });
+            s.box(1.4, 6.2, 2, 1.6, 12, 2, C.gunmetal);
+        },
+        ammo: s => s.rod(7.6, 12, 4.2, 1.75, 3.4, C.red, { segments: 8, endRadius: 0.2 }),
+        muzzle: [11, 12, 4.2],
+    },
+    engineer: {
+        build: 'trooper', helmet: C.hazard, vest: C.orange,
+        grips: [[3.5, 8.3, -3.6], [2.4, 6.5, 4.8]],
+        gear: s => {
+            s.box(3.2, 0, 2.6, 6, 11.7, 0.6, C.hazard);
+            s.box(0.7, 0, 4, 1.3, 14, 0.9, C.white);
+            s.box(2.4, 5.1, 7.2, 3.6, 2.2, 4.2, C.red);
+            s.box(2.4, 5.1, 7.5, 3.9, 5.1, 0.7, C.steelDark);
+            s.box(2.4, 5.1, 2.6, 1, 6.4, 1.2, C.gunmetal);
+            s.obox(4, 9, -3.6, 1.4, 6, 1.4, C.steel, -0.5);
+            s.box(5.6, -3.6, 2.2, 3.8, 11, 1.7, C.steel);
+        },
+    },
+    medic: {
+        build: 'trooper', vest: C.white,
+        grips: [[2.3, 7, -3.8], [3.7, 7.8, 3.4]],
+        gear: s => {
+            // A flat helmet crown keeps the medical marking visible from every heading.
+            s.cyl(0.9, 0, 3.1, 3.5, 11.9, 2.4, C.white, 10);
+            s.box(0.9, 0, 5.1, 1.6, 14.3, 0.2, C.red);
+            s.box(0.9, 0, 1.6, 5.1, 14.3, 0.22, C.red);
+            s.box(-3.7, 0, 3.4, 6.6, 5.6, 5.8, C.white);
+            s.box(-3.7, 0, 3, 1.4, 11.4, 0.2, C.red);
+            s.box(-3.7, 0, 1.2, 4, 11.4, 0.22, C.red);
+            s.box(3.4, 4, 4.2, 3.2, 4.4, 3.4, C.white);
+            s.box(3.4, 4, 4.4, 1.1, 5.6, 1.1, C.red);
+        },
+        muzzle: [5.4, 7.6, 4],
+    },
+    sniper: {
+        build: 'trooper', beret: C.camo, vest: C.armor, sleeves: C.camo,
+        grips: [[5.7, 9.7, 1.6], [2.6, 9, 2.4]],
+        gear: s => {
+            // Trailing camouflage mantle over the back
+            s.taper(-3, 0, 6.4, 9.8, 3.9, 6.8, 3.2, 8.8, C.camo, 1.6);
+            s.taper(-3.6, 0, 5.6, 9.4, 4.5, 8.3, 6, 2.2, 'team', 0.7);
+            for (const [x, z] of [[-4.6, -2.8], [-4.2, 2.4], [-2.4, 0]]) s.obox(x, 8.6, z, 2.6, 0.9, 2.2, C.webbing, 0.9);
+            s.box(6.2, 2.1, 17, 1.4, 9.8, 1.4, C.gunmetal);
+            s.rod(1.8, 12.3, 2.1, 1, 5.6, C.gunmetal, { segments: 6 });
+            s.box(14, 2.1, 3, 2, 9.5, 2, C.steelDark);
+            s.box(-1.4, 2.1, 4, 1.8, 8.6, 2.4, C.webbing);
+        },
+        muzzle: [15.6, 10.5, 2.1],
+    },
+    flamer: {
+        build: 'trooper', helmet: C.gunmetal, head: C.black, vest: C.gunmetal,
+        gear: s => {
+            for (const z of [-2.4, 2.4]) {
+                s.cyl(-4, z, 2.2, 2.2, 4.8, 7.8, C.fuel, 8);
+                s.dome(-4, z, 12.6, 2.2, C.fuel, 0.6, 8);
+                s.cyl(-4, z, 2.35, 2.35, 8.2, 1, C.gunmetal, 8);
+            }
+            s.rod(0.8, 9, 1.4, 1, 7.6, C.gunmetal, { segments: 8, endRadius: 1.2 });
+            s.rod(7.4, 9, 1.4, 1.2, 1.6, C.steel, { segments: 8, endRadius: 1.9 });
+            s.box(3, 0, 2, 2.6, 10.1, 2.2, C.steelDark);
+        },
+        glow: s => {
+            s.box(3.3, 0, 0.8, 3.6, 12, 1, C.exhaust);
+            s.gem(9.4, 9, 1.4, 1.5, C.exhaust, [1.3, 1, 1]);
+        },
+        muzzle: [9.6, 9, 1.4],
+    },
+    grenadier: {
+        build: 'trooper', helmet: 'team', vest: C.sand,
+        grips: [[6.4, 8.2, 1.4], [1.6, 8, 2]],
+        gear: s => {
+            // Drum launcher: the fat striped cylinder is the thing to look for
+            s.rod(-1.6, 9.2, 1.7, 0.9, 3.6, C.webbing, { segments: 6 });
+            s.rod(1.8, 9.4, 1.7, 3.2, 3.4, C.orange, { segments: 10 });
+            for (const x of [1.7, 4.3]) s.rod(x, 9.4, 1.7, 3.35, 0.9, C.hazard, { segments: 10 });
+            s.rod(5.2, 9.8, 1.7, 1.9, 5, C.steelDark, { segments: 8 });
+            s.rod(9.6, 9.8, 1.7, 2.5, 1.3, C.steel, { segments: 8 });
+            // Satchel with spare rounds standing in it
+            s.box(-3.6, 0, 3.4, 6.6, 5.6, 4, C.sand);
+            for (const z of [-2, 0, 2]) s.cyl(-3.6, z, 0.95, 0.95, 9.4, 2, C.hazard, 6).cyl(-3.6, z, 0.3, 0.95, 11.4, 0.9, C.red, 6);
+            s.box(0.6, 0, 4.4, 1.3, 14, 0.75, C.white);
+        },
+        muzzle: [11, 9.8, 1.7],
+    },
+    commando: {
+        build: 'trooper', beret: 0xd42822, vest: C.gunmetal, sleeves: C.skin,
+        grips: [[5.2, 8.8, 0.8], [2, 8.5, 1.8]],
+        gear: s => {
+            s.box(-2.9, 0, 2.7, 6, 6, 5, C.gunmetal);
+            // Minigun: three bright barrels and a belt of brass
+            s.box(3.2, 1.3, 5.4, 3, 8, 3, C.gunmetal);
+            for (const [y, z] of [[10.6, 1.3], [8.9, 0.4], [8.9, 2.2]]) s.rod(5.8, y, z, 0.62, 6.8, C.steel, { segments: 6 });
+            for (const x of [6.6, 10.6]) s.rod(x, 9.5, 1.3, 1.9, 0.9, C.gunmetal, { segments: 10 });
+            s.obox(1.4, 8.6, 4, 5.6, 0.7, 1.5, C.goldLight, 0.35, 0.9);
+            s.box(3.6, 1.3, 2.4, 2.4, 5.4, 2.8, C.goldDark);
+            // Crossed ammunition belts
+            for (const side of [-1, 1]) s.obox(3, 8.4, 0, 0.8, 1.4, 7.4, C.goldDark, 0, 0).obox(-2.9, 11.3, side * 1.6, 2.8, 0.5, 1.2, C.goldDark);
+        },
+        muzzle: [12.4, 9.6, 1.3],
+    },
+    hijacker: {
+        build: 'trooper', helmet: C.gunmetal, vest: C.armorLight, head: C.black,
+        grips: [[3.6, 7, -3], [3.6, 7.6, 3]],
+        gear: s => {
+            // Signals pack with a dish on a stalk: nobody else carries anything that tall
+            s.box(-3.8, 0, 3, 6, 5.4, 5.6, C.armor);
+            s.box(-3.8, 0, 3.2, 1.4, 5.2, 6, C.hazard);
+            s.rod(-4.2, 10.8, 0, 0.55, 4.2, C.steelDark, { pitch: Math.PI / 2, segments: 5 });
+            s.rod(-4.4, 14.6, 0, 1.2, 2.2, C.white, { pitch: 0.8, segments: 10, endRadius: 4.4 });
+            s.rod(-3.2, 15.8, 0, 0.3, 3.6, C.gunmetal, { pitch: 0.8, segments: 4 });
+            s.box(4.8, 0, 4.2, 6.8, 7.2, 1.1, C.gunmetal);                   // slicing deck
+            s.box(0.6, 0, 4.4, 1.4, 14, 0.75, 'team');
+        },
+        glow: s => {
+            s.box(3.1, 0, 0.9, 3.8, 12, 1.2, C.amber);
+            s.box(4.8, 0, 3.4, 5.8, 8.3, 0.3, C.energyGreen);
+            s.sphere(-0.6, 18.4, 0, 0.8, C.amber, [1, 1, 1], 6);
+        },
+    },
+};
+
+export const vanguardVehicles = {
+    light, heavy, mammoth, flame_tank: flameTank, stealth, artillery, mlrs, jeep, apc, harvester, mcv,
+    induction_rig: inductionRig, demo_truck: demoTruck, heli, harrier,
+};

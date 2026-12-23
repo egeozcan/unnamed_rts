@@ -25,7 +25,7 @@ describe('unit model budgets', () => {
         }
     });
 
-    it('stays within the original mixed and infantry-only formation budgets', () => {
+    it('stays within the draw call and triangle budgets for mixed and infantry-only formations', () => {
         let parts = 0, triangles = 0, infantryTriangles = 0, infantryCount = 0;
         for (const key of units) {
             const infantry = RULES.units[key].type === 'infantry';
@@ -41,8 +41,10 @@ describe('unit model budgets', () => {
         }
         // One instanced bucket per part. Compare averages so adding new unit types is possible.
         expect(parts / units.length).toBeLessThanOrEqual(59 / 24);
-        expect(triangles / units.length).toBeLessThanOrEqual(10648 / 24);
-        expect(infantryTriangles / infantryCount).toBeLessThanOrEqual(2116 / 9);
+        // Draw calls are what limits big battles, so that budget is still the original one. Vertices are cheap by
+        // comparison: a 400-unit army at this limit is about 350k triangles.
+        expect(triangles / units.length).toBeLessThanOrEqual(880);
+        expect(infantryTriangles / infantryCount).toBeLessThanOrEqual(750);
     });
 });
 

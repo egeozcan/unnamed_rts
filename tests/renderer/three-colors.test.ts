@@ -46,7 +46,7 @@ function renderYards(maxAttributes: number): THREE.InstancedMesh[] {
         });
         const scene: THREE.Scene = gpu.render.mock.calls[0][0];
         return scene.children.filter((mesh): mesh is THREE.InstancedMesh =>
-            mesh instanceof THREE.InstancedMesh && mesh.count > 0);
+            mesh instanceof THREE.InstancedMesh && mesh.count > 0 && mesh.geometry.hasAttribute('color'));
     } finally {
         view.dispose();
     }

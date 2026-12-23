@@ -1,335 +1,432 @@
-import { Shape } from './shape.js';
+import { C } from './palette.js';
+import { capsule, course, curve, inset, moved, plan, type Plan } from './curves.js';
+import { limb } from './parts.js';
+import { CURVED_CREASE, type Outline, type Paint, Shape } from './shape.js';
+import { Surface, surface } from './surfaces.js';
 import type { InfantryStyle, ModelDef, ModelPart } from './models.js';
 
-// The fleet skims about one unit above the ground. Keep the dark lower hull visible
-// under the thin upper shell, especially when looking down over the white salt flats.
-const keel = 0x142232, slate = 0x344c5c, ivory = 0xfff8e1, brass = 0xef9f23, silk = 0xffd469;
-const sea = 0x34ffe2, ember = 0xff8426;
+/**
+ * The fleet's palette: pearl-white lacquered shell over a dark keel, polished brass fittings, and sea-glass
+ * light. None of it appears on Vanguard machines, so a Tidebound unit reads as one in any team colour.
+ */
+export const TIDE = {
+    keel: surface(0x1b2c3d, Surface.Lacquer),
+    slate: surface(0x3c5767, Surface.Lacquer),
+    ivory: surface(0xf6efdc, Surface.Lacquer),
+    ivoryShade: surface(0xcfc8b6, Surface.Lacquer),
+    quay: surface(0x9aa6a4, Surface.Stone),
+    /** Still harbour water in basins and slipways. */
+    water: surface(0x127a80, Surface.Water),
+    brass: surface(0xeaae3e, Surface.Metal),
+    silk: surface(0xffd469, Surface.Cloth),
+    sea: surface(0x34ffe2, Surface.Lamp),
+    ember: surface(0xff8426, Surface.Lamp),
+} as const;
+
+const { keel, slate, ivory, brass, silk, sea, ember } = TIDE;
 type Point = [number, number, number];
 
-function body(shape: Shape, material: ModelPart['material'] = 'lit'): ModelPart {
-    return { shape, mode: 'body', material };
+function body(shape: Shape): ModelPart {
+    return { shape, mode: 'body', material: 'lit' };
 }
 
+/** Curved glass across the face. Only its front half stands clear of the hood. */
 function visor(s: Shape): void {
-    s.taper(3.55, 0, 1.2, 3.6, 1.7, 4.4, 11.6, 1.45, sea);
+    s.cyl(1.85, 0, 2.05, 2.15, 11.7, 1.3, sea, 10);
 }
 
-function cap(s: Shape): void {
-    s.dome(0.7, 0, 12.4, 3.3, ivory, 0.84, 6);
-    s.taper(0.2, 0, 6, 1.5, 2.8, 1.1, 13.4, 2.1, brass, -0.45);
+/** Smooth shell helmet with a brass keel along the crown. */
+function cap(s: Shape, paint: Paint = ivory): void {
+    s.dome(0.7, 0, 12.6, 2.9, paint, 0.9, 10);
+    s.cyl(0.6, 0, 2.95, 2.8, 12, 0.7, paint, 10);
+    s.taper(0.2, 0, 5.4, 0.9, 2.6, 0.7, 13.6, 2.2, brass, -0.45);
 }
 
 export const tideboundCrew: Record<string, InfantryStyle> = {
+    /** Rifle crew: white coat, short carbine, a gold jib folded on the back. */
     skipper: {
-        head: keel, torso: ivory, legs: slate,
+        build: 'mariner', sleeves: slate, head: keel, torso: 'team', legs: slate,
         gear: s => {
             cap(s);
-            // Three folded panels anchored at the waist.
-            const mast: Point = [-5.7, 17.4, -5.8], tack: Point = [-1.4, 5, 0];
-            const clew: Point = [-6.4, 10.1, 5.8], seam: Point = [-4, 11, -1.5];
-            s.facet(mast, tack, seam, brass).facet(mast, seam, clew, silk).facet(clew, seam, tack, brass);
-            s.obox(-3.55, 11.2, -2.9, 14.4, 0.6, 0.6, keel, 1.05, 0.93);
-            s.facet(mast, [-4.5, 11.6, -1.6], [-6.6, 12, 1.5], ivory);
-            s.taper(4.5, 1.4, 7.2, 1.9, 5.6, 1.8, 8.3, 1.7, ivory);
-            s.box(7.7, 1.4, 2.8, 1.5, 8.5, 1.3, keel);
+            // A folded kite: two gold wings standing off the shoulders, so one always faces the camera
+            for (const side of [-1, 1]) {
+                const spine: Point[] = [[-2.4, 5.4, side * 0.4], [-3.4, 11, side * 0.6], [-4.4, 17.4, side * 1.6]];
+                const edge: Point[] = [[-4.4, 5.8, side * 3.4], [-6.4, 11.4, side * 5.6], [-6.2, 16.6, side * 4.6]];
+                s.ribbon(spine, edge, silk);
+            }
+            limb(s, [-2.4, 5, 0], [-4.4, 17.6, 0], 0.55, 0.4, ivory);
+            s.taper(4.6, 1.4, 6.6, 1.7, 5.2, 1.6, 8.4, 1.6, ivory);
+            s.rod(7.4, 9.3, 1.4, 0.9, 1.8, brass, { segments: 8 });
+            s.box(4.4, 1.4, 3.6, 0.6, 10, 0.4, sea);
         },
         glow: visor,
-        muzzle: [9.1, 9.1, 1.4],
+        muzzle: [9.4, 9.3, 1.4],
     },
+    /** Tank hunter: wide brass storm hat, a fat glass-cored tube on the shoulder. */
     needle: {
-        head: keel, torso: ivory, legs: slate,
-        grips: [[5, 10.2, 3.6], [1.5, 10.1, 3.9]],
+        build: 'mariner', sleeves: slate, head: keel, torso: slate, legs: keel,
+        grips: [[5, 9.8, 3.4], [1.2, 9.6, 4]],
         gear: s => {
-            cap(s);
-            s.taper(-2.7, 0, 2.9, 5.7, 2.2, 6.5, 5.5, 6.5, ivory, -0.9);
-            s.box(0.1, 3.75, 14, 2.4, 10.2, 2.1, keel);
-            for (const x of [-4.3, 2.8]) s.box(x, 3.75, 1.65, 3.2, 9.9, 2.7, ivory);
-            s.rod(6.7, 11.25, 3.75, 2.05, 4.7, brass, { segments: 5, endRadius: 0 });
+            // Heavy diver's helm with a team keel
+            s.dome(0.5, 0, 12.4, 3.5, slate, 0.85, 12);
+            s.cyl(0.5, 0, 3.6, 3.6, 11.9, 0.7, brass, 12);
+            s.taper(-0.4, 0, 6.6, 1.6, 4, 1.1, 14, 2, 'team', -0.8);
+            s.rod(-7, 11.6, 4.7, 2.5, 4, ivory, { segments: 10, endRadius: 1.9 });
+            s.rod(3.6, 11.6, 4.7, 1.9, 3.6, ivory, { segments: 10, endRadius: 2.3 });
+            for (const x of [-3.4, 3]) s.rod(x, 11.6, 4.7, 2.25, 0.9, brass, { segments: 10 });
+            s.rod(7.2, 11.6, 4.7, 1.4, 3.4, brass, { segments: 6, endRadius: 0.1 });
         },
         glow: s => {
             visor(s);
-            s.box(1, 3.75, 12.5, 1.35, 12.2, 0.45, sea);
+            s.rod(-3, 11.6, 4.7, 1.55, 7, sea, { segments: 10 });
         },
-        muzzle: [11.4, 11.25, 3.75],
+        muzzle: [10.4, 11.6, 4.7],
     },
+    /** Fire warden: a brass turtle shell and a burning censer swung from a chain pole. */
     censer: {
-        head: keel, torso: ivory, legs: slate,
-        grips: [[3.5, 7.5, -2.5], [2.4, 9, 4.8]],
+        build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: slate,
+        grips: [[3.4, 7.4, -2.6], [2.8, 9.6, 3.2]],
         gear: s => {
-            s.taper(-3, 0, 3.2, 6.4, 2.6, 5.7, 5, 7, brass);
-            s.dome(0.9, 0, 12.45, 3.3, slate, 0.73, 6);
-            for (const z of [-1, 1]) s.obox(0.6, 14.3, z, 5.5, 1.4, 0.65, brass, 0.04);
-            s.cyl(3.2, 5.1, 2.6, 1.3, 8.3, 3.9, brass, 6);
-            s.cyl(3.2, 5.1, 2.2, 2.3, 12.2, 0.4, keel, 6);
+            s.sphere(-3, 9, 0, 4, brass, [0.7, 1.15, 1.05], 10);
+            for (const y of [7.2, 10.6]) s.cyl(-3, 0, 4, 4, y, 0.7, slate, 10);
+            cap(s);
+            limb(s, [-1, 8, 4.4], [6.6, 13.4, 3], 0.55, 0.45, keel);
+            limb(s, [6.6, 13.4, 3], [7.4, 9.6, 3], 0.25, 0.25, brass);
+            s.cyl(7.4, 3, 3, 1.4, 6, 2.8, brass, 10);
+            s.cyl(7.4, 3, 3.3, 3.3, 8.6, 0.6, ivory, 10);
         },
         glow: s => {
             visor(s);
-            s.gem(3.2, 12.8, 5.1, 1.6, ember, [1, 1.55, 1]);
+            s.sphere(7.4, 9.6, 3, 2.5, ember, [1, 1, 1], 8);
+            s.gem(7.4, 12, 3, 1.5, ember, [0.8, 1.8, 0.8]);
         },
-        muzzle: [3.2, 14.5, 5.1],
+        muzzle: [7.8, 10, 3],
     },
+    /** Engineer: pointed white cowl and a great golden tuning fork. */
     tuner: {
-        head: keel, torso: 'teamDark', legs: slate,
+        build: 'mariner', sleeves: slate, head: keel, torso: ivory, legs: slate,
         grips: [[3.6, 7.6, -2.8], [4, 7.4, 3.3]],
         gear: s => {
-            s.taper(-0.2, 0, 7, 7, 3.5, 3.5, 11.5, 4.3, ivory, -0.9);
-            s.gem(-1.1, 15.9, 0, 1.3, sea, [1, 0.67, 1]);
-            s.box(-3.6, 0, 1.7, 5, 6.5, 6.8, brass);
-            s.box(4.2, 3.5, 1.3, 1.3, 2, 10, keel);
-            s.box(4.2, 3.5, 1.6, 6, 10.5, 1.5, brass);
-            for (const z of [1.2, 5.8]) s.taper(4.2, z, 1.6, 1.4, 1.5, 1.6, 11.8, 5.8, silk, 2);
+            // Smooth shell helm swept back into a point
+            s.dome(0.7, 0, 12.2, 3, ivory, 0.95, 10);
+            s.rod(-0.4, 13.4, 0, 2.3, 5.4, 'team', { yaw: Math.PI, pitch: 0.5, endRadius: 0.2, segments: 8 });
+            s.box(-3.8, 0, 2.2, 5.2, 5.6, 5.6, brass);
+            s.box(-4.6, 0, 1.2, 3.2, 6.8, 3, keel);
+            s.rod(4.2, 1.6, 3.5, 0.7, 8, keel, { pitch: Math.PI / 2, segments: 6 });
+            s.box(4.2, 3.5, 1.5, 6.6, 9.4, 1.5, silk);
+            // Four prongs, so that it is a fork from every side
+            s.box(4.2, 3.5, 6.6, 1.5, 9.4, 1.5, silk);
+            for (const d of [-2.6, 2.6]) s.box(4.2, 3.5 + d, 1.4, 1.4, 10.4, 7, silk).box(4.2 + d, 3.5, 1.4, 1.4, 10.4, 7, silk);
         },
         glow: s => {
             visor(s);
-            s.gem(5.5, 15.3, 3.5, 1.6, sea);
+            s.gem(4.2, 14, 3.5, 1.7, sea, [0.8, 1.3, 0.8]);
         },
-        muzzle: [5.5, 15.3, 3.5],
+        muzzle: [4.4, 14, 3.5],
     },
+    /** Heavy guard: finned helm, swallow-tailed cape, a glaive half again as tall as its bearer. */
     lancer: {
-        head: keel, torso: 'teamDark', legs: keel,
-        grips: [[5.8, 9.5, 2], [1.7, 9.2, 2.4]],
+        build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: keel,
+        grips: [[3.4, 6.8, 4.2], [5.4, 10.4, 4.8]],
         gear: s => {
-            s.taper(-0.9, 0, 7.2, 7, 3.7, 4.7, 11.5, 3.8, slate, -0.8);
-            s.taper(-1, 0, 6.7, 2.6, 5.3, 1.2, 13.5, 2.05, ivory, -0.85);
+            cap(s);
+            s.profile('xy', [[2.6, 14.4], [-0.4, 18.2], [-5, 17], [-3, 13.4]], -0.45, 0.9, 'team');
             for (const side of [-1, 1]) {
-                const hem: Point = [-8.4, 4, 6.3 * side], shoulder: Point = [-2.5, 13, 3 * side];
-                s.facet(hem, shoulder, [-4.5, 3, 0], keel);
-                s.facet(shoulder, [-4.5, 3, 0], [-4, 14, 0], slate);
-                s.facet(hem, shoulder, [-7.3, 4.8, 4.2 * side], brass);
+                const collar: Point[] = [[-1.6, 10.8, 0], [-2.2, 10.8, side * 2], [-0.6, 10.2, side * 3.8]];
+                const hem: Point[] = [[-5.4, 3.6, 0], [-8.8, 2.2, side * 3.4], [-4.6, 3.8, side * 5]];
+                s.ribbon(collar, hem, 'team');
             }
-            s.box(5.2, 2.25, 14, 1.5, 9.5, 1.75, keel);
-            s.box(3, 2.25, 4.5, 2.3, 9.6, 2.5, ivory);
-            s.rod(10.3, 10.3, 2.25, 1.6, 5, brass, { segments: 4, endRadius: 0 });
+            limb(s, [0.4, 1.4, 4.2], [8.2, 15.4, 5.2], 0.62, 0.62, keel);
+            limb(s, [7.4, 14, 5.1], [8.6, 16.2, 5.2], 1.4, 1.1, brass);
+            s.sphere(0.4, 1.4, 4.2, 1, brass, [1, 1, 1], 6);
         },
         glow: s => {
             visor(s);
-            s.box(7.8, 2.25, 5.4, 1.1, 11.1, 0.5, sea);
-            s.gem(4, 12, 2.5, 1.1, sea);
+            s.profile('xy', [[7.6, 16.4], [10.4, 15.6], [12.2, 18.8], [12, 22], [9.6, 20]], 4.8, 0.9, sea);
         },
-        muzzle: [15.3, 10.3, 2.25],
+        muzzle: [12, 21, 5.2],
     },
 };
 
-// A narrow taper toward the bow, a wide square-cut transom aft. Build the smaller
-// coloured upper hull up from the same footprint and leave a lip around the deck.
-function hull(s: Shape, aft: number, bow: number, halfBeam: number, deck: number): void {
-    const length = bow - aft;
-    const plan = (r: number): [number, number][] => [
-        [aft, -r * 0.65], [aft + 0.18 * length, -r], [aft + 0.67 * length, -r * 0.83],
-        [bow, 0], [aft + 0.67 * length, r * 0.83], [aft + 0.18 * length, r], [aft, r * 0.65],
-    ];
-    s.profile('xz', plan(halfBeam * 0.88), 1.1, deck - 2.4, keel);
-    s.profile('xz', plan(halfBeam), deck - 1.3, 1.3, ivory);
-    s.taper((bow + aft) / 2 - 0.08 * length, 0, length * 0.8, halfBeam * 1.52,
-        length * 0.53, halfBeam, deck, 1.5, 'team', -0.07 * length);
+/**
+ * The fleet's hull: a dark keel flaring up into a bulged pearl rim, a brass pinstripe, and an inlaid deck in
+ * team paint. Every skimmer is built on one, whatever its outline.
+ */
+function skimmer(s: Shape, outline: Outline, deck: number, rim = 1.4): void {
+    course(s, outline, 1.1, deck - 3, 2.6, 0.9, keel);
+    course(s, outline, deck - 1.9, 1.1, 0.7, 0, ivory);
+    course(s, outline, deck - 0.8, 0.8, 0, rim, ivory);
+    course(s, outline, deck, 0.25, rim - 0.1, rim, brass);
+    course(s, outline, deck, 0.9, rim + 0.6, rim + 1.6, 'team');
 }
 
+/** Brass-collared thruster with a sea-glass throat. */
+function thruster(s: Shape, x: number, y: number, z: number, radius: number): void {
+    s.rod(x, y, z, radius, 3.2, slate, { yaw: Math.PI, endRadius: radius * 1.15 });
+    s.rod(x - 2.2, y, z, radius * 1.3, 0.9, brass, { yaw: Math.PI });
+    s.rod(x - 3, y, z, radius * 0.85, 0.5, sea, { yaw: Math.PI });
+}
+
+/** Ore barge: open hopper aft, bubble bridge, and a toothed dredging drum slung across the bow. */
 function dredger(): ModelDef {
     const s = new Shape();
-    // Raised sliding side doors, black runners and a comb spanning the bow.
-    s.profile('xz', [[-15, 8], [-11, 12], [5, 13], [11, 8]], 1, 4.5, keel);
-    s.profile('xz', [[-15, 7], [-11, 12.5], [6.5, 13], [11, 8]], 5.5, 1.4, ivory);
-    s.taper(-3, 10.1, 19.3, 4, 15, 3.2, 6.9, 2.4, 'team', 1);
-    s.box(-7.3, 10, 4.2, 3.1, 9.3, 0.35, keel);
-    for (const x of [-8.4, -7, -5.6]) s.box(x, 10, 0.45, 2.9, 9.6, 0.3, brass);
-    s.obox(11, 5.2, 8, 6.2, 1.4, 1.7, slate, -0.4);
-    s.mirrorZ();
-    s.box(0, 0, 24, 17.5, 1.3, 4.3, slate);
-    s.box(-12.2, 0, 2, 17.7, 5.1, 3.3, ivory);
-    s.box(-5.3, 0, 12.5, 15.6, 5.65, 0.4, keel);
-    s.gem(-6.3, 7.6, -2.6, 3.9, brass, [1.4, 1.06, 1.18], 0.2);
-    s.gem(-3.3, 6.6, 3.4, 4.3, silk, [1.12, 0.85, 1.01], 0.5);
-    s.gem(-9.2, 7.1, 3.4, 2.9, brass, [1, 1, 1.4], -0.2);
-    s.taper(6, 0, 12, 19, 9, 13, 5.6, 4.7, ivory);
-    s.taper(5, 0, 7, 12.5, 4.7, 10.6, 10.3, 4.4, 'team', -0.8);
-    s.box(4.5, 0, 6.2, 12.4, 14.7, 0.65, ivory);
-    s.obox(7.7, 12.6, 0, 1.5, 5.8, 1.1, keel, 0.48);
-    s.obox(13.7, 3.4, 0, 2.3, 6.8, 24.7, brass, 0.19);
-    for (let z = -12; z <= 12; z += 3) s.taper(15, z, 3.8, 2, 1.5, 1.8, 0.4, 3, ivory, -1.1);
-    const glass = new Shape().obox(7.8, 12.3, 0, 0.9, 4.8, 10.6, sea, 0.48);
-    return { parts: [body(s), body(glass, 'glow')] };
+    const outline = plan([[-15.5, 0], [-15, 8], [-11, 12.6], [1, 13], [8, 10], [10, 0]]);
+    course(s, outline, 1.1, 3.4, 2.4, 0.9, keel);
+    course(s, outline, 4.5, 1.2, 0.7, 0, ivory);
+    course(s, outline, 5.7, 1, 0, 1.4, ivory);
+    course(s, outline, 6.7, 0.25, 1.3, 1.4, brass);
+    // Hopper with a pearl coaming, heaped with ore
+    s.taper(-6.6, 0, 14.6, 15.4, 14, 14.8, 6.7, 2.6, ivory);
+    s.box(-6.6, 0, 12, 12.8, 9.3, 0.2, keel);
+    s.gem(-8.8, 9.6, -2.8, 3.7, C.gold, [1.2, 0.9, 1.1], 0.2);
+    s.gem(-4, 9.4, -2.2, 3.1, C.goldLight, [1.1, 1, 1], 1.1);
+    s.gem(-4.8, 9.5, 3, 3.6, C.gold, [1.15, 0.9, 1.05], 0.5);
+    s.gem(-9.8, 9.3, 3, 2.8, C.goldDark, [1, 1, 1.2], -0.2);
+    for (const side of [-1, 1]) {
+        capsule(s, -4.6, 7.6, side * 9.9, 19, 2.9, 'team');
+        for (const x of [-9.5, 0.4]) s.rod(x, 7.6, side * 9.9, 2.95, 1.1, brass, { segments: 10 });
+        s.obox(9.8, 5.4, side * 8.2, 9.6, 1.9, 1.7, ivory, -0.36);
+        s.rod(13.6, 3.6, side * 10.4, 3.9, 1.3, slate, { yaw: side * Math.PI / 2, segments: 10 });
+        thruster(s, -13.6, 5.6, side * 5.4, 1.5);
+    }
+    // Bridge
+    s.loft(plan([[0.6, 0], [1, 5.4], [6, 5.8], [9.2, 0]]), 6.8, 4.4, 0.92, ivory, 0.2, CURVED_CREASE);
+    s.loft(plan([[1, 0], [1.4, 4.7], [5.6, 5], [7.4, 0]]), 13.2, 1.1, 0.75, 'team', 1, CURVED_CREASE);
+    s.box(3.6, 0, 3.4, 1.1, 14.3, 0.5, brass);
+    s.loft(plan([[0.9, 0], [1.3, 5], [5.9, 5.4], [8.6, 0]]), 11.2, 2, 0.9, sea, 0.4, CURVED_CREASE);
+    // Drum
+    s.rod(13.6, 3.6, -10.4, 2.7, 20.8, brass, { yaw: Math.PI / 2, segments: 10 });
+    for (let i = 0; i < 7; i++) {
+        for (const turn of [0, Math.PI / 2]) s.obox(13.6, 3.6, -9 + i * 3, 7.4, 1, 1.1, ivory, turn + i * 0.6);
+    }
+    return { parts: [body(s)] };
 }
 
+/** Racing catamaran under a single gold sail. */
 function skipjack(): ModelDef {
     const s = new Shape();
-    s.profile('xz', [[-10.5, 4], [-9, 9], [2, 9.3], [11.4, 6.3], [3, 3.9]], 0.9, 2.7, keel);
-    s.profile('xz', [[-11, 4], [-9, 9.5], [2, 9.6], [11.4, 6.3], [3, 3.7]], 3.6, 1, ivory);
-    s.taper(-2.2, 6.7, 14.8, 4.35, 10, 3.4, 4.6, 1.8, 'team', -1);
-    s.profile('xz', [[1, 9], [11.4, 6.3], [3, 6.3]], 4.6, 0.5, brass);
-    s.obox(4.6, 4.9, 5.3, 7, 1.2, 1.45, slate, 0.08);
+    const float = moved(plan([[-10.8, 0], [-9.5, 2.3], [1, 2.7], [12, 0]]), 0, 6.9);
+    course(s, float, 1, 2.4, 1, 0.3, keel);
+    course(s, float, 3.4, 1, 0.3, 0, ivory);
+    course(s, float, 4.4, 0.8, 0, 0.8, ivory);
+    course(s, float, 5.2, 0.8, 0.9, 1.5, 'team');
+    s.rod(4.2, 6.2, 6.9, 0.85, 5.4, slate, { segments: 6 });
+    s.rod(8.4, 6.2, 6.9, 1.05, 1, brass, { segments: 6 });
     s.mirrorZ();
-    s.box(-2.6, 0, 9, 10, 2.4, 1.7, slate);
-    hull(s, -7.5, 6, 4, 5.2);
-    s.gem(0.7, 6.8, 0, 3.1, keel, [1.44, 0.82, 0.95]);
-    const tip: Point = [-8.6, 15.3, -5.2], base: Point = [-2.7, 6.2, 0];
-    const clew: Point = [-10, 7.3, 2.4], fold: Point = [-6.6, 11.6, 0];
-    s.facet(base, clew, fold, brass).facet(fold, base, tip, silk).facet(clew, fold, tip, brass);
-    s.obox(-5.65, 10.75, -2.6, 12, 0.8, 0.7, ivory, 0.86, 0.72);
-    const lights = new Shape().box(-10.2, 6.5, 1, 3, 1.9, 1, sea).mirrorZ();
-    lights.gem(1.5, 7.05, 0, 2.8, sea, [1.45, 0.73, 0.88]);
+    for (const x of [-6, 2.2]) s.obox(x, 4.6, 0, 2.2, 1.1, 12, slate);
+    capsule(s, -1.6, 4.9, 0, 17, 3.5, ivory, 0.85);
+    s.loft(plan([[-8, 0], [-6.6, 1.9], [-2, 2.3], [0, 0]]), 6.9, 1, 0.7, 'team', -1.2, CURVED_CREASE);
+    capsule(s, 2.4, 6.4, 0, 6.6, 2, sea);
+    for (const side of [-1, 1]) thruster(s, -9.4, 4, side * 6.9, 1.2);
+    // A kite sail, bellied up over the stern: a golden crescent from every heading
+    const row = (x: number, sweep: number, y: number, span: number): Point[] => [-1, -0.55, 0, 0.55, 1].map((t): Point =>
+        [x - sweep * t * t, y - 4.6 * t * t, span * t]);
+    const luff = row(-1, 7.4, 12.6, 8.4), belly = row(-4, 6, 13.2, 8.8), foot = row(-7.8, 5.2, 11, 8.2);
+    s.ribbon(luff, belly, ivory).ribbon(belly, foot, 'team');
+    for (let i = 0; i < 4; i++) limb(s, luff[i], luff[i + 1], 0.75, 0.75, brass);
+    limb(s, [-2.6, 6.8, 0], [-3, 13.8, 0], 0.6, 0.5, ivory);
+    for (const side of [-1, 1]) limb(s, [-6, 5.8, side * 6.9], [-9.4, 9.4, side * 8.5], 0.35, 0.35, ivory);
     return {
-        parts: [body(s), body(lights, 'glow')],
-        muzzles: [-5.3, 5.3].map(z => ({ pos: [8.1, 5.2, z], frame: 'body' })),
+        parts: [body(s)],
+        muzzles: [-6.9, 6.9].map(z => ({ pos: [9.6, 6.2, z], frame: 'body' })),
     };
 }
 
+/** Main battle skimmer: swept ray wings around a domed lance turret. */
 function manta(): ModelDef {
     const s = new Shape();
-    s.profile('xz', [[-13, 13], [-5, 5], [8, 2], [12, 3], [4, 8], [-5, 12]], 3.5, 1.5, keel);
-    s.profile('xz', [[-14, 14], [-6, 6], [8, 2], [12, 3], [4, 8], [-5, 12]], 5, 1.1, ivory);
-    s.profile('xz', [[-11, 12], [-5, 7], [5, 4], [8, 4], [2, 8]], 6.1, 0.8, 'team');
-    s.profile('xy', [[-13.2, 5.9], [-7.8, 6], [-14.5, 10.6]], 11, 0.85, brass);
-    s.taper(-8.6, 3.9, 9, 4.9, 6.5, 3.7, 1, 5.7, ivory);
-    s.box(-10, 3.9, 3.9, 2.4, 6.7, 0.7, keel);
+    // One wing, tip trailing aft. The mirrored copy makes the other
+    const wing = curve([[11, 1.5], [6.5, 6.6], [-3, 10.8], [-15, 15.6], [-10.4, 9.6], [-9, 1.5]], 3);
+    const panel = curve([[7.4, 3.8], [3.4, 7], [-3.4, 9.6], [-10, 12], [-7.2, 8], [-6, 4]], 3);
+    s.profile('xz', inset(wing, 1), 2.2, 1.7, keel, CURVED_CREASE);
+    s.profile('xz', wing, 3.9, 1.3, ivory, CURVED_CREASE);
+    s.profile('xz', panel, 5.2, 0.7, 'team', CURVED_CREASE);
+    s.ribbon([[-7, 5.2, 11.4], [-10.4, 7.2, 12.6], [-14.6, 10.8, 13.4]], [[-13, 5.2, 14.2], [-14, 7, 14.2], [-15.6, 10.8, 13.7]], brass);
     s.mirrorZ();
-    hull(s, -10, 14, 6.9, 6.2);
-    s.cyl(0, 0, 5.4, 6.1, 7.35, 1.25, slate, 8);
-    const pod = new Shape().taper(0, 0, 12, 11, 8.5, 7, 0, 3.7, ivory, -0.8);
-    pod.taper(-0.9, 0, 7.9, 6.9, 5.9, 5, 3.7, 1.3, 'team');
-    pod.gem(3, 3.55, 0, 1.9, sea, [1.4, 0.65, 1]);
-    const lance = new Shape().box(10.3, 0, 11, 3.6, 0.6, 2.3, keel);
-    lance.box(10.3, 0, 10.9, 1.35, 2.9, 0.36, sea);
-    lance.rod(12, 1.8, 0, 2.8, 7.4, brass, { segments: 4, endRadius: 0.12 });
-    const jet = new Shape().box(-11, 3.9, 2.1, 2.1, 7.4, 0.32, sea).mirrorZ();
-    const pivot: Point = [0, 8.6, 0];
+    capsule(s, 0.6, 4.6, 0, 27, 5.8, ivory, 0.55);
+    course(s, plan([[-11, 0], [-9, 3.6], [0, 5], [11, 0]]), 5.9, 1.3, 0, 1.4, 'team');
+    for (const side of [-1, 1]) thruster(s, -10.4, 4.8, side * 3.6, 1.6);
+    const pivot: Point = [-0.6, 7.2, 0];
+    const crown = plan([[-6.4, 0], [-4.8, 4.6], [2, 5], [6, 0]]);
+    const pod = new Shape();
+    course(pod, crown, 0, 1.8, 0.6, 0, ivory);
+    course(pod, crown, 1.8, 0.4, 0, 0.3, brass);
+    course(pod, crown, 2.2, 2, 0.4, 1.8, 'team');
+    pod.cyl(-1.6, 0, 1.3, 1.6, 4.2, 0.5, brass, 8);
+    pod.gem(-1.6, 4.8, 0, 1, sea, [1, 0.6, 1]);
+    const lance = new Shape();
+    lance.rod(4.4, 2, 0, 2, 5, ivory, { endRadius: 1.4 });
+    for (const side of [-1, 1]) lance.box(12, side * 1.15, 11, 0.8, 1.3, 1.5, keel);
+    lance.box(11.6, 0, 11, 1.4, 1.7, 0.7, sea);
+    lance.rod(8.6, 2, 0, 1.75, 1, brass);
+    lance.rod(16.4, 2, 0, 1.7, 3.4, brass, { segments: 6, endRadius: 0.4 });
     return {
         parts: [
-            body(s), body(jet, 'glow'),
+            body(s),
             { shape: pod, mode: 'turret', material: 'lit', pivot },
             { shape: lance, mode: 'turret', material: 'lit', pivot, recoil: 2 },
         ],
-        muzzles: [{ pos: [19.4, 10.4, 0], frame: 'turret' }],
+        muzzles: [{ pos: [19.2, 9.2, 0], frame: 'turret' }],
     };
 }
 
+/** Shield tender: a glass dome held between two pearl horns, open toward the bow. */
 function veil(): ModelDef {
     const s = new Shape();
-    // Two open arcs flank the shield. The central cage turns around the glass independently.
-    s.profile('xz', [[-12, 0], [-9, 8], [-3, 12], [4, 12], [12, 5], [4, 9.5],
-        [-2, 9.5], [-7, 6], [-9, 0]], 3.9, 2.2, ivory);
-    s.profile('xz', [[-11, 0], [-8, 7], [-3, 11], [4, 11], [-2, 10],
-        [-7, 6], [-9, 0]], 6.1, 0.6, brass);
-    s.box(-1.5, 6, 5.5, 9.3, 3.4, 1.8, slate);
-    s.obox(1, 7.7, 8.3, 12.1, 3.9, 4.1, keel, 0.33);
-    s.obox(0.5, 8.65, 8.3, 10, 3.7, 4.3, 'team', 0.33);
-    s.rod(-0.2, 9.7, 8.3, 1.45, 7, ivory, { pitch: 0.33, segments: 6 });
-    s.rod(6.4, 11.96, 8.3, 1.5, 4.5, brass, { pitch: 0.33, segments: 6, endRadius: 0 });
+    // Half of a horseshoe. The arcs are sampled rather than splined so the ring stays truly round
+    const arc = (radius: number, x: number, to: number): Plan =>
+        Array.from({ length: 9 }, (_, i) => [x - radius * Math.cos((i / 8) * to), radius * Math.sin((i / 8) * to)]);
+    const horn = (outer: number, inner: number): Plan =>
+        [...arc(outer, -0.6, 2.5), ...arc(inner, 0.4, 2.3).reverse()];
+    s.profile('xz', horn(12, 8.6), 1.6, 2.4, keel, CURVED_CREASE);
+    s.profile('xz', horn(12.8, 8), 4, 1.5, ivory, CURVED_CREASE);
+    s.profile('xz', horn(12, 9.6), 5.5, 0.8, 'team', CURVED_CREASE);
+    s.profile('xz', horn(9.3, 8.4), 5.5, 0.5, brass, CURVED_CREASE);
+    s.rod(3.4, 7.1, 9.3, 1.75, 5.4, slate, { yaw: 0.12, pitch: 0.15 });
+    s.rod(8.4, 7.9, 9.9, 2, 1.2, ivory, { yaw: 0.12, pitch: 0.15 });
+    s.rod(9.6, 8.1, 10, 1.5, 3, brass, { yaw: 0.12, pitch: 0.15, endRadius: 0.2, segments: 6 });
     s.mirrorZ();
-    hull(s, -9.5, 12, 6.5, 5.4);
-    s.cyl(-1.5, 0, 5.6, 6.25, 6.5, 1.5, ivory, 10);
-    const dome = new Shape().dome(-1.5, 0, 8, 4.7, sea, 1, 8);
-    const cage = new Shape().profile('xy', [
-        [-5.6, 0], [-4.6, 3.2], [-2.4, 5.3], [2.4, 5.3], [4.6, 3.2], [5.6, 0],
-        [4.8, 0], [3.8, 2.7], [2.1, 4.5], [-2.1, 4.5], [-3.8, 2.7], [-4.8, 0],
-    ], 1.05, 0.9, brass).mirrorZ();
+    s.cyl(-0.2, 0, 8.6, 7, 1.8, 2.6, keel, 14);
+    s.cyl(-0.2, 0, 7.4, 8.4, 4.4, 1.2, slate, 14);
+    s.cyl(-0.2, 0, 6.6, 7, 5.6, 0.9, ivory, 14);
+    s.taper(7.4, 0, 6, 5, 3, 2.6, 3.4, 2.4, ivory, 0.6);
+    s.dome(-0.2, 0, 6.5, 5.4, sea, 0.95, 14);
+    for (const side of [-1, 1]) thruster(s, -11, 4.4, side * 4.6, 1.4);
+    // Three brass ribs turn around the glass
+    const cage = new Shape();
+    for (let i = 0; i < 3; i++) {
+        const heading = (i / 3) * Math.PI * 2;
+        for (const [r, y, length, pitch] of [[6, 0, 3.2, 1.35], [5.3, 3.1, 3.4, 0.85], [3.1, 5.6, 3.4, 0.22]]) {
+            cage.rod(Math.cos(heading) * r, y, Math.sin(heading) * r, 0.62, length, brass,
+                { pitch, yaw: heading + Math.PI, segments: 6 });
+        }
+    }
+    cage.gem(0, 6.4, 0, 1.4, silk, [1, 0.8, 1]);
     return {
-        parts: [body(s), body(dome, 'glow'), { shape: cage, mode: 'spin', material: 'lit', pivot: [-1.5, 8, 0], spinSpeed: 0.027 }],
-        muzzles: [-8.3, 8.3].map(z => ({ pos: [10.7, 13.4, z], frame: 'body' })),
+        parts: [body(s), { shape: cage, mode: 'spin', material: 'lit', pivot: [-0.2, 6.5, 0], spinSpeed: 0.027 }],
+        muzzles: [-10.3, 10.3].map(z => ({ pos: [12.6, 8.5, z], frame: 'body' })),
     };
 }
 
+/** Capital skimmer: a turtle-backed hull carrying two wave cannons as thick as a truck. */
 function breaker(): ModelDef {
     const s = new Shape();
-    s.profile('xz', [[-18, 8], [-14, 15], [6.5, 15], [18, 6], [14, 3], [-16, 3]], 0.85, 6.7, keel);
-    s.profile('xz', [[-19, 8], [-16, 16], [6.5, 17], [19, 5], [15, 3], [-16, 3]], 7.5, 2.4, ivory);
-    s.taper(-6.3, 11.7, 19.5, 8.6, 13, 6, 9.9, 3.9, 'team');
-    s.obox(-14.6, 11.5, 11.5, 4.7, 3.6, 5.8, slate, -0.02);
-    for (const x of [-15.6, -13.6]) s.box(x, 11.5, 0.85, 4.3, 13.2, 0.45, sea);
-    s.profile('xz', [[2, 15.9], [6.6, 16.4], [14.2, 8.4], [7, 10.1], [4, 8.9]], 9.9, 2.2, brass);
-    s.box(10.2, 7.3, 13, 5.4, 7.3, 3.3, keel, -0.74);
-    s.box(12, 7.9, 10.7, 3.5, 10.6, 1.65, ivory, -0.74);
-    s.mirrorZ();
-    hull(s, -15.5, 18.5, 10.6, 10.3);
-    s.taper(15.7, 0, 6.7, 10.2, 4.6, 6, 2.8, 8.7, slate, 0.9);
-    s.cyl(0, 0, 8.7, 10, 11.2, 2, keel, 8);
-    const pod = new Shape().taper(-1, 0, 17, 18, 12.5, 14.5, 0, 6.4, ivory, -0.7);
-    pod.taper(-3, 0, 9, 13.7, 6.3, 9, 6.4, 2.3, 'team', -0.6);
-    pod.box(-3.2, 0, 3.5, 3.5, 8.7, 0.7, keel, Math.PI / 4);
-    pod.box(-3.2, 0, 1.9, 1.9, 9.4, 0.45, brass, Math.PI / 4);
-    const ports = new Shape().taper(10, 4, 15, 7, 14.5, 5, 1, 5.9, keel);
-    ports.box(7.5, 4, 9.8, 4.7, 6.9, 1.05, ivory);
-    ports.box(14.1, 4, 3.6, 7.6, 0.65, 7.8, brass);
-    ports.box(18.5, 4, 5, 7.3, 0.8, 7.4, slate);
-    ports.box(21, 4, 0.8, 5.8, 1.6, 5.7, keel);
-    ports.box(21.45, 4, 0.18, 4.4, 3.5, 2.15, sea);
-    ports.mirrorZ();
-    const pivot: Point = [0, 13.2, 0];
+    const outline = plan([[-19, 0], [-18.4, 9], [-13, 14.6], [2, 15], [13, 9.4], [19.5, 0]]);
+    course(s, outline, 1, 4.6, 3.4, 1, keel);
+    course(s, outline, 5.6, 1.5, 0.8, 0, ivory);
+    course(s, outline, 7.1, 1.2, 0, 1.6, ivory);
+    course(s, outline, 8.3, 0.3, 1.5, 1.6, brass);
+    course(s, outline, 8.3, 1.4, 2.3, 4, 'team');
+    for (const side of [-1, 1]) {
+        // Sponson shells with a brass seam and a lit intake
+        capsule(s, -3.8, 7.6, side * 13, 24, 4.3, ivory);
+        s.loft(moved(plan([[-11, 0], [-8.6, 2.4], [4, 2.6], [8, 0]]), -2, side * 13), 11, 1, moved(plan([[-10, 0], [-8, 1.5], [3.6, 1.7], [6.6, 0]]), -2, side * 13), 'team', 0, CURVED_CREASE);
+        s.rod(-10.4, 7.6, side * 13, 4.05, 1.3, brass, { segments: 12 });
+        s.rod(3.6, 7.6, side * 13, 3.85, 1.2, brass, { segments: 12 });
+        for (const x of [-15.2, -13.2]) s.box(x, side * 7.4, 0.9, 5.6, 9.4, 0.5, sea);
+        thruster(s, -16.4, 6.4, side * 7, 2.2);
+    }
+    s.loft(plan([[8, 0], [9.5, 5.4], [14, 4.2], [17, 0]]), 9.3, 1.2, 0.93, slate, 0.6, CURVED_CREASE);
+    const pivot: Point = [-1.4, 9.7, 0];
+    const crown = plan([[-9.6, 0], [-7.6, 7.6], [2.6, 8.6], [7.4, 0]]);
+    const pod = new Shape();
+    pod.cyl(0, 0, 8.4, 8.8, -0.4, 1, keel, 14);
+    course(pod, crown, 0.6, 3, 1, 0, ivory);
+    course(pod, crown, 3.6, 0.5, 0, 0.5, brass);
+    course(pod, crown, 4.1, 3, 0.5, 2.8, 'team');
+    pod.cyl(-2, 0, 2.8, 3.2, 7.1, 0.7, ivory, 10);
+    pod.dome(-2, 0, 7.8, 2.2, sea, 0.55, 10);
+    const guns = new Shape();
+    for (const side of [-1, 1]) {
+        const z = side * 5.4;
+        guns.rod(1, 3.4, z, 3.9, 8.6, ivory, { segments: 12, endRadius: 3.5 });
+        guns.rod(9.4, 3.4, z, 2.9, 7.2, slate, { segments: 12, endRadius: 3.1 });
+        guns.rod(10.8, 3.4, z, 3.7, 1.1, brass, { segments: 12 });
+        guns.rod(13.4, 3.4, z, 3.8, 1.1, brass, { segments: 12 });
+        guns.rod(16.4, 3.4, z, 3.6, 2.8, brass, { segments: 12, endRadius: 4.6 });
+        guns.rod(19.05, 3.4, z, 3.5, 0.3, sea, { segments: 12 });
+        guns.box(5, z, 6, 1.3, 6.9, 0.55, sea);
+    }
     return {
         parts: [
             body(s),
             { shape: pod, mode: 'turret', material: 'lit', pivot, recoil: 0.45 },
-            { shape: ports, mode: 'turret', material: 'lit', pivot, recoil: 2.9 },
+            { shape: guns, mode: 'turret', material: 'lit', pivot, recoil: 2.9 },
         ],
-        muzzles: [-4, 4].map(z => ({ pos: [21.54, 17.7, z], frame: 'turret' })),
+        muzzles: [-5.4, 5.4].map(z => ({ pos: [18.2, 13.1, z], frame: 'turret' })),
     };
 }
 
+/** Siege bell: a great flared horn aimed at the sky from a round-sterned barge. */
 function chime(): ModelDef {
     const s = new Shape();
-    s.profile('xz', [[-14, 4], [-8, 13], [3, 10.4], [10, 4], [2, 1]], 1.1, 3.8, keel);
-    s.profile('xz', [[-14, 4], [-8, 13.5], [3, 11], [10, 4], [2, 1]], 4.9, 1.5, ivory);
-    s.profile('xz', [[-12, 4], [-7, 12], [2, 10], [4, 7], [-3, 4]], 6.4, 1.7, 'team');
-    s.obox(-9.7, 8.5, 9, 3.6, 7.8, 6, brass, 0.55, -0.6);
-    s.obox(-10.6, 10.8, 9.7, 4.1, 1.1, 6.5, silk, 0.55, -0.6);
-    s.mirrorZ();
-    hull(s, -13.8, 14.3, 7.3, 6.6);
-    s.gem(9.3, 6.9, 0, 3.4, sea, [1.1, 0.64, 1]);
-    s.cyl(0, 0, 6.3, 7.25, 7.85, 2, ivory, 8);
-    const yoke = new Shape().taper(-2.2, 0, 11.5, 11.2, 6, 8.2, 0, 5.7, 'team', -0.9);
-    yoke.rod(-1.2, 3.2, -6.5, 2.25, 13, slate, { yaw: Math.PI / 2 });
-    const bell = new Shape();
-    const pitch = 0.92;
-    function ring(offset: number, length: number, radius: number, endRadius: number, color: number): void {
-        bell.rod(-1.2 + offset * Math.cos(pitch), 3.2 + offset * Math.sin(pitch), 0,
-            radius, length, color, { endRadius, pitch, segments: 9 });
+    skimmer(s, plan([[-14, 0], [-13, 8.4], [-5, 12.4], [5, 9.6], [15.5, 0]]), 6.4);
+    capsule(s, 10, 7.2, 0, 5.4, 1.9, sea, 0.7);
+    s.loft(plan([[6.6, 0], [7.4, 3], [11, 2.6], [13.6, 0]]), 6.9, 0.7, 0.96, ivory, 0.3, CURVED_CREASE);
+    for (const side of [-1, 1]) {
+        // Counterweights hang off the stern quarters
+        s.rod(-11, 8.4, side * 9.4, 2.6, 6.6, brass, { segments: 10 });
+        s.rod(-9.6, 8.4, side * 9.4, 2.9, 1, ivory, { segments: 10 });
+        s.rod(-6.8, 8.4, side * 9.4, 2.9, 1, ivory, { segments: 10 });
+        thruster(s, -11.6, 4.8, side * 4.4, 1.6);
     }
-    ring(0, 9, 2.9, 5.7, brass);
-    ring(3.2, 1.2, 4.3, 4.7, slate);
-    ring(5.3, 1.25, 4.9, 5.3, slate);
-    ring(9, 2, 5.7, 7.5, silk);
-    ring(11, 0.35, 6.3, 6.4, keel);
-    ring(11.35, 0.25, 4.9, 4.9, brass);
-    ring(11.6, 0.3, 4, 4.1, slate);
-    ring(11.9, 0.75, 2.6, 2.1, sea);
-    const pivot: Point = [0, 9.85, 0];
+    const pivot: Point = [-1.6, 7.3, 0];
+    const yoke = new Shape();
+    yoke.cyl(0, 0, 7, 7.6, 0, 1.3, ivory, 14);
+    yoke.cyl(0, 0, 6.2, 6.4, 1.3, 0.4, brass, 14);
+    for (const side of [-1, 1]) {
+        yoke.taper(-1, side * 6.2, 7.6, 2.2, 3.6, 1.8, 0.8, 7.6, 'team', -0.4);
+        yoke.rod(-1.4, 6.3, side * 5, 1.7, 3, brass, { yaw: side * Math.PI / 2 });
+    }
+    const bell = new Shape();
+    const pitch = 0.86;
+    const ring = (offset: number, length: number, radius: number, endRadius: number, color: number): void => {
+        bell.rod(-1.4 + offset * Math.cos(pitch), 6.3 + offset * Math.sin(pitch), 0,
+            radius, length, color, { endRadius, pitch, segments: 16 });
+    };
+    ring(-4.6, 2, 1.8, 3, slate);
+    ring(-2.6, 5, 3.2, 4, ivory);
+    ring(2.4, 1, 4.5, 4.5, brass);
+    ring(3.4, 3.4, 4, 4.8, ivory);
+    ring(6.8, 1, 5.3, 5.5, brass);
+    ring(7.8, 2.6, 5, 7.6, silk);
+    ring(10.4, 0.8, 8.1, 8.1, brass);
+    ring(11.2, 0.15, 7, 7, keel);
+    bell.rod(-1.4 + 11.2 * Math.cos(pitch), 6.3 + 11.2 * Math.sin(pitch), 0, 3.6, 0.8, sea, { pitch, segments: 12, endRadius: 2.6 });
     return {
         parts: [
             body(s),
             { shape: yoke, mode: 'turret', material: 'lit', pivot },
             { shape: bell, mode: 'turret', material: 'lit', pivot, recoil: 1.65 },
         ],
-        muzzles: [{ pos: [-1.2 + 12.65 * Math.cos(pitch), 13.05 + 12.65 * Math.sin(pitch), 0], frame: 'turret' }],
+        muzzles: [{ pos: [-3 + 12 * Math.cos(pitch), 13.6 + 12 * Math.sin(pitch), 0], frame: 'turret' }],
     };
 }
 
+/** Gull-winged raider. The wings kink down at the wrist and flick up into gold tip feathers. */
 function petrel(): ModelDef {
-    // The dihedral runs in two directions: the wing bends down outboard of
-    // the gold hinge, then the gold tip bends up like a gull's outer feather.
     const s = new Shape();
-    const root: Point = [10.5, 4.7, 1.1], aft: Point = [-5, 4.6, 2];
-    const wrist: Point = [-4, 7.6, 13], elbow: Point = [-9.6, 6.5, 9.1];
-    const tip: Point = [-12.8, 8.5, 18], bar: Point = [-11, 5.2, 15];
-    const seam: Point = [-4.5, 7.3, 10.4], pin: Point = [4.1, 5.7, 5.3];
-    s.facet(root, pin, aft, ivory).facet(pin, aft, elbow, keel);
-    s.facet(pin, elbow, seam, 'team').facet(elbow, seam, bar, 'team');
-    s.facet(seam, wrist, bar, ivory).facet(root, seam, wrist, ivory).facet(root, pin, seam, silk);
-    s.facet(wrist, tip, bar, brass);
-    s.profile('xy', [[-10.4, 3.9], [-7.2, 4.1], [-13, 9.6], [-14.7, 9.1]], 1.2, 0.8, brass);
-    s.facet([-14.7, 4.8, 8.4], [-8.9, 3.7, 0], [-4.1, 4.7, 1.3], ivory);
-    s.rod(-10, 4.3, 4, 1.4, 13, keel, { endRadius: 0.75, segments: 6 });
-    s.rod(-1.5, 2.4, 5.8, 1, 7, ivory, { endRadius: 0.2, segments: 5 });
-    s.box(-1.7, 5.8, 2.4, 0.75, 2.5, 3.4, slate);
+    // Leading edge, seam and trailing edge from the root out to the wrist
+    const lead: Point[] = [[7, 4.8, 1.4], [6.4, 6.8, 5], [5.6, 8.2, 9], [1.4, 8, 13]];
+    const seam: Point[] = [[2.4, 4.9, 1.6], [2.4, 6.9, 5.2], [2.2, 8.2, 9], [-1, 7.9, 13]];
+    const trail: Point[] = [[-6.4, 4.6, 2.4], [-4.6, 6.2, 5.8], [-3.6, 7.6, 9.4], [-5.4, 7.6, 13]];
+    const drop = (p: Point): Point => [p[0], p[1] - 0.7, p[2]];
+    s.ribbon(lead, seam, ivory).ribbon(seam, trail, 'team').ribbon(lead.map(drop), trail.map(drop), keel);
+    s.ribbon([lead[3], [-4.6, 6.6, 16.2], [-13.4, 4.6, 18]], [trail[3], [-8.6, 6.4, 15.6], [-13.8, 4.6, 18]], brass);
+    s.ribbon([[-8, 5, 0.4], [-13, 5.8, 3], [-18.6, 7, 6.4]], [[-9, 5, 3.4], [-14, 5.8, 6], [-18.6, 7, 6.8]], 'team');
+    s.rod(-9.6, 4.2, 3.4, 1.7, 8.6, slate, { segments: 8, endRadius: 1.3 });
+    s.rod(-10.2, 4.2, 3.4, 1.95, 1, brass, { segments: 8 });
+    s.rod(-0.6, 4, 6, 0.95, 6.6, slate, { endRadius: 0.5, segments: 6 });
+    s.rod(3.6, 4, 6, 1.05, 0.9, brass, { segments: 6 });
     s.mirrorZ();
-    s.profile('xy', [[-13, 3.8], [-8, 2.4], [6.8, 1.6], [16, 4.1], [4, 6], [-4, 6]], -1.6, 3.2, keel);
-    s.profile('xz', [[-13.6, 0], [1, -3.2], [6, -2.6], [16.4, 0], [6, 2.6], [1, 3.2]], 4, 1.15, ivory);
-    s.taper(-4.3, 0, 13.2, 3.4, 7.1, 2.4, 5.1, 1.7, 'team', 1.9);
-    s.gem(4.5, 5.5, 0, 2.6, slate, [2.28, 1.05, 0.95]);
-    const glass = new Shape().rod(-10.4, 4.3, 4, 1.1, 0.5, sea, { segments: 6 }).mirrorZ();
-    glass.gem(5.1, 5.8, 0, 2.5, sea, [2, 1.04, 0.87]);
+    capsule(s, 0.4, 4.6, 0, 25, 3.2, ivory, 0.85);
+    s.rod(9.6, 4.5, 0, 1.55, 7.6, brass, { endRadius: 0.1, segments: 8 });
+    s.loft(plan([[-11, 0], [-8, 1.5], [-2, 1.8], [1.4, 0]]), 6.1, 1.5, 0.75, 'team', -1.4, CURVED_CREASE);
+    capsule(s, 4.4, 6, 0, 8.4, 1.75, sea, 0.95);
+    for (const side of [-1, 1]) s.rod(-10.1, 4.2, side * 3.4, 1.5, 6.4, sea, { yaw: Math.PI, segments: 8, endRadius: 0.1 });
     return {
-        parts: [body(s), body(glass, 'glow')],
-        muzzles: [-5.8, 5.8].map(z => ({ pos: [5.5, 2.4, z], frame: 'body' })),
+        parts: [body(s)],
+        muzzles: [-6, 6].map(z => ({ pos: [6.2, 4, z], frame: 'body' })),
     };
 }
 

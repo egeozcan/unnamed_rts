@@ -1,12 +1,16 @@
 import * as THREE from 'three';
-import { type Entity, type GameState, PLAYER_COLORS, type Projectile, TILE_SIZE, type VisualEvent } from '../../engine/types.js';
+import { type Entity, type FactionId, type GameState, PLAYER_COLORS, type Projectile, TILE_SIZE, type VisualEvent } from '../../engine/types.js';
 import { RULES } from '../../data/schemas/index.js';
 import { isAirUnit } from '../../engine/entity-helpers.js';
+import { resolveFactionId } from '../../engine/factions.js';
 import { isBuilding, isUnit } from '../../engine/type-guards.js';
-import { getModelDef, type ModelDef, type ModelPart, ROCK_VARIANTS } from './models.js';
+import { getModelDef, type ModelDef, type ModelPart, ORE_VARIANTS, ROCK_VARIANTS } from './models.js';
 import { AdaptiveResolution } from './resolution.js';
 import { fxRandom } from '../fx-random.js';
-import { TEAM_MIX_ATTRIBUTE } from './shape.js';
+import { type Finish, makeGlowMaterial, makeSurfaceMaterial, SUN_DIRECTION, TEAM_ATTRIBUTE } from './materials.js';
+import { valueNoise } from './noise.js';
+import { GROUND_TILE, type GroundTextures, makeContactTexture, makeFoundationTexture, makeGroundMaterial, makeGroundTextures, makeHoverTexture, makeScatter } from './terrain.js';
+import { finishOf, liveryOf } from './liveries.js';
 import { AIR_ALTITUDE, AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS, getAltitude, getModelHeight } from './projection.js';
 import { applyViewCamera, CAMERA_DISTANCE } from './camera.js';
 import {
@@ -34,7 +38,6 @@ export interface Scene3DFrame {
 }
 
 const NEUTRAL_COLOR = '#d4af37';
-const SUN_DIRECTION = new THREE.Vector3(-0.55, 0.85, -0.4).normalize();
 const SHADOW_MAP_SIZE = 2048;
 /** Tallest thing that can cast a shadow into view, for fitting the shadow camera. */
 const MAX_CASTER_HEIGHT = 70;
@@ -179,36 +182,9 @@ interface ShotVisual {
 // Instanced batching
 // ---------------------------------------------------------------------------------------------
 
-/** Per-instance team colour of owner-independent model geometry (see Shape.realizeTeamless). */
-const TEAM_ATTRIBUTE = 'instanceTeam';
 // Position, normal, colour, instance matrix (4) and tint use eight slots. Team mixing adds two
 // and ANGLE can reserve another for the unused UV input before assigning the team attributes.
 const TEAM_ATTRIBUTE_SLOTS = 11;
-
-/** Replaces three's color_vertex chunk: the vertex colour gets the instance's team colour mixed in. */
-const TEAM_COLOR_VERTEX = /* glsl */ `
-vColor = vec4( 1.0 );
-vColor.rgb *= color + ${TEAM_MIX_ATTRIBUTE} * ${TEAM_ATTRIBUTE};
-#ifdef USE_INSTANCING_COLOR
-vColor.rgb *= instanceColor.rgb;
-#endif
-`;
-
-/**
- * Turns a vertex-coloured material into one for owner-independent model geometry: vertex colour =
- * `color + teamMix * instanceTeam`, then the usual instance colour (flash / wreck tint) on top. With the
- * team colour per instance, one InstancedMesh per (model, part) serves every player.
- */
-function withTeamColor<T extends THREE.Material>(material: T): T {
-    material.onBeforeCompile = shader => {
-        shader.vertexShader = shader.vertexShader
-            .replace('#include <color_pars_vertex>',
-                `#include <color_pars_vertex>\nattribute float ${TEAM_MIX_ATTRIBUTE};\nattribute vec3 ${TEAM_ATTRIBUTE};`)
-            .replace('#include <color_vertex>', TEAM_COLOR_VERTEX);
-    };
-    material.customProgramCacheKey = () => 'team-color';
-    return material;
-}
 
 /**
  * One InstancedMesh per (model, part) — or per projectile kind. Instances are rewritten from scratch
@@ -351,11 +327,15 @@ export class Scene3D {
     private readonly sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
     private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x3f4a30, 0.85);
 
-    private readonly litMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.12 });
+    /** Fills the shade on the faces the camera sees. Casts no shadow. */
+    private readonly fill = new THREE.DirectionalLight(0xc4d6ff, 0.6);
+
+    /** Plain vertex-coloured materials for projectiles and debris. */
+    private readonly litMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });
     private readonly glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
-    /** The same two materials for owner-independent model geometry, team colour per instance. */
-    private readonly teamLitMaterial = withTeamColor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.12 }));
-    private readonly teamGlowMaterial = withTeamColor(new THREE.MeshBasicMaterial({ vertexColors: true }));
+    /** Model materials: one lit material per faction finish, one for everything that glows. */
+    private readonly surfaceMaterials = new Map<Finish, THREE.MeshStandardMaterial>();
+    private modelGlowMaterial: THREE.MeshBasicMaterial | null = null;
 
     /** When attribute slots are limited we bake team paint and batch each owner separately. */
     private readonly useInstancedTeams: boolean;
@@ -367,7 +347,8 @@ export class Scene3D {
 
     private ground: THREE.Mesh | null = null;
     private groundSize = { w: 0, h: 0 };
-    private groundTexture: THREE.Texture | null = null;
+    private groundTextures: GroundTextures | null = null;
+    private scatter: THREE.InstancedMesh[] = [];
 
     private fogMesh: THREE.Mesh | null = null;
     private fogTexture: THREE.DataTexture | null = null;
@@ -445,6 +426,26 @@ export class Scene3D {
     private readonly ghostMaterial = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.6, depthWrite: false });
     private ghostKey = '';
 
+    /** Soft shade that seats vehicles and crews on the ground, and the light under Tidebound hover hulls. */
+    private readonly contactTexture = makeContactTexture();
+    private readonly contactMaterial = new THREE.MeshBasicMaterial({
+        map: this.contactTexture, color: 0x0a0c08, transparent: true, opacity: 0.55, depthWrite: false,
+    });
+    private readonly hoverTexture = makeHoverTexture();
+    private readonly hoverMaterial = new THREE.MeshBasicMaterial({
+        map: this.hoverTexture, color: 0x2fe6d0, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    /** Trodden earth that beds a building into the turf. */
+    private readonly foundationTexture = makeFoundationTexture();
+    private readonly foundationMaterial = new THREE.MeshBasicMaterial({
+        map: this.foundationTexture, color: 0x57442f, transparent: true, opacity: 0.82, depthWrite: false,
+    });
+    private foundations: InstanceBucket | null = null;
+    private contacts: InstanceBucket | null = null;
+    private hoverGlow: InstanceBucket | null = null;
+    /** Faction of each player, refreshed every frame: shared structures wear their owner's livery. */
+    private readonly factions = new Map<number, FactionId>();
+
     private readonly colorCache = new Map<string, THREE.Color>();
     private readonly hashCache = new Map<string, number>();
 
@@ -474,9 +475,7 @@ export class Scene3D {
         this.useInstancedTeams = this.renderer.capabilities.maxAttributes >= TEAM_ATTRIBUTE_SLOTS;
         if (!this.useInstancedTeams) {
             // Put colour before the unused UV input so all active inputs fit in locations 0–7.
-            for (const material of [this.litMaterial, this.glowMaterial]) {
-                Object.assign(material, { index0AttributeName: 'color' });
-            }
+            for (const material of [this.litMaterial, this.glowMaterial]) reserveColorSlot(material);
         }
         this.renderer.setPixelRatio(this.resolution.pixelRatio(pixelRatio));
         this.renderer.setClearColor(0x14180f);
@@ -491,7 +490,8 @@ export class Scene3D {
         this.sun.shadow.normalBias = 0.6;
         this.sun.shadow.camera.near = 1;
         this.sun.shadow.camera.far = 4000;
-        this.scene.add(this.sun, this.sun.target, this.hemi);
+        this.fill.position.set(0.45, 0.6, 1);
+        this.scene.add(this.sun, this.sun.target, this.hemi, this.fill);
 
         // Projectile trails: one dynamic line-segment batch
         const trailGeometry = new THREE.BufferGeometry();
@@ -521,6 +521,12 @@ export class Scene3D {
         this.scene.add(this.ghost);
 
         this.createProjectileBuckets();
+        const patch = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+        this.geometries.push(patch);
+        this.contacts = new InstanceBucket(this.scene, patch, this.contactMaterial, false);
+        this.hoverGlow = new InstanceBucket(this.scene, patch, this.hoverMaterial, false);
+        this.foundations = new InstanceBucket(this.scene, patch, this.foundationMaterial, false);
+        this.allBuckets.push(this.foundations, this.contacts, this.hoverGlow);
     }
 
     setSize(width: number, height: number): void {
@@ -583,6 +589,7 @@ export class Scene3D {
         this.smokeBudget = ambientBudget(this.smoke);
         this.fireBudget = ambientBudget(this.fire);
 
+        for (const player of Object.values(state.players)) this.factions.set(player.id, resolveFactionId(player.factionId));
         for (const bucket of this.allBuckets) bucket.reset();
         for (const entity of frame.entities) this.addEntity(entity, state, dt);
         this.addWrecks(state.tick, dt);
@@ -650,8 +657,14 @@ export class Scene3D {
         for (const texture of this.effectTextures) texture.dispose();
         for (const bucket of this.allBuckets) bucket.dispose();
         for (const geometry of this.geometries) geometry.dispose();
-        for (const material of [this.litMaterial, this.glowMaterial, this.teamLitMaterial, this.teamGlowMaterial]) material.dispose();
-        this.groundTexture?.dispose();
+        for (const material of [this.litMaterial, this.glowMaterial, this.contactMaterial, this.hoverMaterial, this.foundationMaterial, ...this.surfaceMaterials.values()]) material.dispose();
+        this.modelGlowMaterial?.dispose();
+        this.contactTexture.dispose();
+        this.clearScatter();
+        this.foundationTexture.dispose();
+        this.hoverTexture.dispose();
+        this.groundTextures?.turf.dispose();
+        this.groundTextures?.earth.dispose();
         this.fogTexture?.dispose();
         this.renderer.dispose();
         this.renderer.forceContextLoss();
@@ -709,13 +722,23 @@ export class Scene3D {
     // Ground and fog
     // -----------------------------------------------------------------------------------------
 
+    private clearScatter(): void {
+        for (const mesh of this.scatter) {
+            this.scene.remove(mesh);
+            mesh.geometry.dispose();
+            (mesh.material as THREE.Material).dispose();
+            mesh.dispose();
+        }
+        this.scatter = [];
+    }
+
     private ensureGround(mapWidth: number, mapHeight: number): void {
         if (this.ground && this.groundSize.w === mapWidth && this.groundSize.h === mapHeight) return;
         if (this.ground) {
             this.scene.remove(this.ground);
             this.ground.geometry.dispose();
         }
-        if (!this.groundTexture) this.groundTexture = makeGroundTexture();
+        this.groundTextures ??= makeGroundTextures();
 
         const segX = Math.max(1, Math.round(mapWidth / 80));
         const segZ = Math.max(1, Math.round(mapHeight / 80));
@@ -738,13 +761,14 @@ export class Scene3D {
         }
         geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-        const texture = this.groundTexture;
-        texture.repeat.set(mapWidth / 480, mapHeight / 480);
-        const material = new THREE.MeshLambertMaterial({ map: texture, vertexColors: true });
-        this.ground = new THREE.Mesh(geometry, material);
+        this.groundTextures.turf.repeat.set(mapWidth / GROUND_TILE, mapHeight / GROUND_TILE);
+        this.ground = new THREE.Mesh(geometry, makeGroundMaterial(this.groundTextures));
         this.ground.receiveShadow = true;
         this.ground.renderOrder = -1;
         this.scene.add(this.ground);
+        this.clearScatter();
+        this.scatter = makeScatter(mapWidth, mapHeight);
+        this.scene.add(...this.scatter);
         this.groundSize = { w: mapWidth, h: mapHeight };
 
         // A fresh map invalidates the fog plane too
@@ -814,18 +838,22 @@ export class Scene3D {
     // -----------------------------------------------------------------------------------------
 
     private getModelBuckets(key: string, owner: number): ModelBuckets {
-        const cacheKey = this.useInstancedTeams ? key : `${key}:${owner}`;
+        const faction = this.factions.get(owner);
+        const finish = finishOf(key, faction);
+        // Shared structures are built once per faction that owns them
+        const variant = `${key}:${finish}`;
+        const cacheKey = this.useInstancedTeams ? variant : `${variant}:${owner}`;
         let entry = this.models.get(cacheKey);
         if (!entry) {
-            const def = getModelDef(key);
+            const def = getModelDef(key, faction);
+            const livery = liveryOf(key, faction);
             const bakedTeam = this.useInstancedTeams ? null : this.teamColor(owner);
-            const lit = this.useInstancedTeams ? this.teamLitMaterial : this.litMaterial;
-            const glow = this.useInstancedTeams ? this.teamGlowMaterial : this.glowMaterial;
             const buckets = def.parts.map(part => {
-                const geometry = bakedTeam ? part.shape.realize(bakedTeam) : part.shape.realizeTeamless();
+                const geometry = bakedTeam ? part.shape.realize(bakedTeam, livery) : part.shape.realizeTeamless(livery);
                 this.geometries.push(geometry);
                 const isGlow = part.material === 'glow';
-                const bucket = new InstanceBucket(this.scene, geometry, isGlow ? glow : lit, !isGlow, this.useInstancedTeams);
+                const material = isGlow ? this.getModelGlowMaterial() : this.getSurfaceMaterial(finish);
+                const bucket = new InstanceBucket(this.scene, geometry, material, !isGlow, this.useInstancedTeams);
                 this.allBuckets.push(bucket);
                 return bucket;
             });
@@ -833,6 +861,24 @@ export class Scene3D {
             this.models.set(cacheKey, entry);
         }
         return entry;
+    }
+
+    private getSurfaceMaterial(finish: Finish): THREE.MeshStandardMaterial {
+        let material = this.surfaceMaterials.get(finish);
+        if (!material) {
+            material = makeSurfaceMaterial(finish, this.useInstancedTeams);
+            if (!this.useInstancedTeams) reserveColorSlot(material);
+            this.surfaceMaterials.set(finish, material);
+        }
+        return material;
+    }
+
+    private getModelGlowMaterial(): THREE.MeshBasicMaterial {
+        if (!this.modelGlowMaterial) {
+            this.modelGlowMaterial = makeGlowMaterial(this.useInstancedTeams);
+            if (!this.useInstancedTeams) reserveColorSlot(this.modelGlowMaterial);
+        }
+        return this.modelGlowMaterial;
     }
 
     private teamColor(owner: number): THREE.Color {
@@ -921,7 +967,7 @@ export class Scene3D {
                 break;
             case 'RESOURCE':
                 // Ore piles shrink as they are mined out
-                key = 'ore';
+                key = hash % ORE_VARIANTS ? `ore_${hash % ORE_VARIANTS}` : 'ore';
                 yaw = (hash % 628) / 100;
                 scale = 0.5 + 0.5 * Math.sqrt(Math.max(0, entity.hp / entity.maxHp));
                 break;
@@ -971,6 +1017,14 @@ export class Scene3D {
         anim.wreck = false;
         const def = this.pushModel(entity.key, entity.owner, this.mBody, yaw, aimYaw, tick + (this.hashId(entity.id) % 97), flash, flash, flash, anim);
 
+        if (isUnit(entity) && altitude === 0) this.addContact(entity.key, entity.pos.x, entity.pos.y, yaw, entity.radius);
+
+        if (isBuilding(entity)) {
+            this.vPos.set(entity.pos.x, 0.2, entity.pos.y);
+            this.vScale.set(entity.w * 1.2 + 14, 1, entity.h * 1.2 + 14);
+            this.foundations!.push(this.mLocal.compose(this.vPos, this.qRot.identity(), this.vScale));
+        }
+
         if (dt > 0) {
             this.emitFromModel(def, vs, dt);
             this.emitDamage(entity, altitude, dt);
@@ -979,6 +1033,21 @@ export class Scene3D {
         if (entity.type === 'BUILDING' && entity.key === 'airforce_command' && entity.airBase) {
             this.addParkedHarriers(entity, state);
         }
+    }
+
+    /** Shade (or hover light) on the ground right under a unit. */
+    private addContact(key: string, x: number, z: number, yaw: number, radius: number): void {
+        this.qRot.setFromAxisAngle(this.yAxis, yaw);
+        const infantry = isInfantryKey(key);
+        const hovers = !infantry && finishOf(key, undefined) === 'tidebound';
+        const size = radius * (infantry ? 2.1 : 3);
+        this.vPos.set(x, 0.3, z);
+        this.vScale.set(size, 1, size * (infantry ? 1 : 0.92));
+        this.contacts!.push(this.mLocal.compose(this.vPos, this.qRot, this.vScale));
+        if (!hovers) return;
+        this.vPos.y = 0.35;
+        this.vScale.multiplyScalar(1.12);
+        this.hoverGlow!.push(this.mLocal.compose(this.vPos, this.qRot, this.vScale));
     }
 
     private visualOf(entity: Entity): EntityVisual {
@@ -1185,7 +1254,7 @@ export class Scene3D {
         const vs = this.visualOf(source);
         // Shooters that weren't drawn last frame have a stale (or no) pose: take it from the sim
         if (vs.frame < this.frameNo - 1) this.syncPose(source, vs);
-        const def = getModelDef(source.key);
+        const def = getModelDef(source.key, this.factions.get(source.owner));
         const shot = vs.shots++;
         vs.fireTick = event.tick;
         const muzzle = def.muzzles?.[shot % def.muzzles.length];
@@ -1892,12 +1961,14 @@ export class Scene3D {
             this.ghost.visible = false;
             return;
         }
-        if (this.ghostKey !== placement.key) {
-            const def = getModelDef(placement.key);
+        const faction = frame.localPlayerId === null ? undefined : this.factions.get(frame.localPlayerId);
+        const ghostKey = `${placement.key}:${faction}`;
+        if (this.ghostKey !== ghostKey) {
+            const def = getModelDef(placement.key, faction);
             const body = def.parts.find(p => p.mode === 'body' && p.material === 'lit');
             this.ghost.geometry.dispose();
             this.ghost.geometry = body ? body.shape.realize(new THREE.Color(1, 1, 1)) : new THREE.BufferGeometry();
-            this.ghostKey = placement.key;
+            this.ghostKey = ghostKey;
         }
         const tint = placement.valid ? 0x44ff66 : 0xff4444;
         this.ghostMaterial.color.set(tint);
@@ -1981,74 +2052,12 @@ function reloadTicks(key: string): number {
     return Math.max(6, Math.round(rate * 0.8));
 }
 
+/** On devices short of attribute slots: binds the colour attribute to slot 0, ahead of the unused UV input. */
+function reserveColorSlot(material: THREE.Material): void {
+    Object.assign(material, { index0AttributeName: 'color' });
+}
+
 /** Device pixel ratio for the WebGL canvas, capped at 2 to bound fill-rate cost. */
 function scenePixelRatio(): number {
     return Math.min(window.devicePixelRatio || 1, 2);
-}
-
-/** Seamlessly tiling grass/dirt texture, drawn once. */
-function makeGroundTexture(): THREE.Texture {
-    const size = 512;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#3d4f2d';
-    ctx.fillRect(0, 0, size, size);
-
-    let seed = 1337;
-    const random = () => {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-    };
-    const blot = (x: number, y: number, rx: number, ry: number, color: string) => {
-        ctx.fillStyle = color;
-        for (const ox of [-size, 0, size]) {
-            for (const oy of [-size, 0, size]) {
-                if (x + ox + rx < 0 || x + ox - rx > size || y + oy + ry < 0 || y + oy - ry > size) continue;
-                ctx.beginPath();
-                ctx.ellipse(x + ox, y + oy, rx, ry, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-    };
-
-    // Broad patches of dry grass and dirt
-    for (let i = 0; i < 26; i++) {
-        const dirt = random() < 0.35;
-        blot(random() * size, random() * size, 30 + random() * 70, 20 + random() * 50,
-            dirt ? `rgba(104, 88, 58, ${0.18 + random() * 0.2})` : `rgba(80, 100, 52, ${0.2 + random() * 0.25})`);
-    }
-    // Fine speckle
-    for (let i = 0; i < 5000; i++) {
-        const shade = random();
-        const color = shade < 0.5
-            ? `rgba(${70 + random() * 30}, ${92 + random() * 30}, ${44 + random() * 20}, 0.55)`
-            : shade < 0.85
-                ? `rgba(${40 + random() * 20}, ${56 + random() * 20}, ${30 + random() * 14}, 0.5)`
-                : `rgba(${110 + random() * 30}, ${100 + random() * 25}, ${70 + random() * 20}, 0.45)`;
-        blot(random() * size, random() * size, 1 + random() * 2.5, 1 + random() * 2, color);
-    }
-    // Pebbles
-    for (let i = 0; i < 90; i++) {
-        blot(random() * size, random() * size, 1.5 + random() * 2, 1 + random() * 1.5, `rgba(150, 140, 120, ${0.4 + random() * 0.3})`);
-    }
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    return texture;
-}
-
-function hash2(x: number, y: number): number {
-    const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-    return h - Math.floor(h);
-}
-
-function valueNoise(x: number, y: number): number {
-    const x0 = Math.floor(x), y0 = Math.floor(y);
-    const fx = x - x0, fy = y - y0;
-    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const a = hash2(x0, y0), b = hash2(x0 + 1, y0), c = hash2(x0, y0 + 1), d = hash2(x0 + 1, y0 + 1);
-    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
