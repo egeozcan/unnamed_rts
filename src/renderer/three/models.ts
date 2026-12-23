@@ -94,6 +94,8 @@ export interface InfantryStyle {
     sleeves?: Paint;
     /** Down on one knee behind a long weapon. */
     kneels?: boolean;
+    /** Trunk and all it carries, tipped back (positive) or forward about the hips. */
+    lean?: number;
     /** Trooper's upper arms, in the owner's colour unless they are bare. */
     upperArms?: Paint;
     /** Trooper's shoulders: square plates, small round caps, one big plate on the left, or nothing. */
@@ -110,6 +112,9 @@ export interface InfantryStyle {
 
 /** Legs are this much longer than the frame the gear is authored in. */
 const LEG_LIFT = 1.6;
+/** Height the trunk leans about. */
+const HIPS = 5.8;
+const CHIN_UP = 0.38;
 /** How far a kneeling figure's hips come down. */
 const KNEEL = 2.9;
 /** Heads are drawn on a big skull and then shrunk toward the neck: easier to detail, and less of a toy. */
@@ -134,10 +139,10 @@ function infantry(style: InfantryStyle): ModelDef {
             s.obox(bent[0] + 0.8, bent[1] + 0.2, bent[2], 0.9, 2.2, 2, C.armor, -0.4);
             continue;
         }
-        if (trooper || hem > 1.5) limb(s, [0, 7.4, side * 1.3 * girth], knee, 1.8, 1.25, legs);
-        limb(s, knee, [foot - 0.2, 1.4, z], 1.3, 0.9, legs);
-        s.profile('xy', [[foot - 1.6, 0], [foot + 2.5, 0], [foot + 2.6, 0.8], [foot + 1, 1.7], [foot + 0.8, trooper ? 3 : 2], [foot - 1.4, trooper ? 3 : 2]], z - 1.05, 2.1, trooper ? C.black : legs);
-        if (trooper) s.obox(foot + 1.9, 4, z, 0.9, 2.2, 2, C.armor, -0.2); // knee pads
+        if (trooper || hem > 1.5) limb(s, [0, 7.4, side * 1.3 * girth], [knee[0], knee[1] - 0.5, knee[2]], 1.8, 1.3, legs);
+        limb(s, [knee[0] - 0.1, knee[1] + 0.9, z], [foot - 0.2, 1.4, z], 1.2, 1.05, legs);
+        s.profile('xy', [[foot - 1.6, 0], [foot + 2.5, 0], [foot + 2.6, 0.8], [foot + 1, 1.7], [foot + 0.8, trooper ? 3 : 2], [foot - 1.4, trooper ? 3 : 2]], z - 1.05, 2.1, trooper ? C.boot : legs);
+        if (trooper) s.obox(foot + 1.8, 4.1, z, 1.1, 2, 2.3, C.armorLight, -0.2); // knee pads
         else s.obox(foot + 1.2, 2.8, z, 0.8, 2.8, 1.9, C.shell, -0.15); // greaves
     }
 
@@ -190,24 +195,30 @@ function infantry(style: InfantryStyle): ModelDef {
     if (style.helmet !== undefined) {
         head.dome(0.9, 0, 12.2, 2.75, style.helmet, 0.9, 10);
         head.cyl(1.2, 0, 2.8, 3.15, 11.9, 0.55, style.helmet, 10); // brim
-        for (const side of [-1, 1]) head.box(0.8, side * 2.4, 1.6, 0.7, 10.6, 1.8, C.gunmetal);
+        head.box(3.1, 0, 0.7, 2.6, 11.5, 0.9, C.black); // eyes in the shade of the brim
     }
     if (style.beret !== undefined) {
         head.sphere(0.4, 13.7, 0.7, 3.25, style.beret, [1.04, 0.42, 1.2], 10);
+        head.box(3.1, 0, 0.7, 2.8, 12, 0.9, C.black);
         head.box(2.9, -0.4, 0.9, 1.3, 13.6, 1, C.goldLight);
     }
     style.headgear?.(head);
-    trunk.absorb(head.move(-1, -10.2, 0).scale(HEAD_SCALE).move(1, 10.6, 0));
+    // Chin up: a face turned a little to the camera above, not a row of helmets
+    trunk.absorb(head.move(-1, -10.2, 0).scale(HEAD_SCALE).tilt(CHIN_UP, 1.5).move(1, 10.6, 0));
     style.gear(trunk);
+    const lean = style.lean ?? 0;
+    trunk.tilt(lean, HIPS);
 
     const scale = INFANTRY_SCALE * size, lift = style.kneels ? LEG_LIFT - KNEEL : LEG_LIFT;
     const parts = [part(s.absorb(trunk.move(0, lift, 0)).scale(scale))];
     if (style.ammo) {
         const a = new Shape();
         style.ammo(a);
+        a.tilt(lean, HIPS);
         parts.push(part(a.move(0, lift, 0).scale(scale), 'body', 'lit', undefined, undefined, { ammoSlot: 0 }));
     }
-    const muzzle = style.muzzle && [style.muzzle[0], style.muzzle[1] + lift, style.muzzle[2]].map(v => v * scale) as Vec3;
+    const [mx, my, mz] = style.muzzle ?? [0, 0, 0], up = my - HIPS;
+    const muzzle = style.muzzle && [mx * Math.cos(lean) - up * Math.sin(lean), HIPS + mx * Math.sin(lean) + up * Math.cos(lean) + lift, mz].map(v => v * scale) as Vec3;
     return {
         parts,
         muzzles: muzzle ? [{ pos: muzzle, frame: 'body', ammoSlot: style.ammo ? 0 : undefined }] : undefined,

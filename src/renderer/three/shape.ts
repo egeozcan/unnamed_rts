@@ -265,6 +265,12 @@ export class Shape {
         return this;
     }
 
+    /** Tips everything so far back about a line across the model at height y, the bow going up. */
+    tilt(pitch: number, y: number): this {
+        for (const { geometry } of this.primitives) geometry.translate(0, -y, 0).rotateZ(pitch).translate(0, y, 0);
+        return this;
+    }
+
     /** Moves everything added so far. */
     move(x: number, y: number, z: number): this {
         for (const { geometry } of this.primitives) geometry.translate(x, y, z);

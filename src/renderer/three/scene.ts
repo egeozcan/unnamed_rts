@@ -967,7 +967,7 @@ export class Scene3D {
         const hash = this.hashId(entity.id);
         let key: string = entity.key;
         let yaw = 0;
-        let scale = 1;
+        let scale = 1, dx = 0, dz = 0;
 
         switch (entity.type) {
             case 'ROCK':
@@ -988,10 +988,14 @@ export class Scene3D {
                 key = hash % ORE_VARIANTS ? `ore_${hash % ORE_VARIANTS}` : 'ore';
                 yaw = (hash % 628) / 100;
                 scale = 0.5 + 0.5 * Math.sqrt(Math.max(0, entity.hp / entity.maxHp));
+                // Stand a little off the tile's middle, so that a field is a drift of crystals and not a grid
+                dx = (hash >> 4) % 15 - 7;
+                dz = (hash >> 9) % 15 - 7;
+                scale *= 0.85 + ((hash >> 13) % 32) / 100;
                 break;
         }
 
-        this.vPos.set(entity.pos.x, 0, entity.pos.y);
+        this.vPos.set(entity.pos.x + dx, 0, entity.pos.y + dz);
         this.qRot.setFromAxisAngle(this.yAxis, yaw);
         this.vScale.setScalar(scale);
         this.mBody.compose(this.vPos, this.qRot, this.vScale);

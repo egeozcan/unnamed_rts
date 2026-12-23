@@ -172,7 +172,7 @@ export function makeGroundMaterial({ turf, earth }: GroundTextures): THREE.MeshL
             turf = mix( turf, vec3( dot( turf, vec3( 0.4, 0.5, 0.1 ) ) ) * vec3( 1.5, 1.32, 0.8 ), meadow * 0.42 );
             vec4 earth = texture2D( uEarth, vMapUv * ${(GROUND_TILE / EARTH_TILE).toFixed(1)} );
             earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.2 ) * mix( 0.74, 1.24, fine ) * mix( 0.88, 1.12, middle );
-            float ragged = ( fine - turfNear.a ) * 0.1 + ( turfNear.g - 0.09 ) * 0.8;
+            float ragged = ( fine - turfNear.a ) * 0.1 + ( turfNear.g - 0.09 ) * 0.5;
             float bare = bareness( form ) + ragged, bareSun = bareness( formSun ) + ragged;
             float cover = smoothstep( 0.56, 0.576, bare ), coverSun = smoothstep( 0.56, 0.576, bareSun );
             // Deep inside the bare ground the mud has dried out, paled and cracked

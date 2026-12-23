@@ -67,7 +67,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
     },
     /** Tank hunter: wide brass storm hat, a fat glass-cored tube on the shoulder. */
     needle: {
-        build: 'mariner', sleeves: slate, head: keel, torso: slate, legs: keel, girth: 1.02, stride: 1.4,
+        build: 'mariner', sleeves: slate, head: keel, torso: slate, legs: keel, girth: 1.02, lean: 0.08, stride: 1.4,
         grips: [[5, 9.8, 3.4], [1.2, 9.6, 4]],
         headgear: s => {
             // Heavy diver's helm with a team keel
@@ -108,7 +108,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             s.cyl(8.4, 3, 5, 5, 7.8, 0.7, keel, 8);
             // A heap of live coals
             s.dome(8.4, 3, 8.2, 4.4, C.flame, 0.45, 8);
-            s.gem(8.4, 11.4, 3, 2, C.flame, [0.8, 1.7, 0.8]);
+            s.gem(8.4, 10.6, 3, 1.9, C.flame, [1, 1.3, 1]);
             for (const [x, y, z, r] of [[6.8, 9.8, 4.6, 1.5], [10.4, 9.6, 4.2, 1.4], [9.6, 9.8, 0.9, 1.4]]) s.gem(x, y, z, r, C.flame, [1, 0.9, 1], x);
         },
         muzzle: [8.2, 10, 3],
@@ -140,7 +140,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
     /** Heavy guard: finned helm, swallow-tailed cape, a glaive half again as tall as its bearer. */
     lancer: {
         build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: keel,
-        size: 1.08, girth: 1, hem: 2.6, stride: 2.6,
+        size: 1.02, lean: -0.08, girth: 1, hem: 2.6, stride: 2.6,
         grips: [[4.6, 8.4, -3.4], [2.4, 8.8, 4.8]],
         headgear: s => {
             cap(s);
@@ -229,8 +229,9 @@ function skipjack(): ModelDef {
     s.rod(12.5, 6.8, 6.9, 0.9, 0.5, sea, { segments: 6 });
     s.mirrorZ();
     for (const x of [-6, 2.2]) s.obox(x, 4.6, 0, 2.2, 1.1, 12, slate);
-    capsule(s, -1, 4.9, 0, 21, 4.1, ivory, 0.85);
-    s.loft(plan([[-8, 0], [-6.6, 1.9], [-2, 2.3], [0, 0]]), 6.9, 1, 0.7, 'team', -1.2, CURVED_CREASE);
+    capsule(s, -1, 4.9, 0, 21, 4.1, 'team', 0.85);
+    capsule(s, -1, 4.2, 0, 22, 4.5, ivory, 0.6);
+    s.loft(plan([[-9, 0], [-7.6, 1.2], [-2, 1.5], [0, 0]]), 7.4, 1, 0.7, ivory, -1.2, CURVED_CREASE);
     capsule(s, 3, 6.9, 0, 7.4, 2.3, sea);
     for (const side of [-1, 1]) thruster(s, -11, 4, side * 6.9, 1.2);
     // A ram between the bows, and a pair of sails swept back off the floats: an arrow from every heading
@@ -307,7 +308,7 @@ function veil(): ModelDef {
         s.cyl(x, z, 1.7, 2, 6, 1, brass, 8).cyl(x, z, 0.5, 1.2, 7, 1.3, ivory, 6);
     }
     // A shield projector on each horn says which way it faces
-    s.rod(8.2, 8.2, 8, 3.7, 1, brass, { yaw: -0.25, pitch: 0.3, segments: 12 }).rod(9, 8.5, 7.8, 3.1, 0.5, sea, { yaw: -0.25, pitch: 0.3, segments: 12 });
+    s.rod(8.2, 8.2, 8, 4.4, 1, brass, { yaw: -0.25, pitch: 0.3, segments: 12 }).rod(9, 8.5, 7.8, 3.7, 0.5, sea, { yaw: -0.25, pitch: 0.3, segments: 12 });
     s.mirrorZ();
     s.cyl(-0.2, 0, 8.6, 7, 1.8, 2.6, keel, 14);
     s.cyl(-0.2, 0, 7.4, 8.4, 4.4, 1.2, slate, 14);

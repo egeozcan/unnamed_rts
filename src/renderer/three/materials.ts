@@ -79,13 +79,13 @@ float packedSurface = color.a - vLayer * ${OCCLUSION_LAYER}.0;
 vSurface = floor( packedSurface / 8.0 );
 #ifdef TEAM_INSTANCED
 vColor.rgb += ${TEAM_MIX_ATTRIBUTE} * ${TEAM_ATTRIBUTE};
-// Trim and lights in the owner's own hue would vanish into the paint. Warm ones turn white, cold ones the
-// orange of a ship's lamp. Ore stays gold, coals stay hot and water stays water
+// Trim and lights in the owner's own hue would vanish into the paint. Warm ones turn white, cold ones
+// violet. Ore stays gold, coals stay hot and water stays water
 if ( ${TEAM_MIX_ATTRIBUTE} == 0.0 && vSurface != ${Surface.Crystal}.0 && vSurface != ${Surface.Water}.0 && vSurface != ${Surface.Flame}.0 ) {
     float vivid = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
     float alike = dot( normalize( color.rgb + 0.001 ), normalize( ${TEAM_ATTRIBUTE} + 0.001 ) );
-    float clash = ( color.b > color.r ? smoothstep( 0.955, 0.985, alike ) : smoothstep( 0.93, 0.965, alike ) ) * smoothstep( 0.25, 0.45, vivid );
-    vColor.rgb = mix( vColor.rgb, color.b > color.r ? vec3( 1.0, 0.3, 0.04 ) : vec3( 0.86, 0.85, 0.8 ), clash );
+    float clash = smoothstep( 0.95, 0.975, alike ) * smoothstep( 0.25, 0.45, vivid );
+    vColor.rgb = mix( vColor.rgb, color.b > color.r ? vec3( 0.6, 0.32, 1.0 ) : vec3( 0.86, 0.85, 0.8 ), clash );
 }
 #endif
 vBurnt = 0.0;
@@ -275,7 +275,7 @@ float bevelWidth = max( uBevel, pixel * 2.0 );
 float bevel = 1.0 - smoothstep( 0.0, bevelWidth, edgeDistance );
 bevel *= min( 1.0, 0.35 + uBevel / bevelWidth * 0.65 );
 float wearAmount = isRubber ? 0.5 : isCloth || isGlass || isLamp ? 0.12 : isLacquer ? 0.25 : isCrystal ? 0.3 : isEnamel ? 0.3 : isWater ? 0.0 : 1.0;
-float wear = bevel * uWear * wearAmount * ( 0.24 + 1.4 * smoothstep( 0.4, 0.66, detail.a * 0.35 + blotch * 0.65 ) );
+float wear = bevel * uWear * wearAmount * ( 1.0 - 0.45 * smoothstep( 0.035, 0.05, vFrame.z ) ) * ( 0.24 + 1.4 * smoothstep( 0.4, 0.66, detail.a * 0.35 + blotch * 0.65 ) );
 // A vehicle wears where it is used: scraped along the bow and the skirts, sooty around the exhausts
 float forward = uWear > 0.7 && vLayer > 0.5 ? ( vSurf.x - vFrame.x ) * vFrame.z : 0.0;
 wear *= mix( 1.7, 0.6, smoothstep( 0.0, uGrounding * 1.6, vGroundY - vLift ) ) + 2.2 * max( forward - 0.15, 0.0 );
@@ -288,7 +288,8 @@ if ( isPaint || isPlate || isStone ) {
 // Paint chips off along the corners, down to bare metal
 if ( isPaint ) {
     float band = 1.0 - smoothstep( 0.0, uBevel * 4.5, edgeDistance );
-    float chip = smoothstep( 0.7, 0.78, detail.a * 0.75 + blotch * 0.3 + band * 0.3 ) * band * uWear;
+    // The blotches are the size of a hull's panels: a soldier's plates would be all scars
+    float chip = ( 1.0 - 0.85 * smoothstep( 0.035, 0.05, vFrame.z ) ) * smoothstep( 0.7, 0.78, detail.a * 0.75 + blotch * 0.3 + band * 0.3 ) * band * uWear;
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.205, 0.215 ), min( 0.85, chip * 1.3 ) );
 }
 float luma = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
@@ -308,7 +309,7 @@ float dust = ( 1.0 - smoothstep( 0.0, uGrounding * 0.9, vGroundY - vLift ) ) * u
 if ( isStone ) dust *= 1.0 - 0.65 * smoothstep( 0.6, 0.9, vSurfNormal.y );
 // Splashed mud ends in a ragged line partway up a hull
 else if ( uWear > 0.7 ) dust = max( dust, 0.9 * smoothstep( 0.05, 0.16, 0.3 + ( blotch - 0.5 ) * 0.9 - ( vGroundY - vLift ) / uGrounding ) );
-if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.rgb, isRubber ? vec3( 0.34, 0.28, 0.2 ) : vec3( 0.25, 0.2, 0.135 ), min( 0.62, dust * 0.85 ) );
+if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.rgb, isRubber ? vec3( 0.34, 0.28, 0.2 ) : vec3( 0.25, 0.2, 0.135 ), min( isRubber ? 0.4 : 0.62, dust * 0.85 ) );
 // Soil has drifted over the rim of a square yard, so that it lies in the ground and not on it
 if ( isStone && vLayer > 0.5 && vGroundY < 4.0 ) {
     vec2 rim = abs( vSurf.xz - vFrame.xy ) * vFrame.z;
@@ -358,7 +359,7 @@ const FRAGMENT_REFLECTION = /* glsl */ `
         // Light swims inside the glass, as in deep water
         float swirl = sin( vSurf.x * 1.1 + sin( vSurf.z * 0.9 + vSurf.y ) * 1.4 ) * sin( vSurf.z * 1.0 - vSurf.y * 1.2 );
         float heart = clamp( smoothstep( -0.5, 3.2, depth ) * mix( 0.45, 1.0, smoothstep( 0.3, 0.98, normal.z ) ) + swirl * 0.12, 0.0, 1.0 );
-        vec3 deep = diffuseColor.rgb * mix( diffuseColor.rgb, vec3( 1.0 ), 0.25 ) * 0.6;
+        vec3 deep = diffuseColor.rgb * mix( diffuseColor.rgb, vec3( 1.0 ), 0.2 ) * 0.42;
         vec3 ember = mix( deep, diffuseColor.rgb * 1.1, smoothstep( 0.0, 0.7, heart ) ) + ( diffuseColor.rgb * 0.5 + 0.12 ) * pow( heart, 4.0 );
         float glint = smoothstep( 0.955, 0.975, dot( normal, normalize( vec3( -0.42, 0.5, 0.76 ) ) ) );
         outgoingLight = mix( outgoingLight, mix( ember, vec3( 1.0 ), glint * 0.65 ), 1.0 - vBurnt );
@@ -367,7 +368,8 @@ const FRAGMENT_REFLECTION = /* glsl */ `
         // Tongues lick out where the shape turns away from the viewer
         float tongue = texture2D( uDetail, vec2( vSurf.x + vSurf.z, vSurf.y * 0.5 ) * 0.075 ).a;
         float heat = clamp( normal.z * 1.25 - 0.15 + ( tongue - 0.5 ) * 1.1, 0.0, 1.0 );
-        if ( heat < 0.22 ) discard;
+        // Tall flames fray at the edge; coals in a dish are too small for that
+        if ( heat < 0.22 && vFrame.z < 0.03 ) discard;
         outgoingLight = mix( mix( vec3( 0.85, 0.12, 0.01 ), diffuseColor.rgb * 1.15, smoothstep( 0.1, 0.45, heat ) ), vec3( 1.0, 0.66, 0.2 ), smoothstep( 0.6, 1.0, heat ) );
     }
     // Sunlit faces lean warm, the ones turned away take on the blue of the sky
@@ -381,7 +383,7 @@ const FRAGMENT_REFLECTION = /* glsl */ `
         // Not on what lies in the shade below the lamp
         vec2 thrown = above.ba * vec2( 1.0 - smoothstep( 1.5, 5.0, above.r * vFrame.w - vSurf.y ), 1.0 );
         vec3 hue = clamp( abs( mod( thrown.y * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 );
-        outgoingLight += ( diffuseColor.rgb + 0.06 ) * hue * smoothstep( 0.03, 0.7, thrown.x ) * 1.5 * ( 1.0 - vBurnt );
+        outgoingLight += ( diffuseColor.rgb + 0.06 ) * hue * smoothstep( 0.02, 0.6, thrown.x ) * ( isMetal ? 0.7 : 2.1 ) * ( 1.0 - vBurnt );
     }
     // Keep single-pixel glare from burning out
     if ( ! isLamp ) outgoingLight = min( outgoingLight, diffuseColor.rgb * 1.5 + 0.35 );
