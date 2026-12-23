@@ -134,9 +134,9 @@ function infantry(style: InfantryStyle): ModelDef {
             s.obox(bent[0] + 0.8, bent[1] + 0.2, bent[2], 0.9, 2.2, 2, C.armor, -0.4);
             continue;
         }
-        if (trooper || hem > 1.5) limb(s, [0, 7.4, side * 1.4 * girth], knee, 1.65, 1.2, legs);
-        limb(s, knee, [foot - 0.2, 1, z], 1.25, 0.95, legs);
-        s.taper(foot + 0.5, z, 3.7, trooper ? 2.2 : 1.9, 2.2, 1.7, 0, 1.6, trooper ? C.armorDark : legs, -0.5);
+        if (trooper || hem > 1.5) limb(s, [0, 7.4, side * 1.3 * girth], knee, 1.8, 1.25, legs);
+        limb(s, knee, [foot - 0.2, 1.4, z], 1.3, 0.9, legs);
+        s.profile('xy', [[foot - 1.6, 0], [foot + 2.5, 0], [foot + 2.6, 0.8], [foot + 1, 1.7], [foot + 0.8, trooper ? 3 : 2], [foot - 1.4, trooper ? 3 : 2]], z - 1.05, 2.1, trooper ? C.black : legs);
         if (trooper) s.obox(foot + 1.9, 4, z, 0.9, 2.2, 2, C.armor, -0.2); // knee pads
         else s.obox(foot + 1.2, 2.8, z, 0.8, 2.8, 1.9, C.shell, -0.15); // greaves
     }
@@ -173,7 +173,6 @@ function infantry(style: InfantryStyle): ModelDef {
         const glove = trooper ? C.glove : C.skin;
         limb(trunk, along(-1.5), along(-0.7), 1.25, 1.35, trooper ? C.armorLight : C.goldLight);
         trunk.rod(...along(-0.8), 1.1, 2, glove, { pitch: Math.asin((grip[1] - elbow[1]) / reach), yaw: Math.atan2(grip[2] - elbow[2], grip[0] - elbow[0]), segments: 5, endRadius: 0.95 });
-        trunk.box(grip[0] + 0.5, grip[2] - side * 0.7, 1.4, 0.7, grip[1] + 0.3, 0.8, glove);
         // Upward-facing shoulder caps keep the owner readable from the camera's side
         if (trooper) {
             const pads = style.pads ?? 'plate', big = pads === 'left' ? 1.35 : 1;

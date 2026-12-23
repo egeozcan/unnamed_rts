@@ -23,7 +23,7 @@ export const TIDE = {
     ember: surface(0xff8426, Surface.Lamp),
 } as const;
 
-const { keel, slate, ivory, brass, silk, sea, ember } = TIDE;
+const { keel, slate, ivory, brass, silk, sea } = TIDE;
 type Point = [number, number, number];
 
 function body(shape: Shape): ModelPart {
@@ -104,18 +104,19 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             s.taper(-4.6, 0, 3.6, 1.8, 1.6, 1.2, 10.6, 3.8, 'team', 1);
             limb(s, [-1, 8, 4.4], [7, 13.4, 3], 0.55, 0.45, keel);
             limb(s, [7, 13.4, 3], [7.8, 9.6, 3], 0.25, 0.25, brass);
-            s.cyl(7.8, 3, 3.6, 1.4, 5, 3, keel, 8);
-            s.cyl(7.8, 3, 3.9, 3.9, 7.8, 0.6, brass, 8);
+            s.cyl(8.4, 3, 4.6, 1.8, 4.4, 3.6, brass, 8);
+            s.cyl(8.4, 3, 5, 5, 7.8, 0.7, keel, 8);
             // A heap of live coals
-            s.dome(7.8, 3, 8.2, 3.3, C.flame, 0.4, 8);
-            for (const [x, y, z, r] of [[7.3, 9.6, 3.4, 1.5], [8.9, 9.2, 3.8, 1.2], [8.6, 9.3, 1.9, 1.3], [6.6, 9.1, 2, 1.1]]) s.gem(x, y, z, r, C.flame, [1, 0.9, 1], x);
+            s.dome(8.4, 3, 8.2, 4.4, C.flame, 0.45, 8);
+            s.gem(8.4, 11.4, 3, 2, C.flame, [0.8, 1.7, 0.8]);
+            for (const [x, y, z, r] of [[6.8, 9.8, 4.6, 1.5], [10.4, 9.6, 4.2, 1.4], [9.6, 9.8, 0.9, 1.4]]) s.gem(x, y, z, r, C.flame, [1, 0.9, 1], x);
         },
         muzzle: [8.2, 10, 3],
     },
     /** Engineer: a long pearl robe, a brim as wide as a parasol, and a great golden tuning fork. */
     tuner: {
         build: 'mariner', sleeves: slate, head: keel, torso: ivory, legs: slate, hem: -1,
-        grips: [[3.4, 7.6, -2.8], [5, 7.4, 7.4]],
+        grips: [[3.6, 8.4, 0], [6, 8.8, 0.6]],
         headgear: s => {
             // A pointed hat: from above, the only round one on the field
             s.cyl(0.4, 0, 1, 4.3, 13, 2.8, 'team', 14);
@@ -124,17 +125,17 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             visor(s);
         },
         gear: s => {
-            limb(s, [5, 0.6, 7.8], [5, 9.6, 7.8], 0.65, 0.75, keel);
-            // Round-bottomed fork, turned so that no usual heading shows it edge on
+            limb(s, [-0.6, 7.6, 0.4], [7.6, 9.2, 0.4], 0.65, 0.75, keel);
+            // Held out flat like a dowser's rod: from above, the two tines show at every heading
             for (const side of [-1, 1]) {
-                const tine = [[0, 8.6], [3.4, 9.4], [5, 12], [5, 18.6]].map(([out, y]): Point => [5 + side * out * 0.38, y, 7.8 + side * out * 0.92]);
-                for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 1.2, 1.2, brass);
+                const tine = [[7, 9.1, 0], [8.4, 9.4, 3.4], [11, 9.9, 4.6], [17.6, 11.2, 4.6]].map(([x, y, out]): Point => [x, y, 0.4 + side * out]);
+                for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 1.15, 1.15, brass);
                 s.sphere(...tine[3], 1.6, brass, [1, 1, 1], 6);
             }
             s.obox(3, 5.4, 0, 0.5, 8.4, 2.4, 'teamCloth', 0.24);
-            s.gem(5, 14.6, 7.8, 2.5, sea, [0.8, 1.6, 0.8]);
+            s.gem(13, 10.6, 0.4, 2.4, sea, [1.6, 0.9, 0.9]);
         },
-        muzzle: [5.2, 14.6, 7.8],
+        muzzle: [17, 11, 0.4],
     },
     /** Heavy guard: finned helm, swallow-tailed cape, a glaive half again as tall as its bearer. */
     lancer: {
@@ -217,7 +218,7 @@ function dredger(): ModelDef {
 /** Racing catamaran under a single gold sail. */
 function skipjack(): ModelDef {
     const s = new Shape();
-    const float = moved(plan([[-10.8, 0], [-9.5, 2.3], [1, 2.7], [12, 0]]), 0, 6.9);
+    const float = moved(plan([[-12.4, 0], [-11, 2.6], [1, 3.1], [15, 0]]), 0, 6.9);
     course(s, float, 1, 2.4, 1, 0.3, keel);
     course(s, float, 3.4, 1, 0.3, 0, ivory);
     course(s, float, 4.4, 0.8, 0, 0.8, ivory);
@@ -228,10 +229,10 @@ function skipjack(): ModelDef {
     s.rod(12.5, 6.8, 6.9, 0.9, 0.5, sea, { segments: 6 });
     s.mirrorZ();
     for (const x of [-6, 2.2]) s.obox(x, 4.6, 0, 2.2, 1.1, 12, slate);
-    capsule(s, -1.6, 4.9, 0, 17, 3.5, ivory, 0.85);
+    capsule(s, -1, 4.9, 0, 21, 4.1, ivory, 0.85);
     s.loft(plan([[-8, 0], [-6.6, 1.9], [-2, 2.3], [0, 0]]), 6.9, 1, 0.7, 'team', -1.2, CURVED_CREASE);
-    capsule(s, 2.4, 6.4, 0, 6.6, 2, sea);
-    for (const side of [-1, 1]) thruster(s, -9.4, 4, side * 6.9, 1.2);
+    capsule(s, 3, 6.9, 0, 7.4, 2.3, sea);
+    for (const side of [-1, 1]) thruster(s, -11, 4, side * 6.9, 1.2);
     // A ram between the bows, and a pair of sails swept back off the floats: an arrow from every heading
     s.rod(8.2, 5.4, 0, 1.9, 1.2, brass, { segments: 8 }).rod(9.4, 5.4, 0, 1.6, 7, brass, { segments: 8, endRadius: 0.1 });
     for (const side of [-1, 1]) {
@@ -253,12 +254,12 @@ function skipjack(): ModelDef {
 function manta(): ModelDef {
     const s = new Shape();
     // One wing, tip trailing aft. The mirrored copy makes the other
-    const wing = curve([[11, 1.5], [6.5, 6.6], [-3, 10.8], [-15, 15.6], [-10.4, 9.6], [-9, 1.5]], 3);
-    const panel = curve([[7.4, 3.8], [3.4, 7], [-3.4, 9.6], [-10, 12], [-7.2, 8], [-6, 4]], 3);
+    const wing = curve([[11, 1.5], [7, 7.6], [-2, 13], [-15, 18.6], [-10.4, 11], [-9, 1.5]], 3);
+    const panel = curve([[7.4, 3.8], [3.8, 8], [-2.6, 11.6], [-10, 14.6], [-7.2, 9], [-6, 4]], 3);
     s.profile('xz', inset(wing, 1), 2.2, 1.7, keel, CURVED_CREASE);
     s.profile('xz', wing, 3.9, 1.3, ivory, CURVED_CREASE);
     s.profile('xz', panel, 5.2, 0.7, 'team', CURVED_CREASE);
-    s.ribbon([[-7, 5.2, 11.4], [-10.4, 7.2, 12.6], [-14.6, 10.8, 13.4]], [[-13, 5.2, 14.2], [-14, 7, 14.2], [-15.6, 10.8, 13.7]], brass);
+    s.ribbon([[-7, 5.2, 13.6], [-10.4, 7.2, 14.8], [-14.6, 10.8, 15.8]], [[-13, 5.2, 16.8], [-14, 7, 16.8], [-15.6, 10.8, 16.2]], brass);
     s.mirrorZ();
     capsule(s, 0.6, 4.6, 0, 27, 5.8, ivory, 0.55);
     course(s, plan([[-11, 0], [-9, 3.6], [0, 5], [11, 0]]), 5.9, 1.3, 0, 1.4, 'team');
@@ -303,7 +304,7 @@ function veil(): ModelDef {
         // Interceptors lie in brass-lipped wells along the ring, their warheads just proud of the deck
     for (const a of [0.45, 1.05, 1.65, 2.2]) {
         const x = -0.6 - Math.cos(a) * 10.9, z = Math.sin(a) * 10.9;
-        s.cyl(x, z, 1.7, 2, 6, 1, brass, 8).cyl(x, z, 0.5, 1.2, 7, 1.3, ember, 6);
+        s.cyl(x, z, 1.7, 2, 6, 1, brass, 8).cyl(x, z, 0.5, 1.2, 7, 1.3, ivory, 6);
     }
     // A shield projector on each horn says which way it faces
     s.rod(8.2, 8.2, 8, 3.7, 1, brass, { yaw: -0.25, pitch: 0.3, segments: 12 }).rod(9, 8.5, 7.8, 3.1, 0.5, sea, { yaw: -0.25, pitch: 0.3, segments: 12 });

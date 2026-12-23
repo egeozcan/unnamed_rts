@@ -449,7 +449,7 @@ export class Scene3D {
     private hoverGlow: InstanceBucket | null = null;
     /** The blur of a turning rotor, and the light Tidebound jets leave behind them. */
     private readonly rotorTexture = makeRotorTexture();
-    private readonly rotorMaterial = new THREE.MeshBasicMaterial({ map: this.rotorTexture, color: 0xe4ecef, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
+    private readonly rotorMaterial = new THREE.MeshBasicMaterial({ map: this.rotorTexture, color: 0xe4ecef, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
     private readonly jetMaterial = new THREE.MeshBasicMaterial({
         map: this.contactTexture, color: 0x4fe8d8, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
@@ -1067,7 +1067,9 @@ export class Scene3D {
         // The wash follows the hull it leaks out from under
         const [length, width] = this.hullSize(key);
         this.vPos.y = 0.35;
-        this.vScale.set(length + 15, 1, width + 15);
+        // Fast hulls skip over the ground, heavy ones press on it
+        const spread = 7 + Math.min(12, length * width * 0.011);
+        this.vScale.set(length + spread, 1, width + spread);
         this.hoverGlow!.push(this.mLocal.compose(this.vPos, this.qRot, this.vScale));
     }
 

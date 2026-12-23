@@ -603,9 +603,9 @@ function pillbox(): ModelDef {
     for (const side of [-1, 1]) s.box(side * 7, 13.4, 4.4, 0.7, 6, 1.2, C.hazard);
     for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
     const pivot: Vec3 = [0, 11.9, 0];
-    const t = new Shape().loft([[5.6, 2.4], [5.6, -2.4], [2, -5], [-3.8, -4.6], [-5.6, 0], [-3.8, 4.6], [2, 5]], 0, 2.4, 0.78, C.armorLight, -0.2);
-    t.box(-0.8, 0, 6, 2, 2.4, 0.25, 'team');
-    t.cyl(-1.2, 0, 1.8, 2, 2.4, 0.5, C.armorDark, 8);
+    // A cast bell with a firing slit, not a tank's turret
+    const t = new Shape().cyl(0, 0, 5, 5.4, 0, 1, C.armorDark, 12).dome(0, 0, 1, 4.7, 'team', 0.62, 12);
+    t.box(3.4, 0, 3, 6, 1, 1.2, C.black).cyl(0, 0, 1.2, 1.5, 3.7, 0.7, C.armorLight, 8);
     t.scale(1.5);
     const barrel = new Shape();
     for (const z of [-1.3, 1.3]) barrel.rod(5, 1.3, z, 0.75, 6.4, C.gunmetal, { segments: 8 }).rod(10.6, 1.3, z, 1, 1.4, C.steel, { segments: 8 });
@@ -652,14 +652,14 @@ function obelisk(): ModelDef {
         limb(s, [side * 13, 7, z], [side * 6.4, 24, mast], 0.8, 0.8, C.black);
         for (const y of [8.6, 10.6, 12.6]) s.cyl(side * 11.4, z - 6, 1.9, 2.2, y - 1, 1.3, C.white, 8);
     }
-    // Head: a hooded projector jutting out over the ground it guards
-    s.box(0, mast, 12, 11, 45.4, 2.4, C.armorDark);
-    s.taper(0, mast - 0.6, 12.6, 13, 6, 6, 47.8, 7.4, 'team');
-    s.taper(0, mast - 0.6, 6.4, 6.4, 0.8, 0.8, 55.2, 2.4, C.armorLight);
-    s.rod(0, 50, mast + 3, 3.9, 6, C.armorLight, { yaw: Math.PI / 2, segments: 10 });
-    s.rod(0, 50, mast + 8.6, 3, 1, C.energyRed, { yaw: Math.PI / 2, segments: 10 });
-    for (const side of [-1, 1]) s.obox(side * 7, 50, mast + 2, 1.4, 6.4, 13, C.armor, 0, 0);
-    return { parts: [part(s)], muzzles: [{ pos: [0, 50, mast + 10], frame: 'body' }] };
+    // Head: a burning lens gripped between four bent claws on a heavy collar
+    s.box(0, mast, 12, 12, 44.6, 2.6, C.armorDark).box(0, mast, 9, 9, 47, 0.8, 'team');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        limb(s, [sx * 4.8, 46, mast + sz * 4.8], [sx * 6.6, 52, mast + sz * 6.6], 1.7, 1.4, C.armorLight);
+        limb(s, [sx * 6.6, 52, mast + sz * 6.6], [sx * 3.4, 57, mast + sz * 3.4], 1.4, 0.5, 'team');
+    }
+    s.sphere(0, 52, mast, 4.7, C.energyRed, [1, 1, 1], 12);
+    return { parts: [part(s)], muzzles: [{ pos: [0, 52, mast + 5], frame: 'body' }] };
 }
 
 function inductionRigDeployed(): ModelDef {

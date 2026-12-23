@@ -84,7 +84,7 @@ vColor.rgb += ${TEAM_MIX_ATTRIBUTE} * ${TEAM_ATTRIBUTE};
 if ( ${TEAM_MIX_ATTRIBUTE} == 0.0 && vSurface != ${Surface.Crystal}.0 && vSurface != ${Surface.Water}.0 && vSurface != ${Surface.Flame}.0 ) {
     float vivid = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
     float alike = dot( normalize( color.rgb + 0.001 ), normalize( ${TEAM_ATTRIBUTE} + 0.001 ) );
-    float clash = smoothstep( 0.955, 0.985, alike ) * smoothstep( 0.25, 0.45, vivid );
+    float clash = ( color.b > color.r ? smoothstep( 0.955, 0.985, alike ) : smoothstep( 0.93, 0.965, alike ) ) * smoothstep( 0.25, 0.45, vivid );
     vColor.rgb = mix( vColor.rgb, color.b > color.r ? vec3( 1.0, 0.3, 0.04 ) : vec3( 0.86, 0.85, 0.8 ), clash );
 }
 #endif
@@ -253,7 +253,9 @@ if ( isGlass ) {
     // Painted-on glints, the classic way to say "window" at a few pixels
     float sweep = fract( ( vSurf.x * 0.4 + vSurf.y * 0.9 + vSurf.z * 0.7 ) / 9.0 );
     float glint = smoothstep( 0.30, 0.34, sweep ) * ( 1.0 - smoothstep( 0.46, 0.50, sweep ) ) + 0.6 * smoothstep( 0.56, 0.58, sweep ) * ( 1.0 - smoothstep( 0.62, 0.64, sweep ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.62, 0.78 ), glint * 0.55 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.62, 0.78 ), glint * 0.8 );
+    // Sky in the upper panes, the dark of the cab in the lower
+    diffuseColor.rgb *= mix( 0.45, 1.5, smoothstep( 0.35, 0.95, vSurfNormal.y ) );
 }
 
 // Track links and tyre blocks, fading out when they get too small to resolve
@@ -310,7 +312,7 @@ if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.r
 // Soil has drifted over the rim of a square yard, so that it lies in the ground and not on it
 if ( isStone && vLayer > 0.5 && vGroundY < 4.0 ) {
     vec2 rim = abs( vSurf.xz - vFrame.xy ) * vFrame.z;
-    float drift = smoothstep( 0.37, 0.45, max( rim.x, rim.y ) + ( blotch - 0.5 ) * 0.22 + ( detail.a - 0.5 ) * 0.06 );
+    float drift = smoothstep( 0.375, 0.42, max( rim.x, rim.y ) + ( blotch - 0.5 ) * 0.42 + ( detail.a - 0.5 ) * 0.12 );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.12, 0.075 ) * ( 0.7 + 0.6 * detail.a ), drift * 0.9 );
 }
 diffuseColor.rgb *= grounded;

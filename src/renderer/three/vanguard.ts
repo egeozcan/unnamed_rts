@@ -43,7 +43,8 @@ function tail(s: Shape, x: number, y: number, z: number): void {
 }
 
 function headlamps(s: Shape, x: number, y: number, z: number): void {
-    for (const side of [-1, 1]) s.box(x, side * z, 1.3, 1.7, y, 1.3, C.lamp);
+    // A lens in a dark housing
+    for (const side of [-1, 1]) s.box(x - 0.2, side * z, 1.5, 2.6, y - 0.4, 2, C.black).rod(x + 0.4, y + 0.6, side * z, 0.75, 0.5, C.lamp, { segments: 6 });
 }
 
 /** Eight-sided turret plan: flat mantlet face, cut cheeks, narrower bustle. */
@@ -82,9 +83,9 @@ function gun(housing: Shape, barrel: Shape, tips: Vec3[], pivot: Vec3, kick: num
 function light(): ModelDef {
     const s = new Shape();
     tracks(s, 29, 16.4, 3.6, 5.4);
-    s.profile('xy', [[-12, 1.6], [10, 1.6], [15, 3], [-1, 6.4], [-12.6, 6.4]], -5, 10, C.armor);
+    s.profile('xy', [[-12, 1.6], [10, 1.6], [15, 3], [-1, 6.4], [-12.6, 6.4]], -5, 10, 'team');
     s.profile('xy', [[9, 2], [15.8, 2.8], [5.6, 5.6], [5, 4.4]], -5.4, 10.8, 'team');
-    s.box(-7.4, 0, 9, 10.6, 3.4, 2.4, C.armor);
+    s.box(-7.4, 0, 9, 10.6, 3.4, 2.4, 'team');
     for (const side of [-1, 1]) {
         s.box(-1, side * 6.7, 16, 3.2, 4.9, 0.6, 'team');
         s.obox(-11.2, 5.8, side * 6.6, 5, 3, 3.6, C.armorDark, 0.1);
@@ -95,20 +96,22 @@ function light(): ModelDef {
     tail(s, -13, 5.2, 2.4);
     const pivot: Vec3 = [-3.4, 6.4, 0];
     // Low arrowhead turret, a flat contrast to the heavies' cast domes
-    const housing = new Shape().loft([[8.4, 1.4], [8.4, -1.4], [-3, -7.2], [-8.6, -6], [-8.6, 6], [-3, 7.2]], 0.8, 4.2, [[4.4, 1], [4.4, -1], [-3.4, -4.8], [-7.4, -4.4], [-7.4, 4.4], [-3.4, 4.8]], 'team');
+    const housing = new Shape().loft([[8.4, 1.4], [8.4, -1.4], [-3, -7.2], [-8.6, -6], [-8.6, 6], [-3, 7.2]], 0.8, 4.2, [[4.4, 1], [4.4, -1], [-3.4, -4.8], [-7.4, -4.4], [-7.4, 4.4], [-3.4, 4.8]], C.armorLight);
+    // A pale turret on a painted hull, the reverse of the Heavy Tank
+    housing.loft([[2.6, 1], [2.6, -1], [-3.6, -4], [-6.6, -3.6], [-6.6, 3.6], [-3.6, 4]], 5, 0.25, 0.96, 'team');
     housing.cyl(-2, 0, 5.4, 5.8, 0, 1, C.gunmetal, 10); // stands clear of the hull on its ring
     // Appliqué cheeks, smoke dischargers, a sight, and a basket of kit hung behind
     for (const side of [-1, 1]) {
-        housing.obox(2.6, 2.6, side * 4.9, 9.4, 3, 0.9, C.armorLight, 0, side * -0.48);
+        housing.obox(2.6, 2.6, side * 4.9, 9.4, 3, 0.9, 'team', 0, side * -0.48);
         for (const i of [0, 1, 2]) housing.rod(-3.6 - i * 1.7, 4, side * 6, 0.7, 2, C.gunmetal, { pitch: 0.7, yaw: side * 0.9, segments: 5 });
     }
     housing.box(2, 2, 2.4, 1.8, 4.6, 1.3, C.gunmetal).box(3.2, 2, 0.3, 1.3, 4.9, 0.8, C.glass);
     housing.box(-10, 0, 4, 9.4, 1.2, 0.6, C.steelDark).box(-11.9, 0, 0.5, 9.4, 1.2, 2.8, C.steelDark);
     housing.rod(-10, 3, -4, 1.4, 4.6, C.sand, { yaw: Math.PI / 2, segments: 7 }).box(-10, 2.6, 2.8, 3, 1.8, 2.2, C.olive);
-    stencil(housing, '14', -1, -1.6, 5.15, 1.7);
+    stencil(housing, '14', -1, -1.6, 5.3, 1.7);
     hatch(housing, -4.4, 2.2, 5, 1.6);
     const barrel = new Shape();
-    const tip = cannon(barrel, 6.4, 2.6, 0, 1.3, 13.6);
+    const tip = cannon(barrel, 6.4, 2.6, 0, 1.2, 16);
     const { parts, muzzles } = gun(housing, barrel, [tip], pivot, 2.2);
     return { parts: [part(s), ...parts], muzzles, emitters: [exhaustAt(-15, 5.2, 2.4)] };
 }
@@ -343,16 +346,16 @@ function mlrs(): ModelDef {
     const pivot: Vec3 = [-4, 7.4, 0];
     const t = new Shape().cyl(0, 0, 4.4, 5, 0, 1.6, C.steelDark, 10);
     for (const side of [-1, 1]) t.box(-1, side * 3, 3, 1, 1.6, 7.4, C.steelDark); // elevation arms
-    const pitch = 0.52;
+    const pitch = 0.42;
     const dx = Math.cos(pitch), dy = Math.sin(pitch);   // along the tubes
     const ux = -Math.sin(pitch), uy = Math.cos(pitch);  // up the front face
-    const cx = 1, cy = 9.4, len = 14, height = 6.4, width = 15.4;
+    const cx = -1, cy = 9.8, len = 18.5, height = 6.4, width = 15.4;
     // Six pale tubes in open frames, so the load is plain from above and behind as well as in front
     for (const u of [1.6, -1.6]) for (const z of [-4.8, 0, 4.8]) {
         t.rod(cx - dx * len / 2 + ux * u, cy - dy * len / 2 + uy * u, z, 2.3, len, C.armorLight, { pitch, segments: 8, open: true });
         t.rod(cx - dx * (len / 2 - 0.6) + ux * u, cy - dy * (len / 2 - 0.6) + uy * u, z, 1.9, 0.2, C.black, { pitch, yaw: Math.PI, segments: 6 });
     }
-    for (const [offset, paint] of [[-5.2, 'team'], [0, C.armorDark], [5.2, 'team']] as const) t.obox(cx + dx * offset, cy + dy * offset, 0, 2, height + 1.3, width + 0.9, paint, pitch);
+    for (const [offset, paint] of [[-7, 'team'], [0, C.armorDark], [6.6, 'team']] as const) t.obox(cx + dx * offset, cy + dy * offset, 0, 2, height + 1.3, width + 0.9, paint, pitch);
     const fx = cx + dx * len / 2, fy = cy + dy * len / 2;
     t.obox(fx - dx * 0.6, fy - dy * 0.6, 0, 0.5, height * 0.8, width * 0.86, C.black, pitch);
 
@@ -613,13 +616,13 @@ function demoTruck(): ModelDef {
 function heli(): ModelDef {
     const s = new Shape(), k = 1.3;
     // Cut from flat plate like everything else in the motor pool
-    s.profile('xy', [[-8, 4], [-4, 1.6], [8, 1.6], [13, 3.4], [13, 5], [8, 6.4], [-8, 6.4]], -4.4, 8.8, C.armorLight);
-    s.profile('xy', [[-9, 5.6], [12.6, 4.8], [8.6, 6.8], [6.4, 8.6], [3.2, 10], [-6, 9.4], [-9, 7.6]], -3.7, 7.4, 'team');
+    s.profile('xy', [[-8, 4], [-4, 1.6], [8, 1.6], [13, 3.4], [13, 5], [8, 6.4], [-8, 6.4]], -3.7, 7.4, C.armorDark);
+    s.profile('xy', [[-9, 5.6], [12.6, 4.8], [8.6, 6.8], [6.4, 8.6], [3.2, 10], [-6, 9.4], [-9, 7.6]], -3.4, 6.8, 'team');
     for (const [x, y, length, pitch] of [[9.4, 6.9, 4, -0.66], [4.9, 9.6, 3.4, -0.45]]) s.obox(x, y, 0, length, 0.7, 6, C.glass, pitch);
-    s.profile('xy', [[-7, 4.6], [-7, 7.8], [-17, 7.4], [-17, 5.8]], -2, 4, C.armorLight);
-    s.profile('xy', [[-12.6, 6.8], [-15.4, 6.8], [-18.4, 12], [-16.6, 12]], -0.7, 1.4, 'team');
-    s.box(-12, 0, 2.6, 4.3, 5, 3, C.hazard);
-    s.box(-14.4, 0, 2.2, 7, 6.6, 0.7, 'team');
+    s.profile('xy', [[-7, 4.6], [-7, 7.8], [-20, 7.2], [-20, 6]], -1.6, 3.2, 'team');
+    s.profile('xy', [[-15.6, 6.8], [-18.4, 6.8], [-21.4, 12.4], [-19.6, 12.4]], -0.7, 1.4, 'team');
+    s.box(-13, 0, 2.6, 3.7, 5.2, 2.6, C.white);
+    s.box(-17.4, 0, 2.6, 9, 6.6, 0.7, C.hazard);
     s.gem(10.6, 2, 0, 1.5, C.gunmetal);
     s.rod(10.6, 1.7, 0, 0.5, 4, C.gunmetal, { segments: 5 });
     const pods: Vec3[] = [];
@@ -635,8 +638,8 @@ function heli(): ModelDef {
     s.cyl(1.2, 0, 0.8, 1.6, 9, 2.4, C.gunmetal, 6);
     const rotor = new Shape();
     for (const side of [-1, 1]) {
-        rotor.box(side * 5.8, 0, 10.4, 1.4, 0, 0.35, C.gunmetal);
-        rotor.box(0, side * 5.8, 1.4, 10.4, 0, 0.35, C.gunmetal);
+        rotor.box(side * 5.8, 0, 10.4, 1.5, 0, 0.35, C.black);
+        rotor.box(0, side * 5.8, 1.5, 10.4, 0, 0.35, C.black);
         rotor.box(side * 10.4, 0, 1.8, 1.35, 0, 0.4, C.hazard);
         rotor.box(0, side * 10.4, 1.35, 1.8, 0, 0.4, C.hazard);
     }
@@ -646,7 +649,7 @@ function heli(): ModelDef {
         parts: [
             part(s.scale(k)),
             part(rotor.scale(k), 'spin', 'lit', [1.2 * k, 11.3 * k, 0], 0.85),
-            part(tailRotor.scale(k), 'spin', 'lit', [-16.8 * k, 9.4 * k, 1 * k], 1.1, { spinAxis: 'z' }),
+            part(tailRotor.scale(k), 'spin', 'lit', [-19.8 * k, 9.8 * k, 1 * k], 1.1, { spinAxis: 'z' }),
         ],
         muzzles: pods.map(pos => ({ pos, frame: 'body' as const })),
     };

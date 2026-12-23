@@ -37,8 +37,8 @@ const MODEL_HEIGHTS: Record<string, number> = {
     factory: 34,
     turret: 23,
     sam_site: 18,
-    pillbox: 16,
-    obelisk: 58,
+    pillbox: 17,
+    obelisk: 57,
     tech: 31,
     airforce_command: 40,
     service_depot: 24,
@@ -66,7 +66,7 @@ const MODEL_HEIGHTS: Record<string, number> = {
     skipper: 30,
     needle: 30,
     censer: 23,
-    tuner: 32,
+    tuner: 27,
     lancer: 29,
     dredger: 16,
     skipjack: 14,
@@ -87,9 +87,9 @@ const INFANTRY_HEIGHT = 23;
 // in three-view.test.ts so the overlay doesn't have to measure geometry during play.
 const UNIT_OVERHANG: Partial<Record<UnitKey, number>> = {
     rifle: 13, rocket: 14, engineer: 15, sniper: 23, flamer: 9, grenadier: 12, commando: 14, jeep: 16,
-    apc: 15, light: 21, heavy: 23, flame_tank: 16, artillery: 29, mammoth: 22, heli: 24, harrier: 16,
-    induction_rig: 22, hijacker: 11, skipper: 16, needle: 16, censer: 9, tuner: 23, lancer: 25,
-    skipjack: 16, manta: 20, breaker: 23, petrel: 20,
+    apc: 15, light: 24, heavy: 23, flame_tank: 16, artillery: 29, mammoth: 22, heli: 28, harrier: 16,
+    induction_rig: 22, hijacker: 11, skipper: 16, needle: 16, censer: 13, tuner: 24, lancer: 25,
+    skipjack: 16, manta: 22, breaker: 23, petrel: 20,
 };
 
 export function unitBarExtent(unit: UnitEntity): number {
