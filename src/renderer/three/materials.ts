@@ -55,6 +55,7 @@ varying vec3 vEdge;
 varying vec3 vSurf;
 varying vec3 vSurfNormal;
 varying float vGroundY;
+varying float vSunward;
 flat varying float vLift;
 flat varying float vSurface;
 flat varying float vBurnt;
@@ -100,6 +101,12 @@ vEdge = vec3(
     hardEdges < 3.5 ? 1000.0 : corner == 2 ? altitude : 0.0
 );
 vSurf = position;
+// Where on the model this is, from the side away from the sun (-0.5) to the side facing it (0.5)
+vec3 spot = vec3( ( position.xz - vFrame.xy ) * vFrame.z, 0.0 ).xzy;
+#ifdef USE_INSTANCING
+spot = mat3( instanceMatrix ) * spot;
+#endif
+vSunward = vLayer < 0.5 ? 0.0 : clamp( dot( ( mat3( modelMatrix ) * spot ).xz, vec2( -0.92, 0.39 ) ), -0.7, 0.7 );
 vSurfNormal = normal;
 `;
 
@@ -131,6 +138,7 @@ varying vec3 vEdge;
 varying vec3 vSurf;
 varying vec3 vSurfNormal;
 varying float vGroundY;
+varying float vSunward;
 flat varying float vLift;
 flat varying float vSurface;
 flat varying float vBurnt;
@@ -224,12 +232,16 @@ diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.62, 0.56, 0
 // Light gathers on whatever stands high: separates turrets from hulls and roofs from yards
 diffuseColor.rgb *= isLamp ? 1.0 : mix( 0.8, 1.14, smoothstep( 0.0, uGrounding * 2.6, vGroundY - vLift ) );
 
+// The sky is brighter toward the sun: no roof or deck is one even tone from end to end
+if ( ! isLamp ) diffuseColor.rgb *= 1.0 + 0.6 * vSunward * smoothstep( 0.3, 0.9, vSurfNormal.y );
+
 if ( isWater ) {
     // Ripples crossing at odd angles, bright where they meet
     vec2 w = vSurf.xz * 0.36;
     w += 0.7 * sin( w.yx * 1.3 + vec2( 0.4, 1.9 ) );
     float waves = abs( sin( w.x * 1.1 + w.y * 0.5 ) + sin( w.y * 1.2 - w.x * 0.7 ) + sin( ( w.x + w.y ) * 0.9 ) ) / 3.0;
-    diffuseColor.rgb = mix( diffuseColor.rgb * 1.15, vec3( 0.35, 0.8, 0.78 ), 0.26 * ( 1.0 - smoothstep( 0.0, 0.2, waves ) ) );
+    // Only here and there, over water that is darker where it is deep
+    diffuseColor.rgb = mix( diffuseColor.rgb * mix( 0.72, 1.35, blotch ), vec3( 0.35, 0.8, 0.78 ), 0.24 * smoothstep( 0.42, 0.68, blotch ) * ( 1.0 - smoothstep( 0.0, 0.2, waves ) ) );
 }
 if ( isGlass ) {
     // Painted-on glints, the classic way to say "window" at a few pixels
@@ -255,7 +267,11 @@ float bevelWidth = max( uBevel, pixel * 2.0 );
 float bevel = 1.0 - smoothstep( 0.0, bevelWidth, edgeDistance );
 bevel *= min( 1.0, 0.35 + uBevel / bevelWidth * 0.65 );
 float wearAmount = isRubber ? 0.5 : isCloth || isGlass || isLamp ? 0.12 : isLacquer ? 0.25 : isCrystal ? 0.3 : isEnamel ? 0.3 : isWater ? 0.0 : 1.0;
-float wear = bevel * uWear * wearAmount * ( 0.12 + 1.5 * smoothstep( 0.4, 0.66, detail.a * 0.35 + blotch * 0.65 ) );
+float wear = bevel * uWear * wearAmount * ( 0.24 + 1.4 * smoothstep( 0.4, 0.66, detail.a * 0.35 + blotch * 0.65 ) );
+// A vehicle wears where it is used: scraped along the bow and the skirts, sooty around the exhausts
+float forward = uWear > 0.7 && vLayer > 0.5 ? ( vSurf.x - vFrame.x ) * vFrame.z : 0.0;
+wear *= 1.0 + 1.6 * max( forward - 0.1, 0.0 ) + 0.5 * ( 1.0 - smoothstep( 0.0, uGrounding, vGroundY - vLift ) );
+if ( ! isLamp && ! isGlass ) diffuseColor.rgb *= 1.0 - 0.5 * smoothstep( 0.24, 0.52, -forward + ( blotch - 0.5 ) * 0.3 ) * step( 0.001, abs( forward ) );
 // Rain has drawn the dirt down the walls
 if ( isPaint || isPlate || isStone ) {
     float streak = texture2D( uDetail, vec2( ( detailUv.x + detailUv.y * 0.03 ) / uTile * 2.3, vSurf.y / uTile * 0.12 + 0.3 ) ).a;

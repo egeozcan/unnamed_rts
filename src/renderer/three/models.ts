@@ -92,6 +92,10 @@ export interface InfantryStyle {
     head?: Paint;
     legs?: Paint;
     sleeves?: Paint;
+    /** Trooper's upper arms, in the owner's colour unless they are bare. */
+    upperArms?: Paint;
+    /** Trooper's shoulders: square plates, small round caps, one big plate on the left, or nothing. */
+    pads?: 'plate' | 'cap' | 'left' | 'none';
     /** Left and right grip positions. The sleeves reach the actual prop, even in a one-handed pose. */
     grips?: [Vec3, Vec3];
     /** Everything worn on the head, around a skull centred on (1.4, 12.2, 0). */
@@ -130,7 +134,7 @@ function infantry(style: InfantryStyle): ModelDef {
         chest.loft([[1.7, 1.2], [1.7, -1.2], [0.6, -2.3], [-1.4, -2.2], [-2, -1], [-2, 1], [-1.4, 2.2], [0.6, 2.3]], 5.2, 5.6, 1.4, torso, 0.5);
         chest.loft([[2.4, 1.4], [2.4, -1.4], [1.4, -2.3], [-1.8, -2.3], [-2.6, -1.1], [-2.6, 1.1], [-1.8, 2.3], [1.4, 2.3]], 6.8, 3.5, 1.18, style.vest ?? C.armorLight, 0.45);
         chest.cyl(-0.1, 0, 2.55, 2.55, 5.3, 0.9, C.webbing, 8);
-        for (const z of [-1.6, 0, 1.6]) chest.box(2.2, z, 1.1, 1.2, 5.6, 1.6, C.webbing);
+        for (const z of [-0.95, 0.95]) chest.box(2.2, z, 1.1, 1.6, 5.6, 1.6, C.webbing);
     } else {
         // Coat skirts flare out over the legs; the sash and mantle are always in team paint
         chest.cyl(-0.4, 0, 2.2, 4.1 - hem * 0.27, hem, 6.5 - hem, torso, 10);
@@ -148,23 +152,32 @@ function infantry(style: InfantryStyle): ModelDef {
         const grip = style.grips?.[side < 0 ? 0 : 1] ?? (side < 0 ? [4.6, 8.7, 1] : [2, 8.6, 1.6]);
         const shoulder: Vec3 = [0.5, 9.9, side * 3.2 * girth];
         const elbow: Vec3 = [(shoulder[0] + grip[0]) / 2 - 0.9, (shoulder[1] + grip[1]) / 2 - 1.3, (shoulder[2] + grip[2]) / 2 + side * 1.5];
-        limb(trunk, shoulder, elbow, 1.35, 1.1, trooper ? 'team' : style.sleeves ?? C.pants);
+        limb(trunk, shoulder, elbow, 1.35, 1.1, trooper ? style.upperArms ?? 'team' : style.sleeves ?? C.pants);
         limb(trunk, elbow, grip, 1.15, 0.85, style.sleeves ?? C.pants);
-        trunk.gem(...grip, 1.15, trooper ? C.webbing : C.skin);
+        // A cuff, a gauntlet closed around the grip, and its thumb
+        const reach = Math.hypot(grip[0] - elbow[0], grip[1] - elbow[1], grip[2] - elbow[2]);
+        const along = (d: number): Vec3 => [0, 1, 2].map(k => grip[k] + (grip[k] - elbow[k]) / reach * d) as Vec3;
+        const glove = trooper ? C.glove : C.skin;
+        limb(trunk, along(-1.5), along(-0.7), 1.25, 1.35, trooper ? C.armorLight : C.goldLight);
+        trunk.rod(...along(-0.8), 1.1, 2, glove, { pitch: Math.asin((grip[1] - elbow[1]) / reach), yaw: Math.atan2(grip[2] - elbow[2], grip[0] - elbow[0]), segments: 5, endRadius: 0.95 });
+        trunk.box(grip[0] + 0.5, grip[2] - side * 0.7, 1.4, 0.7, grip[1] + 0.3, 0.8, glove);
         // Upward-facing shoulder caps keep the owner readable from the camera's side
         if (trooper) {
-            trunk.taper(0.2, side * 3.9 * girth, 4.2, 3 * girth, 3, 1.8, 9.1, 2, 'team');
-            trunk.box(0.2, side * (3.9 * girth + 1.4 * girth), 2.8, 0.5, 9.1, 0.9, C.armorDark);
+            const pads = style.pads ?? 'plate', big = pads === 'left' ? 1.35 : 1;
+            if (pads === 'plate' || (pads === 'left' && side < 0)) {
+                trunk.taper(0.2, side * 3.9 * girth, 4.2 * big, 3 * girth * big, 3 * big, 1.8 * big, 9.1, 2 * big, 'team');
+                trunk.box(0.2, side * (3.9 + 1.4 * big) * girth, 2.8 * big, 0.5, 9.1, 0.9, C.armorDark);
+            } else if (pads === 'cap') trunk.cyl(0.3, side * 3.6 * girth, 1, 1.95, 9.4, 1.7, 'team', 7);
         } else {
             trunk.dome(shoulder[0] - 0.2, side * 3.4 * girth, 9, 2.1 * girth, C.shell, 0.95, 8);
         }
     }
     trunk.cyl(0.9, 0, 1.05, 1.3, 10, 1.6, style.head ?? C.skin, 6);
 
-    const head = new Shape().sphere(1.4, 12.2, 0, 2.05, style.head ?? C.skin, [1.05, 1.1, 0.95], 8);
+    const head = new Shape().sphere(1.4, 12.2, 0, 2.05, style.head ?? C.skin, [1.05, 1.1, 0.95], 6);
     if (style.helmet !== undefined) {
-        head.dome(0.9, 0, 12.2, 2.75, style.helmet, 0.9, 10);
-        head.cyl(1.2, 0, 2.8, 3.15, 11.9, 0.55, style.helmet, 10); // brim
+        head.dome(0.9, 0, 12.2, 2.75, style.helmet, 0.9, 8);
+        head.cyl(1.2, 0, 2.8, 3.15, 11.9, 0.55, style.helmet, 8); // brim
         for (const side of [-1, 1]) head.box(0.8, side * 2.4, 1.6, 0.7, 10.6, 1.8, C.gunmetal);
     }
     if (style.beret !== undefined) {

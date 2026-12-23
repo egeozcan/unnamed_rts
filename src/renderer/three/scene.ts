@@ -329,7 +329,7 @@ export class Scene3D {
     private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x54523c, 0.82);
 
     /** Fills the shade on the faces the camera sees. Casts no shadow. */
-    private readonly fill = new THREE.DirectionalLight(0xb8ceff, 0.55);
+    private readonly fill = new THREE.DirectionalLight(0xb8ceff, 0.85);
 
     /** Plain vertex-coloured materials for projectiles and debris. */
     private readonly litMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });

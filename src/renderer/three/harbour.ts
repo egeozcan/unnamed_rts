@@ -101,8 +101,10 @@ function conyard(w: number, h: number): ModelDef {
     s.cyl(-14, -4, 26.4, 27, 4.4, 6, ivory, 28);
     s.cyl(-14, -4, 27, 27, 9.4, 1.4, brass, 28);
     petalDome(s, -14, -4, 10, 25.6, 14, 10, 'team', 0.2);
-    s.cyl(-14, -4, 6, 6.6, 22.4, 2.4, ivory, 16);
-    s.dome(-14, -4, 24.6, 5, sea, 0.6, 14);
+    // No light on this one: a mast with the yard's own sail, standing in a brass collar
+    s.cyl(-14, -4, 6, 6.6, 22.4, 2, slate, 16).cyl(-14, -4, 4.4, 6.2, 24.4, 1, brass, 16);
+    s.rod(-14, 24, -4, 0.8, 9, ivory, { pitch: Math.PI / 2, segments: 6, endRadius: 0.4 });
+    sail(s, [-14, 33, -4], [-13.4, 25.6, -3.4], [1, 26, 3], 2, silk);
     // Lit doorway to the south
     s.box(-14, 23.4, 16, 3, 2, 8, ivory);
     s.box(-14, 24.8, 11, 1, 2.4, 6, keel);

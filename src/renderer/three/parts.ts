@@ -54,6 +54,24 @@ export function slab(s: Shape, w: number, h: number, paint: Paint = C.slab, heig
     s.box(0, 0, w - 2, h - 2, 0, height, paint);
 }
 
+/** Which strokes of a stencil each digit uses: three across (top, middle, bottom), then the left and right pairs. */
+const DIGITS: Record<string, readonly string[]> = {
+    0: ['t', 'b', 'tl', 'bl', 'tr', 'br'], 1: ['tr', 'br'], 2: ['t', 'm', 'b', 'tr', 'bl'], 3: ['t', 'm', 'b', 'tr', 'br'],
+    4: ['m', 'tl', 'tr', 'br'], 5: ['t', 'm', 'b', 'tl', 'br'], 6: ['t', 'm', 'b', 'tl', 'bl', 'br'], 7: ['t', 'tr', 'br'],
+};
+
+/** Stencilled unit number on a level surface, read from the vehicle's right-hand side. `size` is half its height. */
+export function stencil(s: Shape, digits: string, x: number, z: number, y: number, size: number, paint: Paint = C.white): void {
+    [...digits].forEach((digit, i) => {
+        const cx = x + (i - (digits.length - 1) / 2) * size * 1.55;
+        for (const stroke of DIGITS[digit]) {
+            const up = stroke[0] === 't' ? -1 : stroke[0] === 'b' ? 1 : 0;
+            if (stroke.length === 1) s.mark(cx, z + up * size * 0.84, size * 1.02, size * 0.36, y, paint);
+            else s.mark(cx + (stroke[1] === 'l' ? -1 : 1) * size * 0.47, z + up * size * 0.44, size * 0.36, size * 0.94, y, paint);
+        }
+    });
+}
+
 /** Muzzles at the given pivot-relative barrel tips, turning with the turret. */
 export function turretMuzzles(pivot: Vec3, tips: Vec3[]): Muzzle[] {
     return tips.map(tip => ({ pos: at(pivot, tip), frame: 'turret' as const }));

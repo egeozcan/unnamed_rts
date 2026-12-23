@@ -1,6 +1,6 @@
 import type { ModelDef } from './models.js';
 import { C } from './palette.js';
-import { at, limb, oreLoad, part, slab, turretMuzzles, type Vec3 } from './parts.js';
+import { at, limb, oreLoad, part, slab, stencil, turretMuzzles, type Vec3 } from './parts.js';
 import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS } from './projection.js';
 import { CURVED_CREASE, type Paint, Shape } from './shape.js';
 
@@ -71,7 +71,7 @@ function rollerDoor(s: Shape, x: number, z: number, y: number, w: number, h: num
 
 /** The owner's mark on a roof: a white chevron pointing north. */
 function roofMark(s: Shape, x: number, z: number, y: number, size: number): void {
-    for (const side of [-1, 1]) s.box(x + side * 1.2 * size, z, 3.6 * size, 1.2 * size, y, 0.2, C.white, side * 0.78);
+    for (const side of [-1, 1]) s.mark(x + side * 1.2 * size, z, 3.6 * size, 1.2 * size, y + 0.2, C.white, side * 0.78);
 }
 
 function conyard(w: number, h: number): ModelDef {
@@ -444,9 +444,7 @@ function serviceDepot(w: number, h: number): ModelDef {
     // Turntable
     s.cyl(0, 0, 19, 19.6, 2.6, 0.9, 'team', 28);
     s.cyl(0, 0, 17.4, 17.4, 3.5, 0.15, C.armorDark, 28);
-    s.box(0, 0, 32, 7, 3.6, 0.3, C.armor).box(0, 0, 7, 32, 3.6, 0.3, C.armor);
-    s.cyl(0, 0, 6, 6, 3.7, 0.5, C.gunmetal, 16);
-    s.cyl(0, 0, 4.4, 4.4, 4.1, 0.25, C.energyGreen, 16);
+    
     for (let i = 0; i < 8; i++) {
         const a = (i + 0.5) * Math.PI / 4;
         s.box(Math.cos(a) * 15.4, Math.sin(a) * 15.4, 1.4, 1.4, 3.6, 0.5, C.energyGreen, a);
@@ -487,34 +485,29 @@ function serviceDepot(w: number, h: number): ModelDef {
     s.box(6, -15, 7, 6.4, 19.6, 2.4, C.gunmetal);
     s.rod(6, 19, -15, 0.4, 7, C.black, { pitch: -Math.PI / 2, segments: 4 });
     s.box(6, -15, 3, 1.6, 10.6, 1.8, C.orange);
-    // The wrench everyone looks for
-    const wrench = new Shape();
-    wrench.box(0, 0, 1.8, 1.8, 0, 5, C.energyGreen).box(0, 0, 6, 1.8, 5, 1.7, C.energyGreen);
-    for (const x of [-2.1, 2.1]) wrench.box(x, 0, 1.8, 1.8, 6.7, 2.4, C.energyGreen);
+    // The wrench everyone looks for, painted across the turntable
+    s.mark(-1.5, 1.5, 20, 3.8, 4, C.white, -Math.PI / 4).mark(7.4, -7.4, 8, 10, 4.05, C.white, -Math.PI / 4).mark(9.2, -9.2, 6, 4, 4.1, C.armorDark, -Math.PI / 4);
+    s.cyl(-8.6, 8.6, 4, 4, 3.5, 0.55, C.white, 12).cyl(-8.6, 8.6, 1.8, 1.8, 4, 0.12, C.armorDark, 8);
+    const lamp = new Shape().cyl(0, 0, 1.5, 1.8, 0, 0.8, C.gunmetal, 8).box(0, 0, 2.6, 1.2, 0.8, 1.8, C.amber);
     return {
         parts: [
             part(s),
-            part(wrench, 'spin', 'glow', [26, 13, 26], 0.04),
+            part(lamp, 'spin', 'glow', [-6, 21, -15], 0.08),
         ],
     };
 }
 
-/** Octagonal emplacement shared by the base defences. */
-function emplacement(s: Shape, radius: number, height: number): void {
-    s.cyl(0, 0, radius * 0.9, radius, 0, height * 0.55, C.concreteDark, 8);
-    s.cyl(0, 0, radius * 0.78, radius * 0.88, height * 0.55, height * 0.45, C.concrete, 8);
-}
-
+/** Gun tower on a square redoubt. */
 function gunTurret(): ModelDef {
     const s = new Shape();
     // A gun tower: tall and narrow, where the pillbox is low and wide
-    emplacement(s, 16.4, 4);
-    for (let i = 0; i < 4; i++) {
-        const a = (i + 0.5) * Math.PI / 2;
-        s.obox(Math.cos(a) * 9, 7, Math.sin(a) * 9, 3, 11, 3.4, C.armorDark, 0.3, a + Math.PI);
+    s.taper(0, 0, 31, 31, 28, 28, 0, 2.6, C.concreteDark);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+        s.taper(x * 11, z * 11, 6.6, 6.6, 4.4, 4.4, 2.6, 5.4, C.concrete).mark(x * 11, z * 11, 2.6, 2.6, 8.1, C.hazard);
     }
-    s.cyl(0, 0, 7.4, 9.4, 4, 10, C.concrete, 8);
-    s.cyl(0, 0, 8.5, 8.7, 8.4, 2, 'team', 8);
+    for (const side of [-1, 1]) s.box(0, side * 12.4, 12, 2.6, 2.6, 2.4, C.sand).box(side * 12.4, 0, 2.6, 12, 2.6, 2.4, C.sand);
+    s.taper(0, 0, 17, 17, 12.6, 12.6, 2.6, 11, C.concrete);
+    s.box(0, 0, 15.6, 15.6, 8, 2, 'team');
     s.cyl(0, 0, 9.4, 8, 13.4, 1.4, C.armorLight, 16);
     s.cyl(0, 0, 9, 9, 14.8, 0.4, C.hazard, 16);
     const pivot: Vec3 = [0, 15.2, 0];
@@ -523,6 +516,7 @@ function gunTurret(): ModelDef {
     for (const side of [-1, 1]) t.obox(2.4, 2.8, side * 6.4, 8, 3.8, 1.6, C.armor, 0, side * -0.3);
     t.box(-9.4, 0, 3.4, 8, 1, 3.8, C.armorDark);
     t.box(7, 0, 3.4, 5.4, 0.8, 4.4, C.gunmetal);
+    stencil(t, '4', 1.6, 0, 5.85, 1.8);
     t.cyl(-2.8, 2.2, 1.8, 2, 5.7, 1, C.armorDark, 8);
     t.box(-2.6, -2.4, 3.2, 2.6, 5.7, 1.3, C.glass);
     const barrel = new Shape();
@@ -591,7 +585,9 @@ function pillbox(): ModelDef {
     for (const [x, z] of [[14.6, 11.2], [14.6, -11.2], [-14.6, 11.2], [-14.6, -11.2], [0, 12.6], [0, -12.6]]) s.box(x, z, 4.6, 4, 2.6, 3.2, C.concrete);
     s.loft(slabOf(17.6, 14.2), 5.6, 2, 0.93, C.concrete);
     s.loft(slabOf(14.6, 11.4), 7.6, 0.7, 0.92, 'team');
-    s.cyl(0, 0, 6.8, 7.2, 8.2, 0.6, C.armorDark, 14);
+    // Upper tier: a second ring of concrete that carries the guns clear of the roof
+    s.loft(slabOf(10.4, 8.4), 8, 3.4, 0.86, C.concrete).loft(slabOf(8.6, 7), 11.4, 0.5, 0.95, C.armorDark);
+    for (const side of [-1, 1]) s.box(0, side * 8, 8, 0.8, 9.2, 1, C.black);
     // Roof furniture in the four corners: ammunition, a periscope, a vent and a radio mast
     crate(s, -11.4, -7.4, 8.2, 4, C.olive, 0.3);
     s.box(11.4, -7.6, 3.4, 3.4, 8.2, 2.6, C.armor).box(12.2, -7.6, 2.2, 2.2, 10.8, 1.2, C.glass);
@@ -599,16 +595,16 @@ function pillbox(): ModelDef {
     s.box(11.4, 7.4, 3, 2.4, 8.2, 1.6, C.armorDark).rod(11.4, 9.8, 7.4, 0.35, 5, C.steel, { pitch: Math.PI / 2, segments: 5 });
     for (const side of [-1, 1]) s.box(side * 7, 13.4, 4.4, 0.7, 6, 1.2, C.hazard);
     for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
-    const pivot: Vec3 = [0, 8.6, 0];
+    const pivot: Vec3 = [0, 11.9, 0];
     const t = new Shape().loft([[5.6, 2.4], [5.6, -2.4], [2, -5], [-3.8, -4.6], [-5.6, 0], [-3.8, 4.6], [2, 5]], 0, 2.4, 0.78, C.armor, -0.2);
     t.cyl(-1.2, 0, 1.8, 2, 2.4, 0.5, C.armorDark, 8);
-    t.scale(1.35);
+    t.scale(1.5);
     const barrel = new Shape();
     for (const z of [-1.3, 1.3]) barrel.rod(5, 1.3, z, 0.75, 6.4, C.gunmetal, { segments: 8 }).rod(10.6, 1.3, z, 1, 1.4, C.steel, { segments: 8 });
-    barrel.scale(1.35);
+    barrel.scale(1.5);
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.8 })],
-        muzzles: turretMuzzles(pivot, [[16.2, 1.76, -1.76], [16.2, 1.76, 1.76]]),
+        muzzles: turretMuzzles(pivot, [[18, 1.95, -1.95], [18, 1.95, 1.95]]),
     };
 }
 
@@ -637,14 +633,15 @@ function obelisk(): ModelDef {
     }
     s.cyl(0, mast, 2.2, 3.4, 12, 35, C.steelDark, 10);
     for (let i = 0; i < 6; i++) s.cyl(0, mast, 3.4 - i * 0.2, 4.4 - i * 0.25, 15 + i * 5.2, 1.6, C.white, 12);
-    // Emitter: one great red lens in an armoured collar, like a searchlight on a pylon
+    // Emitter: a stack of armoured discs with the charge burning between them
     s.box(0, mast, 11, 9.6, 45.4, 2, C.armorDark);
     s.cyl(0, mast, 6.6, 5.4, 47.4, 3.4, 'team', 12);
     s.cyl(0, mast, 6.9, 6.9, 50.4, 1, C.armorLight, 12);
-    s.dome(0, mast, 51.2, 5, C.energyRed, 1.15, 12);
+    s.cyl(0, mast, 4.4, 5.6, 51.4, 4.6, C.energyRed, 12);
+    s.cyl(0, mast, 2.8, 3.8, 56, 1.6, C.armorDark, 12);
     for (let i = 0; i < 4; i++) {
         const a = (i + 0.5) * Math.PI / 2;
-        limb(s, [Math.cos(a) * 6.3, 51, mast + Math.sin(a) * 6.3], [Math.cos(a) * 2.2, 57.6, mast + Math.sin(a) * 2.2], 0.9, 0.6, C.armorLight);
+        limb(s, [Math.cos(a) * 5.9, 50.8, mast + Math.sin(a) * 5.9], [Math.cos(a) * 5.7, 55, mast + Math.sin(a) * 5.7], 0.7, 0.7, C.armorDark);
     }
     return { parts: [part(s)], muzzles: [{ pos: [0, 56, mast], frame: 'body' }] };
 }

@@ -67,6 +67,14 @@ export class Shape {
         return this.push(geometry, paint);
     }
 
+    /** Paint on a level surface: just the top face of a box, for markings. */
+    mark(x: number, z: number, sx: number, sz: number, y: number, paint: Paint, yaw = 0): this {
+        const geometry = new THREE.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2);
+        if (yaw) geometry.rotateY(-yaw);
+        geometry.translate(x, y, z);
+        return this.push(geometry, paint);
+    }
+
     /**
      * Box whose top face is a different size from its bottom face (sloped armour, roofs, tents).
      * `topShiftX` slides the top face forward/backward for leaning shapes.

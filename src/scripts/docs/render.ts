@@ -49,7 +49,7 @@ function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
     scene.add(group);
     // Same light as in the game (see Scene3D)
     scene.add(new THREE.HemisphereLight(0xd6e4ff, 0x54523c, 0.82));
-    const fill = new THREE.DirectionalLight(0xb8ceff, 0.55);
+    const fill = new THREE.DirectionalLight(0xb8ceff, 0.85);
     fill.position.set(0.45, 0.6, 1);
     scene.add(fill);
     const sun = new THREE.DirectionalLight(0xfff0d8, 3.9);
