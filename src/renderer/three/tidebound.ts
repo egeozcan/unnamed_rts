@@ -46,7 +46,7 @@ function cap(s: Shape, paint: Paint = ivory): void {
 export const tideboundCrew: Record<string, InfantryStyle> = {
     /** Rifle crew: white coat, short carbine, a gold jib folded on the back. */
     skipper: {
-        build: 'mariner', sleeves: slate, head: keel, torso: 'team', legs: slate, stride: 1.4,
+        build: 'mariner', sleeves: slate, head: keel, torso: 'teamCloth', legs: slate, stride: 1.4,
         headgear: cap,
         gear: s => {
             // A folded kite: two gold wings standing off the shoulders, so one always faces the camera
@@ -55,7 +55,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
                 const edge: Point[] = [[-5, 4.6, side * 5], [-7.4, 11.4, side * 9.4], [-7, 18, side * 7.6]];
                 // Filled by the wind: the cloth bellies out between spine and yard
                 const belly = spine.map((p, i): Point => [(p[0] + edge[i][0]) / 2 - 2.2, (p[1] + edge[i][1]) / 2 + 0.3, (p[2] + edge[i][2]) / 2]);
-                s.ribbon(spine, belly, 'team').ribbon(belly, edge, 'team');
+                s.ribbon(spine, belly, 'teamCloth').ribbon(belly, edge, 'teamCloth');
                 for (const i of [0, 1, 2]) limb(s, spine[i], edge[i], 0.4, 0.3, ivory);
             }
             limb(s, [-2.4, 5, 0], [-4.4, 17.6, 0], 0.55, 0.4, ivory);
@@ -131,7 +131,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
                 for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 1.2, 1.2, brass);
                 s.sphere(...tine[3], 1.6, brass, [1, 1, 1], 6);
             }
-            s.obox(3, 5.4, 0, 0.5, 8.4, 2.4, 'team', 0.24);
+            s.obox(3, 5.4, 0, 0.5, 8.4, 2.4, 'teamCloth', 0.24);
             s.gem(5, 14.6, 7.8, 2.5, sea, [0.8, 1.6, 0.8]);
         },
         muzzle: [5.2, 14.6, 7.8],
@@ -149,13 +149,13 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             for (const side of [-1, 1]) {
                 const collar: Point[] = [[-1.6, 10.8, 0], [-2.2, 10.8, side * 2], [-0.6, 10.2, side * 3.8]];
                 const hem: Point[] = [[-5.4, 3.6, 0], [-8.8, 2.2, side * 3.4], [-4.6, 3.8, side * 5]];
-                s.ribbon(collar, hem, 'team');
+                s.ribbon(collar, hem, 'teamCloth');
             }
             // Couched lance with a pennon, and a pearl shield on the other arm
             limb(s, [-8.6, 6.8, 4.8], [12, 10.4, 4.8], 0.75, 0.75, keel);
             limb(s, [9.6, 10, 4.8], [12.4, 10.5, 4.8], 1.5, 1.2, brass);
             s.profile('xy', [[11.8, 9.2], [13, 12.6], [15.6, 13], [20, 11.8], [15.4, 9.8]], 4.2, 1.2, sea);
-            s.profile('xy', [[3.6, 8.6], [9.8, 9.8], [9, 6.4], [4.6, 4.6]], 4.6, 0.4, 'team');
+            s.profile('xy', [[3.6, 8.6], [9.8, 9.8], [9, 6.4], [4.6, 4.6]], 4.6, 0.4, 'teamCloth');
             s.rod(5, 8.4, -3.8, 4.6, 0.8, brass, { segments: 16, yaw: 0.3 }).rod(5.6, 8.4, -4, 4.1, 0.7, ivory, { segments: 16, yaw: 0.3 });
             s.sphere(6.2, 8.4, -4.2, 1.6, sea, [0.7, 1, 1], 8);
         },
@@ -238,7 +238,7 @@ function skipjack(): ModelDef {
         const luff: Point[] = [[2.6, 6.4, side * 5.8], [-3.6, 11, side * 7.6], [-11.4, 14, side * 10.4]];
         const belly: Point[] = [[-1.6, 6.8, side * 6], [-7, 10, side * 8.6], [-11.8, 13.2, side * 10.4]];
         const leech: Point[] = [[-8.4, 6.2, side * 5], [-11.4, 8.8, side * 7], [-12.2, 12.4, side * 10.2]];
-        s.ribbon(luff, belly, silk).ribbon(belly, leech, 'team');
+        s.ribbon(luff, belly, silk).ribbon(belly, leech, 'teamCloth');
         for (let i = 0; i < 2; i++) limb(s, luff[i], luff[i + 1], 0.8, 0.6, ivory);
         for (let i = 0; i < 2; i++) limb(s, belly[i], belly[i + 1], 0.4, 0.4, brass);
         limb(s, luff[1], leech[1], 0.4, 0.4, ivory);

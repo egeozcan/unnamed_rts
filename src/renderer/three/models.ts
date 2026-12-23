@@ -92,6 +92,8 @@ export interface InfantryStyle {
     head?: Paint;
     legs?: Paint;
     sleeves?: Paint;
+    /** Down on one knee behind a long weapon. */
+    kneels?: boolean;
     /** Trooper's upper arms, in the owner's colour unless they are bare. */
     upperArms?: Paint;
     /** Trooper's shoulders: square plates, small round caps, one big plate on the left, or nothing. */
@@ -108,6 +110,8 @@ export interface InfantryStyle {
 
 /** Legs are this much longer than the frame the gear is authored in. */
 const LEG_LIFT = 1.6;
+/** How far a kneeling figure's hips come down. */
+const KNEEL = 2.9;
 /** Heads are drawn on a big skull and then shrunk toward the neck: easier to detail, and less of a toy. */
 const HEAD_SCALE = 0.84;
 
@@ -116,11 +120,20 @@ function infantry(style: InfantryStyle): ModelDef {
     // Tidebound crews are taller and narrower, standing upright in a bell of a coat; troopers are squat and plant their feet
     const { size = trooper ? 1 : 1.05, girth = trooper ? 1.06 : 0.92, stride = trooper ? 2 : 1, hem = 0.3 } = style;
     const legs = style.legs ?? C.pants;
-    const torso = style.torso ?? 'team';
+    const torso = style.torso ?? 'teamCloth';
     const s = new Shape();
     for (const side of [-1, 1]) {
         // Stagger the feet under a forward-leaning trunk. Keep the centre of the stance on the pick point.
         const foot = 0.3 - side * stride, z = side * (1.6 + girth * 0.4), knee: Vec3 = [foot + 0.9, 4.1, z];
+        if (style.kneels) {
+            // Right knee on the ground with the shin out behind, left foot planted in front
+            const hip: Vec3 = [0, 7.4 - KNEEL, side * 1.4 * girth], bent: Vec3 = side > 0 ? [0.6, 1.1, z + 0.4] : [3.8, 4.4, z - 0.4], end: Vec3 = side > 0 ? [-4, 1, z + 0.4] : [3.4, 1, z - 0.4];
+            limb(s, hip, bent, 1.65, 1.25, legs);
+            limb(s, bent, end, 1.25, 0.95, legs);
+            s.taper(end[0] + (side > 0 ? -0.6 : 0.6), end[2], side > 0 ? 2 : 3.7, 2.2, 1.6, 1.7, 0, side > 0 ? 2.4 : 1.6, C.armorDark, -0.3);
+            s.obox(bent[0] + 0.8, bent[1] + 0.2, bent[2], 0.9, 2.2, 2, C.armor, -0.4);
+            continue;
+        }
         if (trooper || hem > 1.5) limb(s, [0, 7.4, side * 1.4 * girth], knee, 1.65, 1.2, legs);
         limb(s, knee, [foot - 0.2, 1, z], 1.25, 0.95, legs);
         s.taper(foot + 0.5, z, 3.7, trooper ? 2.2 : 1.9, 2.2, 1.7, 0, 1.6, trooper ? C.armorDark : legs, -0.5);
@@ -142,8 +155,8 @@ function infantry(style: InfantryStyle): ModelDef {
         for (const side of [-1, 1]) chest.obox(1.2, 4.6, side * 2.1, 2.6, 3.6, 2, C.shell, 0.3, side * 0.7); // tassets
         chest.loft([[1.8, 1.1], [1.8, -1.1], [0.4, -2.1], [-1.7, -1.4], [-1.7, 1.4], [0.4, 2.1]], 6, 4.8, 1.3, torso, 0.5);
         chest.loft([[2.7, 0.8], [2.7, -0.8], [1.3, -2.1], [0.1, -2.1], [0.1, 2.1], [1.3, 2.1]], 6.6, 3.2, 1.22, C.shell, 0.4); // breastplate
-        chest.cyl(-0.2, 0, 2.4, 2.6, 5.7, 1.1, 'team', 10);
-        chest.cyl(0.5, 0, 1.7, 3.6, 9.4, 1.6, 'team', 10);
+        chest.cyl(-0.2, 0, 2.4, 2.6, 5.7, 1.1, 'teamCloth', 10);
+        chest.cyl(0.5, 0, 1.7, 3.6, 9.4, 1.6, 'teamCloth', 10);
         chest.cyl(0.5, 0, 3.65, 3.75, 9, 0.5, C.goldLight, 10);
     }
     const trunk = new Shape().absorb(chest.scale(girth, 1, girth));
@@ -152,7 +165,7 @@ function infantry(style: InfantryStyle): ModelDef {
         const grip = style.grips?.[side < 0 ? 0 : 1] ?? (side < 0 ? [4.6, 8.7, 1] : [2, 8.6, 1.6]);
         const shoulder: Vec3 = [0.5, 9.9, side * 3.2 * girth];
         const elbow: Vec3 = [(shoulder[0] + grip[0]) / 2 - 0.9, (shoulder[1] + grip[1]) / 2 - 1.3, (shoulder[2] + grip[2]) / 2 + side * 1.5];
-        limb(trunk, shoulder, elbow, 1.35, 1.1, trooper ? style.upperArms ?? 'team' : style.sleeves ?? C.pants);
+        limb(trunk, shoulder, elbow, 1.35, 1.1, trooper ? style.upperArms ?? 'teamCloth' : style.sleeves ?? C.pants);
         limb(trunk, elbow, grip, 1.15, 0.85, style.sleeves ?? C.pants);
         // A cuff, a gauntlet closed around the grip, and its thumb
         const reach = Math.hypot(grip[0] - elbow[0], grip[1] - elbow[1], grip[2] - elbow[2]);
@@ -188,14 +201,14 @@ function infantry(style: InfantryStyle): ModelDef {
     trunk.absorb(head.move(-1, -10.2, 0).scale(HEAD_SCALE).move(1, 10.6, 0));
     style.gear(trunk);
 
-    const scale = INFANTRY_SCALE * size;
-    const parts = [part(s.absorb(trunk.move(0, LEG_LIFT, 0)).scale(scale))];
+    const scale = INFANTRY_SCALE * size, lift = style.kneels ? LEG_LIFT - KNEEL : LEG_LIFT;
+    const parts = [part(s.absorb(trunk.move(0, lift, 0)).scale(scale))];
     if (style.ammo) {
         const a = new Shape();
         style.ammo(a);
-        parts.push(part(a.move(0, LEG_LIFT, 0).scale(scale), 'body', 'lit', undefined, undefined, { ammoSlot: 0 }));
+        parts.push(part(a.move(0, lift, 0).scale(scale), 'body', 'lit', undefined, undefined, { ammoSlot: 0 }));
     }
-    const muzzle = style.muzzle && [style.muzzle[0], style.muzzle[1] + LEG_LIFT, style.muzzle[2]].map(v => v * scale) as Vec3;
+    const muzzle = style.muzzle && [style.muzzle[0], style.muzzle[1] + lift, style.muzzle[2]].map(v => v * scale) as Vec3;
     return {
         parts,
         muzzles: muzzle ? [{ pos: muzzle, frame: 'body', ammoSlot: style.ammo ? 0 : undefined }] : undefined,

@@ -246,6 +246,24 @@ export function makeHoverTexture(): THREE.Texture {
     return texture;
 }
 
+/** The blur of a turning rotor: a pale disc, streaked where the blades pass and brightest along their tips. */
+export function makeRotorTexture(): THREE.Texture {
+    const size = 128;
+    const data = new Uint8Array(size * size * 4).fill(255);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1, r = Math.hypot(dx, dy);
+            const streak = 0.5 + 0.5 * Math.cos(Math.atan2(dy, dx) * 4 + 0.6);
+            const tips = step(0.8, 0.9, r) * (1 - step(0.93, 0.99, r));
+            data[(y * size + x) * 4 + 3] = 255 * Math.min(1, (1 - step(0.93, 0.99, r)) * (0.2 + streak ** 3 * 0.3) + tips * 0.55);
+        }
+    }
+    const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    texture.magFilter = texture.minFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
+}
+
 /** At most this many clumps of scatter, however large the map. */
 const MAX_CLUMPS = 6000;
 
@@ -260,7 +278,7 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
             const stony = valueNoise(x / 170 + 5, z / 170 + 9) > 0.56;
             // Thickets of darker scrub where the grass is lushest
             if (valueNoise(x / 210 + 31, z / 210 + 3) > 0.6 && pick(60) > 0.35) {
-                for (let i = 0; i < 4; i++) scrub.push([x + pick(61 + i) * 13, z + pick(66 + i) * 13, pick(70 + i) * 6.3, 1.1 + pick(75 + i) * 0.8, pick(80 + i)]);
+                for (let i = 0; i < 2; i++) scrub.push([x + pick(61 + i) * 15, z + pick(66 + i) * 15, pick(70 + i) * 6.3, 0.75 + pick(75 + i) * 0.7, pick(80 + i)]);
             }
             // Mid-sized landmarks, a few to a screen, and all of them flat enough to drive over
             if (!stony && pick(90) > 0.9) for (let i = 0; i < 3; i++) shrubs.push([x + pick(91 + i) * 15, z + pick(94 + i) * 15, pick(97 + i) * 6.3, 0.8 + pick(100 + i) * 0.7, pick(103 + i)]);
@@ -286,10 +304,10 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
     return [
         decals(40, 18, makeRutTexture(), ruts),
         decals(44, 44, makeCraterTexture(), craters),
-        strew(shrubGeometry(), shrubs, [0x55622f, 0x7f8644]),
-        strew(new THREE.IcosahedronGeometry(5, 0).scale(1.25, 0.34, 0.95), slabs, [0x655e54, 0x90867a]),
+        strew(lumps(13, 5.6, 2, 1), shrubs, [0x4b5a2c, 0x748043]),
+        strew(lumps(3, 3.6, 3.4, 40, 0.42), slabs, [0x655e54, 0x90867a]),
         strew(tuftGeometry(), tufts, [0x5f6b34, 0x8f8f4c]),
-        strew(tuftGeometry().scale(1.35, 0.6, 1.35), scrub, [0x465428, 0x66743a]),
+        strew(lumps(5, 2.9, 1.5, 20), scrub, [0x485728, 0x667539]),
         strew(new THREE.IcosahedronGeometry(1.5, 0).scale(1.2, 0.62, 0.9), stones, [0x6f685c, 0x9c9180]),
     ];
 }
@@ -360,21 +378,19 @@ function makeCraterTexture(): THREE.Texture {
     });
 }
 
-/** A low, round-leaved bush: three whorls of small leaves, the inner ones steeper. */
-function shrubGeometry(): THREE.BufferGeometry {
-    const positions: number[] = [], normals: number[] = [];
-    for (let i = 0; i < 66; i++) {
-        const whorl = i % 3, angle = i * 2.4, reach = 5 - whorl * 1.35 + hash2(i, 3), height = 0.1 + whorl * 0.35;
-        const dx = Math.cos(angle), dz = Math.sin(angle), at = reach * 0.72, half = 0.68;
-        const root = [dx * reach * 0.42, 0.2 + whorl * 0.25, dz * reach * 0.42], tip = [dx * reach, height * 0.5, dz * reach];
-        const left = [dx * at - dz * half, height + 0.4, dz * at + dx * half], right = [dx * at + dz * half, height + 0.4, dz * at - dx * half];
-        positions.push(...root, ...left, ...tip, ...root, ...tip, ...right);
-        // Each leaf is folded along its midrib: one half faces the sun, the other does not
-        for (const side of [-1, 1]) for (let v = 0; v < 3; v++) normals.push(dz * side * 0.55 + dx * 0.25, 0.8, -dx * side * 0.55 + dz * 0.25);
+/** A cluster of low faceted mounds: a bush seen from above, or, flatter, an outcrop. */
+function lumps(count: number, spread: number, size: number, seed: number, flatness = 0.62): THREE.BufferGeometry {
+    const positions: number[] = [];
+    for (let i = 0; i < count; i++) {
+        const angle = i * 2.4 + seed, reach = i === 0 ? 0 : spread * Math.sqrt(i / count) * (0.8 + hash2(i, seed) * 0.3), r = size * (i === 0 ? 1.15 : 0.62 + hash2(seed, i) * 0.4);
+        const mound = new THREE.IcosahedronGeometry(r, 0).rotateY(i * 1.3).rotateX(hash2(i, seed + 5) * 0.8);
+        const p = mound.getAttribute('position');
+        for (let v = 0; v < p.count; v++) positions.push(p.getX(v) + Math.cos(angle) * reach, p.getY(v) * flatness + r * 0.1, p.getZ(v) + Math.sin(angle) * reach);
+        mound.dispose();
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.computeVertexNormals();
     return geometry;
 }
 

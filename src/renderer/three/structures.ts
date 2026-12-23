@@ -353,7 +353,9 @@ function techCenter(w: number, h: number): ModelDef {
 function airforceCommand(w: number, h: number): ModelDef {
     const s = new Shape();
     const deck = AIRBASE_PAD_HEIGHT;
-    s.taper(0, 0, w - 1, h - 1, w - 3, h - 3, 0, deck, C.tarmac);
+    s.taper(0, 0, w - 1, h - 1, w - 3, h - 3, 0, deck, C.concrete);
+    // Two aprons of darker blacktop on a pale concrete field, edged in paint
+    for (const z of [-21, 10]) s.box(-3, z, 82, 25, deck, 0.1, C.tarmac).mark(-3, z - 12, 82, 0.8, deck + 0.14, C.hazard).mark(-3, z + 12, 82, 0.8, deck + 0.14, C.hazard);
     s.box(0, h / 2 - 2.2, w - 4, 2.4, deck, 1.2, C.slab);
     s.box(-(w / 2 - 2.6), 4, 2.6, 60, deck, 1.2, C.slab);
     for (const slot of AIRBASE_SLOT_OFFSETS) {
@@ -633,17 +635,22 @@ function obelisk(): ModelDef {
     rollerDoor(s, 0, z + 11.4, 2.6, 6, 4.6);
     // The spire: a square needle of dark plate between four corner beams, split by burning slots
     const half = (y: number): number => 7.6 - 3.6 * (y - 10) / 36;
-    s.taper(0, mast, 13, 13, 6.4, 6.4, 10, 36, C.gunmetal);
+    s.taper(0, mast, 13, 13, 6.4, 6.4, 10, 36, C.armorDark);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         for (const [a, b, paint] of [[10, 22, 'team'], [22.6, 34, C.armorLight], [34.6, 46, 'team']] as const) {
             limb(s, [sx * half(a), a, mast + sz * half(a)], [sx * half(b), b, mast + sz * half(b)], 2.1 - a * 0.02, 2.1 - b * 0.02, paint);
         }
     }
-    for (const y of [22, 34]) s.box(0, mast, half(y) * 2 + 3, half(y) * 2 + 3, y - 0.8, 1.6, C.armorDark);
+    for (const y of [22, 34]) s.box(0, mast, half(y) * 2 + 4, half(y) * 2 + 4, y - 0.8, 1.8, C.hazard);
     for (const [a, b] of [[12, 20], [24, 32], [36, 44]]) {
         const at = (y: number): number => 6.7 - 3.4 * (y - 10) / 36, length = Math.hypot(b - a, at(a) - at(b)), lean = Math.atan2(at(a) - at(b), b - a);
         s.rod(0, a, mast + at(a) - 0.4, 1.7, length, C.energyRed, { pitch: Math.PI / 2 - lean, yaw: -Math.PI / 2, segments: 4, endRadius: 1.3 });
         for (const side of [-1, 1]) s.rod(side * (at(a) - 0.4), a, mast, 1.7, length, C.energyRed, { pitch: Math.PI / 2 - lean, yaw: side > 0 ? Math.PI : 0, segments: 4, endRadius: 1.3 });
+    }
+    // Cables from the plinth, and a stack of insulators on either shoulder
+    for (const side of [-1, 1]) {
+        limb(s, [side * 13, 7, z], [side * 6.4, 24, mast], 0.8, 0.8, C.black);
+        for (const y of [8.6, 10.6, 12.6]) s.cyl(side * 11.4, z - 6, 1.9, 2.2, y - 1, 1.3, C.white, 8);
     }
     // Head: a hooded projector jutting out over the ground it guards
     s.box(0, mast, 12, 11, 45.4, 2.4, C.armorDark);

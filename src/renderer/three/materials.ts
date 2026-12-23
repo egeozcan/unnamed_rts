@@ -23,6 +23,8 @@ interface FinishSettings {
     readonly tile: number;
     /** How strongly the detail texture tints the surface (0..1). */
     readonly tint: number;
+    /** How much of the detail texture shows on bare metal: cast brass has no seams, steel plate has. */
+    readonly plating: number;
     /** How strongly the detail texture's relief catches the light. */
     readonly relief: number;
     /** Bare, lightened edges (0..1). */
@@ -40,14 +42,14 @@ interface FinishSettings {
 }
 
 const FINISHES: Record<Finish, FinishSettings> = {
-    vanguard: { tile: 30, tint: 0.9, relief: 0.8, wear: 0.75, paintRoughness: 0.56, grounding: 8, grime: 0.6, bevel: 0.34, saturation: 0.94 },
-    tidebound: { tile: 26, tint: 0.6, relief: 0.7, wear: 0.3, paintRoughness: 0.24, grounding: 6, grime: 0.12, bevel: 0.5, saturation: 1 },
-    structure: { tile: 44, tint: 0.9, relief: 0.75, wear: 0.5, paintRoughness: 0.62, grounding: 14, grime: 0.55, bevel: 0.55, saturation: 0.94 },
-    neutral: { tile: 30, tint: 0.9, relief: 1, wear: 0.4, paintRoughness: 0.8, grounding: 5, grime: 0.3, bevel: 0.4, saturation: 1 },
+    vanguard: { plating: 0.4, tile: 30, tint: 0.9, relief: 0.8, wear: 0.75, paintRoughness: 0.56, grounding: 8, grime: 0.6, bevel: 0.34, saturation: 0.94 },
+    tidebound: { plating: 0.08, tile: 26, tint: 0.6, relief: 0.7, wear: 0.3, paintRoughness: 0.24, grounding: 6, grime: 0.12, bevel: 0.5, saturation: 1 },
+    structure: { plating: 0.25, tile: 44, tint: 0.9, relief: 0.75, wear: 0.5, paintRoughness: 0.62, grounding: 14, grime: 0.55, bevel: 0.55, saturation: 0.94 },
+    neutral: { plating: 0.4, tile: 30, tint: 0.9, relief: 1, wear: 0.4, paintRoughness: 0.8, grounding: 5, grime: 0.3, bevel: 0.4, saturation: 1 },
 };
 
 /** Direction the sun shines from. Over the viewer's left shoulder, so the faces the camera sees are lit. */
-export const SUN_DIRECTION = new THREE.Vector3(-0.62, 0.85, 0.26).normalize();
+export const SUN_DIRECTION = new THREE.Vector3(-0.68, 0.78, 0.28).normalize();
 
 const VERTEX_PARS = /* glsl */ `
 #include <color_pars_vertex>
@@ -127,6 +129,7 @@ const FRAGMENT_PARS = /* glsl */ `
 uniform sampler2D uDetail;
 uniform float uTile;
 uniform float uTint;
+uniform float uPlating;
 uniform float uRelief;
 uniform float uWear;
 uniform float uPaintRoughness;
@@ -209,7 +212,7 @@ if ( facing.y * 1.02 >= max( facing.x, facing.z ) ) { detailUv = vSurf.xz; detai
 else if ( facing.x > facing.z * 1.02 ) { detailUv = vSurf.zy; detailX = surfX.zy; detailY = surfY.zy; }
 else { detailUv = vSurf.xy; detailX = surfX.xy; detailY = surfY.xy; }
 vec4 detail = textureGrad( uDetail, detailUv / uTile, detailX / uTile, detailY / uTile );
-float detailAmount = isWater || isGlass || isCrystal || isLamp ? 0.0 : isCloth ? 0.45 : isRubber ? 0.5 : isMetal ? 0.4 : isPlate ? 0.3 : isEnamel ? 0.4 : 1.0;
+float detailAmount = isWater || isGlass || isCrystal || isLamp ? 0.0 : isCloth ? 0.0 : isRubber ? 0.5 : isMetal ? uPlating : isPlate ? 0.3 : isEnamel ? 0.4 : 1.0;
 diffuseColor.rgb *= mix( 1.0, detail.b * 2.0, detailAmount * uTint );
 
 if ( isPlate ) diffuseColor.rgb *= 0.8 + 0.42 * detail.a;
@@ -219,6 +222,9 @@ if ( isCloth ) {
     // Weave, as long as it is coarse enough to see
     vec2 threads = detailUv * 4.0;
     float visible = 1.0 - smoothstep( 0.25, 0.6, max( length( detailX ), length( detailY ) ) * 4.0 );
+    // Soft folds, wider than the weave
+    float folds = sin( vSurf.x * 0.9 + vSurf.z * 1.3 + 1.6 * sin( vSurf.y * 0.55 + vSurf.z * 0.4 ) );
+    diffuseColor.rgb *= 1.0 + 0.13 * folds;
     diffuseColor.rgb *= 1.0 - 0.2 * visible * step( 0.5, fract( 0.5 * ( floor( threads.x ) + floor( threads.y ) ) ) );
 }
 
@@ -396,6 +402,7 @@ export function makeSurfaceMaterial(finish: Finish, teamInstanced: boolean, occl
             uFrames: { value: occlusion.frames },
             uTile: { value: settings.tile },
             uTint: { value: settings.tint },
+            uPlating: { value: settings.plating },
             uRelief: { value: settings.relief },
             uWear: { value: settings.wear },
             uPaintRoughness: { value: settings.paintRoughness },

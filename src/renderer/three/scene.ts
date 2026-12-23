@@ -10,7 +10,7 @@ import { fxRandom } from '../fx-random.js';
 import { OcclusionAtlas } from './occlusion.js';
 import { type Finish, makeGlowMaterial, makeSurfaceMaterial, SUN_DIRECTION, TEAM_ATTRIBUTE } from './materials.js';
 import { valueNoise } from './noise.js';
-import { GROUND_TILE, type GroundTextures, makeContactTexture, makeFoundationTexture, makeGroundMaterial, makeGroundTextures, makeHoverTexture, makeScatter } from './terrain.js';
+import { GROUND_TILE, type GroundTextures, makeContactTexture, makeFoundationTexture, makeGroundMaterial, makeGroundTextures, makeHoverTexture, makeRotorTexture, makeScatter } from './terrain.js';
 import { finishOf, liveryOf } from './liveries.js';
 import { AIR_ALTITUDE, AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS, getAltitude, getModelHeight } from './projection.js';
 import { applyViewCamera, CAMERA_DISTANCE } from './camera.js';
@@ -447,6 +447,14 @@ export class Scene3D {
     private foundations: InstanceBucket | null = null;
     private contacts: InstanceBucket | null = null;
     private hoverGlow: InstanceBucket | null = null;
+    /** The blur of a turning rotor, and the light Tidebound jets leave behind them. */
+    private readonly rotorTexture = makeRotorTexture();
+    private readonly rotorMaterial = new THREE.MeshBasicMaterial({ map: this.rotorTexture, color: 0xe4ecef, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
+    private readonly jetMaterial = new THREE.MeshBasicMaterial({
+        map: this.contactTexture, color: 0x4fe8d8, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    private rotors: InstanceBucket | null = null;
+    private jetGlow: InstanceBucket | null = null;
     /** Faction of each player, refreshed every frame: shared structures wear their owner's livery. */
     private readonly factions = new Map<number, FactionId>();
 
@@ -530,7 +538,9 @@ export class Scene3D {
         this.contacts = new InstanceBucket(this.scene, patch, this.contactMaterial, false);
         this.hoverGlow = new InstanceBucket(this.scene, patch, this.hoverMaterial, false);
         this.foundations = new InstanceBucket(this.scene, patch, this.foundationMaterial, false);
-        this.allBuckets.push(this.foundations, this.contacts, this.hoverGlow);
+        this.rotors = new InstanceBucket(this.scene, patch, this.rotorMaterial, false);
+        this.jetGlow = new InstanceBucket(this.scene, patch, this.jetMaterial, false);
+        this.allBuckets.push(this.foundations, this.contacts, this.hoverGlow, this.rotors, this.jetGlow);
     }
 
     setSize(width: number, height: number): void {
@@ -661,13 +671,14 @@ export class Scene3D {
         for (const texture of this.effectTextures) texture.dispose();
         for (const bucket of this.allBuckets) bucket.dispose();
         for (const geometry of this.geometries) geometry.dispose();
-        for (const material of [this.litMaterial, this.glowMaterial, this.contactMaterial, this.hoverMaterial, this.foundationMaterial, ...this.surfaceMaterials.values()]) material.dispose();
+        for (const material of [this.litMaterial, this.glowMaterial, this.contactMaterial, this.hoverMaterial, this.foundationMaterial, this.rotorMaterial, this.jetMaterial, ...this.surfaceMaterials.values()]) material.dispose();
         this.occlusion.dispose();
         this.modelGlowMaterial?.dispose();
         this.contactTexture.dispose();
         this.clearScatter();
         this.foundationTexture.dispose();
         this.hoverTexture.dispose();
+        this.rotorTexture.dispose();
         this.groundTextures?.turf.dispose();
         this.groundTextures?.earth.dispose();
         this.fogTexture?.dispose();
@@ -1025,6 +1036,7 @@ export class Scene3D {
         const def = this.pushModel(entity.key, entity.owner, this.mBody, yaw, aimYaw, tick + (this.hashId(entity.id) % 97), flash, flash, flash, anim);
 
         if (isUnit(entity) && altitude === 0) this.addContact(entity.key, entity.pos.x, entity.pos.y, yaw, entity.radius);
+        else if (isUnit(entity)) this.addAirGlow(entity.key);
 
         if (isBuilding(entity)) {
             this.vPos.set(entity.pos.x, 0.2, entity.pos.y);
@@ -1057,6 +1069,17 @@ export class Scene3D {
         this.vPos.y = 0.35;
         this.vScale.set(length + 15, 1, width + 15);
         this.hoverGlow!.push(this.mLocal.compose(this.vPos, this.qRot, this.vScale));
+    }
+
+    /** What an aircraft stirs up around itself, moving with the pose left in mBody. */
+    private addAirGlow(key: string): void {
+        const add = (bucket: InstanceBucket, x: number, y: number, z: number, length: number, width: number) => {
+            this.vPos.set(x, y, z);
+            this.vScale.set(length, 1, width);
+            bucket.push(this.mLocal.compose(this.vPos, this.qRot.identity(), this.vScale).premultiply(this.mBody));
+        };
+        if (key === 'heli') add(this.rotors!, 1.6, 15.2, 0, 31, 31);
+        else if (key === 'petrel') for (const side of [-1, 1]) add(this.jetGlow!, -25, 4.2, side * 3.6, 34, 7);
     }
 
     private hullSize(key: string): readonly [number, number] {

@@ -21,7 +21,7 @@ export const C = {
     gold: surface(0xe8b02a, Surface.Crystal),
     goldDark: surface(0xb27a14, Surface.Crystal),
     goldLight: surface(0xffd75a, Surface.Crystal),
-    hazard: 0xf2b81d,
+    hazard: 0xefa41c,
     white: surface(0xe9e9e4, Surface.Enamel),
     red: surface(0xc8342a, Surface.Enamel),
     lamp: surface(0xfff0c4, Surface.Lamp),

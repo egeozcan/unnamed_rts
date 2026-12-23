@@ -4,9 +4,9 @@ import { Surface, surfaceOf } from './surfaces.js';
 
 /**
  * A colour slot on a model. Team slots are resolved per player when the geometry is realised, so one
- * model definition produces correctly coloured geometry for every owner.
+ * model definition produces correctly coloured geometry for every owner. 'teamCloth' is woven, the others painted.
  */
-export type Paint = number | 'team' | 'teamDark' | 'teamLight';
+export type Paint = number | 'team' | 'teamDark' | 'teamLight' | 'teamCloth';
 
 /** Per-vertex weight of the per-instance team colour in owner-independent geometry (Shape.realizeTeamless). */
 export const TEAM_MIX_ATTRIBUTE = 'teamMix';
@@ -309,7 +309,7 @@ export class Shape {
         const teamLight = team.clone().lerp(new THREE.Color(1, 1, 1), TEAM_LIGHT_WHITE);
         const scratch = new THREE.Color();
         return this.merge(paint => {
-            if (paint === 'team') return team;
+            if (paint === 'team' || paint === 'teamCloth') return team;
             if (paint === 'teamDark') return teamDark;
             if (paint === 'teamLight') return teamLight;
             return scratch.setHex(paint);
@@ -329,7 +329,7 @@ export class Shape {
         const scratch = new THREE.Color();
         return this.merge(
             paint => paint === 'teamLight' ? light : typeof paint === 'string' ? black : scratch.setHex(paint),
-            paint => paint === 'team' ? 1 : paint === 'teamDark' ? TEAM_DARK : paint === 'teamLight' ? 1 - TEAM_LIGHT_WHITE : 0,
+            paint => paint === 'team' || paint === 'teamCloth' ? 1 : paint === 'teamDark' ? TEAM_DARK : paint === 'teamLight' ? 1 - TEAM_LIGHT_WHITE : 0,
             livery
         );
     }
@@ -344,7 +344,7 @@ export class Shape {
             const paint = typeof original === 'number' ? livery?.get(original) ?? original : original;
             const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone();
             flat.deleteAttribute('uv');
-            const shaded = shadeFaces(flat.getAttribute('position'), crease, typeof paint === 'number' ? surfaceOf(paint) : 0);
+            const shaded = shadeFaces(flat.getAttribute('position'), crease, typeof paint === 'number' ? surfaceOf(paint) : paint === 'teamCloth' ? Surface.Cloth : Surface.Paint);
             const outer = withoutBuried(shaded, solids.filter((solid, i): solid is Solid => i !== index && solid !== null));
             const { positions, normals, surface } = this.tumbles ? outer : withoutUndersides(outer);
             flat.setAttribute('position', new THREE.BufferAttribute(positions, 3));

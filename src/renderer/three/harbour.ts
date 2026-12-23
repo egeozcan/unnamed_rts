@@ -18,6 +18,8 @@ function quay(s: Shape, w: number, h: number, radius: number, lamps = true): voi
     course(s, outline, 0, 1.4, 0, 0.8, slate);
     course(s, outline, 1.4, 0.6, 1, 1.2, brass);
     course(s, outline, 1.4, 0.8, 2.2, 2.4, stone);
+    // A border of pale setts let into the paving, lined with brass
+    for (const [step, inset, paint] of [[1, 7, brass], [2, 7.8, ivoryShade], [3, 10.6, brass], [4, 11.4, stone]] as const) s.loft(roundedRect(w - inset * 2, h - inset * 2, Math.max(4, radius - inset)), 2, 0.2 + step * 0.16, 1, paint);
     if (!lamps) return;
     const x = w / 2 - radius * 0.36, z = h / 2 - radius * 0.36;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) bollard(s, sx * x, sz * z, 2.2);
