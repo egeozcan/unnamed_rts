@@ -9,7 +9,7 @@ export const C = {
     gunmetal: surface(0x565c65, Surface.Metal),
     black: surface(0x16181b, Surface.Rubber),
     /** Vanguard field armour: the bare, unmarked plate every Vanguard machine and trooper shares. */
-    armor: surface(0x858b8e, Surface.Plate),
+    armor: surface(0x939a9d, Surface.Plate),
     armorDark: surface(0x515860, Surface.Plate),
     armorLight: surface(0xbcc1c2, Surface.Plate),
     concrete: surface(0xb2ae9e, Surface.Stone),
@@ -28,7 +28,7 @@ export const C = {
     skin: surface(0xd9ad85, Surface.Cloth),
     olive: surface(0x646b40, Surface.Cloth),
     camo: surface(0xa39a66, Surface.Cloth),
-    pants: surface(0x8b8772, Surface.Cloth),
+    pants: surface(0xb8ae8c, Surface.Cloth),
     webbing: surface(0x8d8160, Surface.Cloth),
     sand: surface(0xbca678, Surface.Cloth),
     dirt: surface(0x745f42, Surface.Stone),

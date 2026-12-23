@@ -33,7 +33,7 @@ export interface GroundTextures {
 export function makeGroundTextures(): GroundTextures {
     const turf = paint(TURF_SIZE, (u, v, out) => {
         const tone = fractalNoise(u, v, 22, 4);
-        out.color = tone < 0.5 ? mix(GRASS_DARK, GRASS, step(0.25, 0.5, tone)) : mix(GRASS, GRASS_DRY, step(0.5, 0.85, tone));
+        out.color = mix(mix(GRASS_DARK, GRASS, 0.45 + 0.55 * step(0.2, 0.55, tone)), GRASS_DRY, 0.4 * step(0.55, 0.85, tone));
         out.height = fractalNoise(u, v, 64, 2) * 1.5 + tone * 1.4;
         out.alpha = fractalNoise(u, v, 4, 6);
     });
@@ -44,8 +44,8 @@ export function makeGroundTextures(): GroundTextures {
         out.alpha = tone;
     });
     const random = randomizer(20);
-    for (let n = 0; n < 34000; n++) blade(turf, TURF_SIZE, random);
-    for (let n = 0; n < 620; n++) pebble(earth, EARTH_SIZE, random);
+    for (let n = 0; n < 52000; n++) blade(turf, TURF_SIZE, random);
+    for (let n = 0; n < 1500; n++) pebble(earth, EARTH_SIZE, random);
     return { turf: toTexture(turf, TURF_SIZE), earth: toTexture(earth, EARTH_SIZE) };
 }
 
@@ -101,7 +101,7 @@ function touch(data: Float32Array, size: number, x: number, y: number, amount: n
 /** One blade of grass, spread over neighbouring texels so that it has no pixel stairs. */
 function blade(data: Float32Array, size: number, random: () => number): void {
     const x0 = random() * size, y0 = random() * size;
-    const length = 4 + random() * 7, lean = (random() - 0.5) * 1.3, factor = random() < 0.5 ? 0.7 : 1.16 + random() * 0.24;
+    const length = 5 + random() * 8, lean = (random() - 0.5) * 1.3, factor = random() < 0.5 ? 0.62 : 1.18 + random() * 0.4;
     for (let t = 0; t < length; t++) {
         const x = x0 + lean * t, y = Math.floor(y0 + t), cell = Math.floor(x), fade = 0.75 * (1 - t / length * 0.7);
         touch(data, size, cell, y, (1 - (x - cell)) * fade, factor);

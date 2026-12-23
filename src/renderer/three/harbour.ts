@@ -434,35 +434,33 @@ function gunTurret(): ModelDef {
 /** Harpoon battery: four brass bolts fanned in an open pearl flower. */
 function samSite(): ModelDef {
     const s = new Shape();
-    for (let i = 0; i < 4; i++) {
-        const a = (i + 0.5) / 4 * Math.PI * 2;
+    for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
         const petal = (r: number, y: number, side: number): Vec3 => [Math.cos(a) * r - Math.sin(a) * side, y, Math.sin(a) * r + Math.cos(a) * side];
-        const rows: [number, number, number][] = [[6, 3, 5], [11, 2.6, 6.8], [15.6, 3, 5], [18.4, 4.4, 0.8]];
+        const rows: [number, number, number][] = [[7, 2.6, 4], [11.4, 2.4, 5.8], [15.2, 2.2, 4.8], [17.6, 2.2, 0.8]];
         s.ribbon(rows.map(([r, y, half]) => petal(r, y, -half)), rows.map(([r, y]) => petal(r, y - 0.8, 0)), ivory);
         s.ribbon(rows.map(([r, y]) => petal(r, y - 0.8, 0)), rows.map(([r, y, half]) => petal(r, y, half)), ivory);
-        s.ribbon(rows.map(([r, y, half]) => petal(r, y + 0.5, -half * 0.45)), rows.map(([r, y, half]) => petal(r, y + 0.5, half * 0.45)), 'team');
         const foot = petal(14, 0, 0);
         s.cyl(foot[0], foot[2], 2, 2.6, 0, 2.4, slate, 10);
     }
     s.cyl(0, 0, 8, 10, 0, 3.6, slate, 18);
-    s.cyl(0, 0, 8.4, 8.4, 3.2, 0.7, brass, 18);
+    s.cyl(0, 0, 9.4, 9.8, 3, 1, 'team', 18);
+    s.cyl(0, 0, 8.4, 8.4, 3.4, 0.7, brass, 18);
     const status = new Shape().cyl(0, 0, 7, 7, 3.9, 0.2, sea, 16);
     const pivot: Vec3 = [0, 4, 0];
     const t = new Shape();
-    t.cyl(0, 0, 5, 5.8, 0, 1.6, ivory, 16);
-    t.dome(0, 0, 1.6, 4.8, ivory, 0.75, 14);
-    const pitch = 0.75, cos = Math.cos(pitch), sin = Math.sin(pitch);
+    // Four fat harpoons fanned over a pearl cradle, all pointing at the sky
+    const pitch = 0.7, cos = Math.cos(pitch), sin = Math.sin(pitch);
     const missiles: Shape[] = [], tips: Vec3[] = [];
-    for (const [z, yaw] of [[-6.8, -0.12], [-3, -0.05], [3, 0.05], [6.8, 0.12]]) {
-        t.rod(-3.4, 3, z, 1.7, 9.4, 'team', { pitch, yaw, segments: 10 });
-        const mouth: Vec3 = [-3.4 + cos * 9.4, 3 + sin * 9.4, z + Math.sin(yaw) * cos * 9.4];
-        t.rod(mouth[0] - cos, mouth[1] - sin, mouth[2], 2.1, 1.4, brass, { pitch, yaw, segments: 10 });
-        t.rod(-3.4, 3, z, 2.1, 1.4, slate, { pitch, yaw, segments: 10 });
-        missiles.push(new Shape().rod(mouth[0], mouth[1], mouth[2], 1, 2, ivory, { pitch, yaw, segments: 6 })
-            .rod(mouth[0] + cos * 1.8, mouth[1] + sin * 1.8, mouth[2], 1.9, 3.8, ember, { pitch, yaw, segments: 6, endRadius: 0.1 }));
-        tips.push([mouth[0] + cos * 5, mouth[1] + sin * 5, mouth[2]]);
+    t.cyl(0, 0, 5, 6, 0, 2, ivory, 16);
+    t.sphere(-1, 3, 0, 1, 'team', [5.6, 4, 9.6], 12);
+    for (const [z, yaw] of [[-8.2, -0.16], [-2.8, -0.05], [2.8, 0.05], [8.2, 0.16]]) {
+        const on = (d: number): Vec3 => [-4 + cos * d * Math.cos(yaw), 4.6 + sin * d, z + cos * d * Math.sin(yaw)];
+        t.rod(...on(-1), 2.3, 3.4, slate, { pitch, yaw, segments: 10 }).rod(...on(2), 2.5, 1.2, brass, { pitch, yaw, segments: 10 });
+        missiles.push(new Shape().rod(...on(3), 1.9, 7.4, ivory, { pitch, yaw, segments: 10 })
+            .rod(...on(8), 2, 1, brass, { pitch, yaw, segments: 10 }).rod(...on(10.4), 2.3, 5, ember, { pitch, yaw, segments: 8, endRadius: 0.1 }));
+        tips.push(on(15.2));
     }
-    t.rod(0, 2, -7.6, 1, 15.2, brass, { yaw: Math.PI / 2, segments: 8 });
     return {
         parts: [
             part(s),

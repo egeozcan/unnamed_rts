@@ -3,6 +3,7 @@ import { RULES } from '../../data/schemas/index.js';
 import { PLAYER_COLORS } from '../../engine/types.js';
 import { finishOf } from '../../renderer/three/liveries.js';
 import { makeGlowMaterial, makeSurfaceMaterial, SUN_DIRECTION } from '../../renderer/three/materials.js';
+import { OcclusionAtlas } from '../../renderer/three/occlusion.js';
 import { getModelDef } from '../../renderer/three/models.js';
 import { CAMERA_TILT_RAD } from '../../renderer/three/projection.js';
 import { buildings } from '../../renderer/assets_data/buildings';
@@ -33,10 +34,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
     const scene = new THREE.Scene();
     const group = new THREE.Group();
-    const lit = makeSurfaceMaterial(finishOf(key, undefined), false), glow = makeGlowMaterial(false);
-    for (const p of getModelDef(key).parts) {
+    const def = getModelDef(key), geometries = def.parts.map(p => p.shape.realize(TEAM)), occlusion = new OcclusionAtlas();
+    occlusion.apply(def, geometries);
+    const lit = makeSurfaceMaterial(finishOf(key, undefined), false, occlusion), glow = makeGlowMaterial(false);
+    for (const [i, p] of def.parts.entries()) {
         // Rotors and blinkers are drawn at rest; blinking lights are shown lit
-        const mesh = new THREE.Mesh(p.shape.realize(TEAM), p.material === 'glow' ? glow : lit);
+        const mesh = new THREE.Mesh(geometries[i], p.material === 'glow' ? glow : lit);
         mesh.castShadow = p.material === 'lit';
         mesh.receiveShadow = p.material === 'lit';
         if (p.pivot) mesh.position.set(...p.pivot);
@@ -45,11 +48,11 @@ function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
     group.rotation.y = YAW;
     scene.add(group);
     // Same light as in the game (see Scene3D)
-    scene.add(new THREE.HemisphereLight(0xd6e4ff, 0x5c5a42, 1));
-    const fill = new THREE.DirectionalLight(0xc4d6ff, 0.95);
+    scene.add(new THREE.HemisphereLight(0xd6e4ff, 0x5c5a42, 0.95));
+    const fill = new THREE.DirectionalLight(0xc4d6ff, 0.8);
     fill.position.set(0.45, 0.6, 1);
     scene.add(fill);
-    const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
+    const sun = new THREE.DirectionalLight(0xfff1dc, 3.4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -0.0008;

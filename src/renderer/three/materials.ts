@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { fractalNoise, hash2 } from './noise.js';
+import { OCCLUSION_LAYER, type OcclusionAtlas } from './occlusion.js';
 import { EDGE_RANGE, TEAM_MIX_ATTRIBUTE } from './shape.js';
 import { Surface } from './surfaces.js';
 
@@ -57,6 +58,9 @@ varying float vGroundY;
 flat varying float vLift;
 flat varying float vSurface;
 flat varying float vBurnt;
+flat varying float vLayer;
+flat varying vec4 vFrame;
+uniform highp sampler2D uFrames;
 #ifdef TEAM_INSTANCED
 attribute float ${TEAM_MIX_ATTRIBUTE};
 attribute vec3 ${TEAM_ATTRIBUTE};
@@ -66,14 +70,19 @@ attribute vec3 ${TEAM_ATTRIBUTE};
 /** Replaces three's color_vertex chunk: mixes in the team colour and unpacks the surface data. */
 const VERTEX_COLOR = /* glsl */ `
 vColor = vec4( color.rgb, 1.0 );
+vLayer = floor( color.a / ${OCCLUSION_LAYER}.0 );
+vFrame = texelFetch( uFrames, ivec2( int( vLayer ), 0 ), 0 );
+float packedSurface = color.a - vLayer * ${OCCLUSION_LAYER}.0;
+vSurface = floor( packedSurface / 8.0 );
 #ifdef TEAM_INSTANCED
 vColor.rgb += ${TEAM_MIX_ATTRIBUTE} * ${TEAM_ATTRIBUTE};
-// Trim and lights in the owner's own hue would vanish into the paint: turn those white. Ore stays gold
-if ( ${TEAM_MIX_ATTRIBUTE} == 0.0 && floor( color.a / 8.0 ) != ${Surface.Crystal}.0 ) {
+// Trim and lights in the owner's own hue would vanish into the paint. Warm ones turn white, cold ones the
+// orange of a ship's lamp. Ore stays gold, and water stays water
+if ( ${TEAM_MIX_ATTRIBUTE} == 0.0 && vSurface != ${Surface.Crystal}.0 && vSurface != ${Surface.Water}.0 ) {
     float vivid = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
     float alike = dot( normalize( color.rgb + 0.001 ), normalize( ${TEAM_ATTRIBUTE} + 0.001 ) );
     float clash = smoothstep( 0.955, 0.985, alike ) * smoothstep( 0.25, 0.45, vivid );
-    vColor.rgb = mix( vColor.rgb, vec3( 0.86, 0.85, 0.8 ), clash );
+    vColor.rgb = mix( vColor.rgb, color.b > color.r ? vec3( 1.0, 0.3, 0.04 ) : vec3( 0.86, 0.85, 0.8 ), clash );
 }
 #endif
 vBurnt = 0.0;
@@ -81,9 +90,8 @@ vBurnt = 0.0;
 vColor.rgb *= instanceColor.rgb;
 vBurnt = 1.0 - smoothstep( 0.2, 0.5, instanceColor.r );
 #endif
-vSurface = floor( color.a / 8.0 );
-float hardEdges = floor( color.a - vSurface * 8.0 );
-float altitude = fract( color.a ) * ${EDGE_RANGE.toFixed(1)};
+float hardEdges = floor( packedSurface - vSurface * 8.0 );
+float altitude = fract( packedSurface ) * ${EDGE_RANGE.toFixed(1)};
 int corner = gl_VertexID % 3;
 // Distance to each edge of the triangle; soft edges are pushed out of reach
 vEdge = vec3(
@@ -126,6 +134,22 @@ varying float vGroundY;
 flat varying float vLift;
 flat varying float vSurface;
 flat varying float vBurnt;
+flat varying float vLayer;
+flat varying vec4 vFrame;
+uniform highp sampler2DArray uHeights;
+
+/** How much of the sky reaches this point (occlusion.ts): 1 in the open, down to about a half in a corner. */
+float openness( vec3 p, vec3 n ) {
+    if ( vLayer < 0.5 ) return 1.0;
+    vec2 uv = ( p.xz - vFrame.xy ) * vFrame.z + 0.5;
+    vec2 here = texture( uHeights, vec3( uv, vLayer ) ).rg;
+    // Walls: how high above whatever they rise from
+    vec2 away = texture( uHeights, vec3( uv + n.xz * 1.3 * vFrame.z, vLayer ) ).rg;
+    float wall = mix( 0.5, 1.0, smoothstep( -1.0, 6.0, p.y - away.r * vFrame.w ) );
+    // Decks: the baked sky, or deep shade where something else is overhead
+    float deck = mix( pow( here.g, 1.6 ), 0.42, smoothstep( 0.9, 3.0, here.r * vFrame.w - p.y ) );
+    return mix( wall, deck, smoothstep( 0.35, 0.8, n.y ) );
+}
 
 /** Tilts a normal by the screen-space gradient of a height field on the surface. */
 vec3 tiltNormal( vec3 p, vec3 n, vec2 slope ) {
@@ -144,7 +168,7 @@ vec3 skyLight( vec3 dir, float blur ) {
     float edge = 0.08 + blur * 0.6;
     vec3 light = mix( ground, sky, smoothstep( -edge, edge, up ) );
     float cloud = sin( dir.x * 7.0 + dir.z * 3.0 ) * sin( dir.z * 6.0 - dir.x * 2.0 );
-    return light * ( 1.0 + 0.22 * cloud * ( 1.0 - blur ) );
+    return light * ( 1.0 + 0.45 * cloud * ( 1.0 - blur ) );
 }
 `;
 
@@ -197,10 +221,10 @@ diffuseColor.rgb *= isLamp ? 1.0 : mix( 0.8, 1.14, smoothstep( 0.0, uGrounding *
 
 if ( isWater ) {
     // Ripples crossing at odd angles, bright where they meet
-    vec2 w = vSurf.xz * 0.55;
+    vec2 w = vSurf.xz * 0.36;
     w += 0.7 * sin( w.yx * 1.3 + vec2( 0.4, 1.9 ) );
     float waves = abs( sin( w.x * 1.1 + w.y * 0.5 ) + sin( w.y * 1.2 - w.x * 0.7 ) + sin( ( w.x + w.y ) * 0.9 ) ) / 3.0;
-    diffuseColor.rgb = mix( diffuseColor.rgb * 1.15, vec3( 0.35, 0.8, 0.78 ), 0.5 * ( 1.0 - smoothstep( 0.0, 0.16, waves ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb * 1.15, vec3( 0.35, 0.8, 0.78 ), 0.26 * ( 1.0 - smoothstep( 0.0, 0.2, waves ) ) );
 }
 if ( isGlass ) {
     // Painted-on glints, the classic way to say "window" at a few pixels
@@ -239,8 +263,10 @@ diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.3 + vec3( 0.07 + 
 // Dust and shade gather toward the ground
 float height01 = smoothstep( 0.0, uGrounding, vGroundY );
 float side = 1.0 - 0.75 * max( vSurfNormal.y, 0.0 );
-float grounded = mix( 1.0, 0.64 + 0.36 * height01, side );
+float grounded = mix( 1.0, 0.8 + 0.2 * height01, side );
 grounded *= vSurfNormal.y < -0.5 ? 0.5 : 1.0;
+float sky = mix( 1.0, openness( vSurf, vSurfNormal ), isCrystal ? 0.4 : isLacquer ? 0.8 : 1.0 );
+grounded *= sky;
 if ( isLamp ) grounded = 1.0;
 // Road dust, thickest on the running gear
 float dust = ( 1.0 - smoothstep( 0.0, uGrounding * 0.9, vGroundY - vLift ) ) * uGrime * ( 0.35 + blotch );
@@ -249,14 +275,14 @@ diffuseColor.rgb *= grounded;
 `;
 
 const FRAGMENT_ROUGHNESS = /* glsl */ `
-float roughnessFactor = isPaint ? uPaintRoughness : isMetal ? 0.3 : isPlate ? 0.74 : isGlass ? 0.08 : isWater ? 0.16 : isEnamel ? 0.36 : isCrystal ? 0.2 : isLacquer ? 0.2 : isStone ? 0.92 : isCloth ? 1.0 : 0.96;
+float roughnessFactor = isPaint ? uPaintRoughness : isMetal ? 0.3 : isPlate ? 0.6 : isGlass ? 0.08 : isWater ? 0.16 : isEnamel ? 0.36 : isCrystal ? 0.2 : isLacquer ? 0.2 : isStone ? 0.92 : isCloth ? 1.0 : 0.96;
 roughnessFactor = clamp( roughnessFactor + ( 0.5 - detail.a ) * 0.3 * detailAmount + vBurnt * 0.5, 0.06, 1.0 );
 // A glossy bevel only a pixel wide would glitter: the thinner it is on screen, the duller it gets
 roughnessFactor = mix( roughnessFactor, max( roughnessFactor, 0.62 ), bevel * smoothstep( 0.7, 1.6, bevelWidth / uBevel ) );
 `;
 
 const FRAGMENT_METALNESS = /* glsl */ `
-float metalnessFactor = ( isMetal ? 0.72 : isPlate ? 0.12 : isCrystal ? 0.35 : 0.0 ) * ( 1.0 - vBurnt );
+float metalnessFactor = ( isMetal ? 0.72 : isPlate ? 0.3 : isCrystal ? 0.35 : 0.0 ) * ( 1.0 - vBurnt );
 `;
 
 const FRAGMENT_NORMAL = /* glsl */ `
@@ -291,7 +317,7 @@ const FRAGMENT_REFLECTION = /* glsl */ `
 `;
 
 /** One finish of the lit model shader. `teamInstanced` geometry takes its team colour per instance. */
-export function makeSurfaceMaterial(finish: Finish, teamInstanced: boolean): THREE.MeshStandardMaterial {
+export function makeSurfaceMaterial(finish: Finish, teamInstanced: boolean, occlusion: OcclusionAtlas): THREE.MeshStandardMaterial {
     const settings = FINISHES[finish];
     // Shadows are cast by the lit side: models have no undersides (see Shape), so their far side has holes
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, shadowSide: THREE.FrontSide });
@@ -300,6 +326,8 @@ export function makeSurfaceMaterial(finish: Finish, teamInstanced: boolean): THR
     material.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, {
             uDetail: { value: detail },
+            uHeights: { value: occlusion.maps },
+            uFrames: { value: occlusion.frames },
             uTile: { value: settings.tile },
             uTint: { value: settings.tint },
             uRelief: { value: settings.relief },

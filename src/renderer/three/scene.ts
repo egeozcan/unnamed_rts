@@ -7,6 +7,7 @@ import { isBuilding, isUnit } from '../../engine/type-guards.js';
 import { getModelDef, type ModelDef, type ModelPart, ORE_VARIANTS, ROCK_VARIANTS } from './models.js';
 import { AdaptiveResolution } from './resolution.js';
 import { fxRandom } from '../fx-random.js';
+import { OcclusionAtlas } from './occlusion.js';
 import { type Finish, makeGlowMaterial, makeSurfaceMaterial, SUN_DIRECTION, TEAM_ATTRIBUTE } from './materials.js';
 import { valueNoise } from './noise.js';
 import { GROUND_TILE, type GroundTextures, makeContactTexture, makeFoundationTexture, makeGroundMaterial, makeGroundTextures, makeHoverTexture, makeScatter } from './terrain.js';
@@ -324,16 +325,17 @@ export class Scene3D {
     private readonly renderer: THREE.WebGLRenderer;
     private readonly scene = new THREE.Scene();
     private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAMERA_DISTANCE * 2);
-    private readonly sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
-    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x5c5a42, 1);
+    private readonly sun = new THREE.DirectionalLight(0xfff1dc, 3.4);
+    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x5c5a42, 0.95);
 
     /** Fills the shade on the faces the camera sees. Casts no shadow. */
-    private readonly fill = new THREE.DirectionalLight(0xc4d6ff, 0.95);
+    private readonly fill = new THREE.DirectionalLight(0xc4d6ff, 0.8);
 
     /** Plain vertex-coloured materials for projectiles and debris. */
     private readonly litMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });
     private readonly glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
     /** Model materials: one lit material per faction finish, one for everything that glows. */
+    private readonly occlusion = new OcclusionAtlas();
     private readonly surfaceMaterials = new Map<Finish, THREE.MeshStandardMaterial>();
     private modelGlowMaterial: THREE.MeshBasicMaterial | null = null;
 
@@ -435,7 +437,7 @@ export class Scene3D {
     private readonly hullSizes = new Map<string, readonly [number, number]>();
     private readonly hoverTexture = makeHoverTexture();
     private readonly hoverMaterial = new THREE.MeshBasicMaterial({
-        map: this.hoverTexture, color: 0x74e0d0, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending,
+        map: this.hoverTexture, color: 0x5fe0cf, transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     /** Trodden earth that beds a building into the turf. */
     private readonly foundationTexture = makeFoundationTexture();
@@ -660,6 +662,7 @@ export class Scene3D {
         for (const bucket of this.allBuckets) bucket.dispose();
         for (const geometry of this.geometries) geometry.dispose();
         for (const material of [this.litMaterial, this.glowMaterial, this.contactMaterial, this.hoverMaterial, this.foundationMaterial, ...this.surfaceMaterials.values()]) material.dispose();
+        this.occlusion.dispose();
         this.modelGlowMaterial?.dispose();
         this.contactTexture.dispose();
         this.clearScatter();
@@ -850,9 +853,11 @@ export class Scene3D {
             const def = getModelDef(key, faction);
             const livery = liveryOf(key, faction);
             const bakedTeam = this.useInstancedTeams ? null : this.teamColor(owner);
-            const buckets = def.parts.map(part => {
-                const geometry = bakedTeam ? part.shape.realize(bakedTeam, livery) : part.shape.realizeTeamless(livery);
-                this.geometries.push(geometry);
+            const geometries = def.parts.map(({ shape }) => bakedTeam ? shape.realize(bakedTeam, livery) : shape.realizeTeamless(livery));
+            this.geometries.push(...geometries);
+            this.occlusion.apply(def, geometries);
+            const buckets = def.parts.map((part, i) => {
+                const geometry = geometries[i];
                 const isGlow = part.material === 'glow';
                 const material = isGlow ? this.getModelGlowMaterial() : this.getSurfaceMaterial(finish);
                 const bucket = new InstanceBucket(this.scene, geometry, material, !isGlow, this.useInstancedTeams);
@@ -868,7 +873,7 @@ export class Scene3D {
     private getSurfaceMaterial(finish: Finish): THREE.MeshStandardMaterial {
         let material = this.surfaceMaterials.get(finish);
         if (!material) {
-            material = makeSurfaceMaterial(finish, this.useInstancedTeams);
+            material = makeSurfaceMaterial(finish, this.useInstancedTeams, this.occlusion);
             if (!this.useInstancedTeams) reserveColorSlot(material);
             this.surfaceMaterials.set(finish, material);
         }

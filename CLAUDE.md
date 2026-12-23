@@ -55,7 +55,7 @@ All game state updates go through the reducer. State objects are immutable - upd
 - **src/engine/utils.ts** - A* pathfinding, collision grids, spatial queries
 - **src/engine/pathfinding.worker.ts** - Web Worker for offloaded pathfinding calculations
 - **src/renderer/index.ts** - Renderer: classic Canvas 2D view, plus the 2D overlay (HP bars, selection, tooltips) drawn on top of the 3D view
-- **src/renderer/three/** - 3D view (lazy-loaded three.js): `scene.ts` (instanced scene, fog, shadows, projectiles), `models.ts` (model registry, infantry), `vanguard.ts`/`tidebound.ts` (each faction's units), `structures.ts`/`harbour.ts` (Vanguard/shared and Tidebound buildings), `shape.ts` (geometry builder), `materials.ts` (model shader: wear, panel lines, per-surface gloss), `surfaces.ts`/`palette.ts` (what each colour is made of), `terrain.ts` (ground, scatter), `projection.ts` (tilt, model heights, altitudes - no three.js import)
+- **src/renderer/three/** - 3D view (lazy-loaded three.js): `scene.ts` (instanced scene, fog, shadows, projectiles), `models.ts` (model registry, infantry), `vanguard.ts`/`tidebound.ts` (each faction's units), `structures.ts`/`harbour.ts` (Vanguard/shared and Tidebound buildings), `shape.ts` (geometry builder), `materials.ts` (model shader: wear, panel lines, per-surface gloss), `surfaces.ts`/`palette.ts` (what each colour is made of), `occlusion.ts` (baked ambient occlusion, looked up by the model shader), `terrain.ts` (ground, scatter), `projection.ts` (tilt, model heights, altitudes - no three.js import)
 - **src/data/rules.json** - Game balance data (unit/building stats, costs, prerequisites, damage modifiers)
 
 ### Key Concepts
