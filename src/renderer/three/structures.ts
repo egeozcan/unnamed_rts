@@ -604,8 +604,8 @@ function pillbox(): ModelDef {
     for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
     const pivot: Vec3 = [0, 11.9, 0];
     // A cast bell with a firing slit, not a tank's turret
-    const t = new Shape().cyl(0, 0, 5, 5.4, 0, 1, C.armorDark, 12).dome(0, 0, 1, 4.7, 'team', 0.62, 12);
-    t.box(3.4, 0, 3, 6, 1, 1.2, C.black).cyl(0, 0, 1.2, 1.5, 3.7, 0.7, C.armorLight, 8);
+    const t = new Shape().cyl(0, 0, 5, 5.4, 0, 1, C.armorDark, 12).dome(0, 0, 1, 4.7, 'team', 0.56, 12);
+    t.box(3.4, 0, 3, 6, 1, 1.2, C.black).cyl(0, 0, 1.2, 1.5, 3.4, 0.6, C.armorLight, 8);
     t.scale(1.5);
     const barrel = new Shape();
     for (const z of [-1.3, 1.3]) barrel.rod(5, 1.3, z, 0.75, 6.4, C.gunmetal, { segments: 8 }).rod(10.6, 1.3, z, 1, 1.4, C.steel, { segments: 8 });
