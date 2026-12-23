@@ -1,4 +1,5 @@
 import type { Emitter, ModelPart, Muzzle, PartMaterial, PartMode } from './models.js';
+import { hash2 } from './noise.js';
 import { C } from './palette.js';
 import type { Paint, Shape } from './shape.js';
 
@@ -62,4 +63,18 @@ export function turretMuzzles(pivot: Vec3, tips: Vec3[]): Muzzle[] {
 export function limb(s: Shape, from: Vec3, to: Vec3, radius: number, endRadius: number, paint: Paint): void {
     const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2], run = Math.hypot(dx, dz);
     s.rod(...from, radius, Math.hypot(run, dy), paint, { pitch: Math.atan2(dy, run), yaw: Math.atan2(dz, dx), endRadius, segments: 6, open: true });
+}
+
+/** A load of ore: the same square gold prisms that grow in the fields, tipped into a bed w long and d wide. */
+export function oreLoad(s: Shape, x: number, y: number, z: number, w: number, d: number, size: number): void {
+    s.taper(x, z, w, d, w * 0.45, d * 0.45, y, size * 0.75, C.goldDark);
+    for (let i = 0; i < 12; i++) {
+        const along = (i % 4 - 1.5) * w * 0.25 + (hash2(i, 3) - 0.5) * size * 0.5, across = (Math.floor(i / 4) - 1) * d * 0.3 + (hash2(i, 8) - 0.5) * size * 0.5;
+        const middle = i === 5 || i === 6, length = size * (middle ? 1.05 : 0.55 + hash2(i, 5) * 0.35), r = size * (middle ? 0.52 : 0.44);
+        const yaw = middle ? 0.6 : Math.atan2(across, along) + (hash2(i, 1) - 0.5), pitch = middle ? 1.15 : 0.7 + hash2(i, 2) * 0.5;
+        const paint = [C.gold, C.goldLight, C.gold, C.goldDark][i % 4];
+        const reach = Math.cos(pitch) * length;
+        s.rod(x + along, y, z + across, r * 0.85, length, paint, { pitch, yaw, segments: 4, endRadius: r, open: true });
+        s.rod(x + along + Math.cos(yaw) * reach, y + Math.sin(pitch) * length, z + across + Math.sin(yaw) * reach, r, r * 1.4, paint, { pitch, yaw, segments: 4, endRadius: 0.05, open: true });
+    }
 }

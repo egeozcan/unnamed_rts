@@ -325,10 +325,10 @@ export class Scene3D {
     private readonly scene = new THREE.Scene();
     private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAMERA_DISTANCE * 2);
     private readonly sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
-    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x3f4a30, 0.85);
+    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x5c5a42, 1);
 
     /** Fills the shade on the faces the camera sees. Casts no shadow. */
-    private readonly fill = new THREE.DirectionalLight(0xc4d6ff, 0.6);
+    private readonly fill = new THREE.DirectionalLight(0xc4d6ff, 0.95);
 
     /** Plain vertex-coloured materials for projectiles and debris. */
     private readonly litMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });
@@ -431,9 +431,11 @@ export class Scene3D {
     private readonly contactMaterial = new THREE.MeshBasicMaterial({
         map: this.contactTexture, color: 0x0a0c08, transparent: true, opacity: 0.55, depthWrite: false,
     });
+    /** Length and width of hovering hulls, by unit key. */
+    private readonly hullSizes = new Map<string, readonly [number, number]>();
     private readonly hoverTexture = makeHoverTexture();
     private readonly hoverMaterial = new THREE.MeshBasicMaterial({
-        map: this.hoverTexture, color: 0x2fe6d0, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending,
+        map: this.hoverTexture, color: 0x74e0d0, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     /** Trodden earth that beds a building into the turf. */
     private readonly foundationTexture = makeFoundationTexture();
@@ -1045,9 +1047,24 @@ export class Scene3D {
         this.vScale.set(size, 1, size * (infantry ? 1 : 0.92));
         this.contacts!.push(this.mLocal.compose(this.vPos, this.qRot, this.vScale));
         if (!hovers) return;
+        // The wash follows the hull it leaks out from under
+        const [length, width] = this.hullSize(key);
         this.vPos.y = 0.35;
-        this.vScale.multiplyScalar(1.12);
+        this.vScale.set(length + 15, 1, width + 15);
         this.hoverGlow!.push(this.mLocal.compose(this.vPos, this.qRot, this.vScale));
+    }
+
+    private hullSize(key: string): readonly [number, number] {
+        let size = this.hullSizes.get(key);
+        if (!size) {
+            const geometry = getModelDef(key).parts[0].shape.realizeTeamless();
+            geometry.computeBoundingBox();
+            const { min, max } = geometry.boundingBox!;
+            size = [2 * Math.max(max.x, -min.x), max.z - min.z];
+            geometry.dispose();
+            this.hullSizes.set(key, size);
+        }
+        return size;
     }
 
     private visualOf(entity: Entity): EntityVisual {

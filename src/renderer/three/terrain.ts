@@ -144,10 +144,10 @@ export function makeGroundMaterial({ turf, earth }: GroundTextures): THREE.MeshL
             vec4 earth = texture2D( uEarth, vMapUv * ${(GROUND_TILE / EARTH_TILE).toFixed(1)} );
             earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.25 ) * mix( 0.82, 1.18, fine ) * mix( 0.88, 1.12, middle );
             float bare = broad * 0.45 + middle * 0.4 + fine * 0.15;
-            float cover = smoothstep( 0.535, 0.605, bare + ( fine - turfNear.a ) * 0.1 );
+            float cover = smoothstep( 0.548, 0.592, bare + ( fine - turfNear.a ) * 0.1 + ( turfNear.g - 0.09 ) * 0.25 );
             // The turf ends in a low, shaded lip
             float lip = smoothstep( 0.0, 0.35, cover ) * ( 1.0 - smoothstep( 0.35, 0.95, cover ) );
-            diffuseColor.rgb *= mix( turf, earth.rgb, cover ) * ( 1.0 - lip * 0.16 );`);
+            diffuseColor.rgb *= mix( turf, earth.rgb, cover ) * ( 1.0 - lip * 0.26 );`);
     };
     return material;
 }
@@ -212,12 +212,16 @@ const MAX_CLUMPS = 6000;
 /** Grass tufts and stones strewn over the map. All of it is lower than a foundation slab or a tank's track. */
 export function makeScatter(mapWidth: number, mapHeight: number): THREE.InstancedMesh[] {
     const cell = Math.max(38, Math.sqrt(mapWidth * mapHeight / MAX_CLUMPS));
-    const tufts: number[][] = [], stones: number[][] = [];
+    const tufts: number[][] = [], stones: number[][] = [], scrub: number[][] = [];
     for (let row = 0; row * cell < mapHeight; row++) {
         for (let column = 0; column * cell < mapWidth; column++) {
             const pick = (n: number) => hash2(column * 1.7 + n * 13.1, row * 2.3 + n * 7.7);
             const x = (column + pick(1)) * cell, z = (row + pick(2)) * cell;
             const stony = valueNoise(x / 170 + 5, z / 170 + 9) > 0.56;
+            // Thickets of darker scrub where the grass is lushest
+            if (valueNoise(x / 210 + 31, z / 210 + 3) > 0.6 && pick(60) > 0.35) {
+                for (let i = 0; i < 4; i++) scrub.push([x + pick(61 + i) * 13, z + pick(66 + i) * 13, pick(70 + i) * 6.3, 1.1 + pick(75 + i) * 0.8, pick(80 + i)]);
+            }
             const count = Math.floor(pick(3) * (stony ? 4.4 : 5.4));
             for (let i = 0; i < count; i++) {
                 const spread = 3 + i * 2.6, angle = pick(4 + i) * Math.PI * 2;
@@ -227,6 +231,7 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
     }
     return [
         strew(tuftGeometry(), tufts, [0x5f6b34, 0x8f8f4c]),
+        strew(tuftGeometry().scale(1.35, 0.6, 1.35), scrub, [0x34421f, 0x55642f]),
         strew(new THREE.IcosahedronGeometry(1.5, 0).scale(1.2, 0.62, 0.9), stones, [0x6f685c, 0x9c9180]),
     ];
 }

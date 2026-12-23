@@ -1,7 +1,6 @@
 import { capsule, course, plan, roundedRect } from './curves.js';
 import type { ModelDef } from './models.js';
-import { C } from './palette.js';
-import { at, part, turretMuzzles, type Vec3 } from './parts.js';
+import { at, limb, oreLoad, part, turretMuzzles, type Vec3 } from './parts.js';
 import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS } from './projection.js';
 import { type Outline, type Paint, Shape } from './shape.js';
 import { TIDE } from './tidebound.js';
@@ -171,10 +170,10 @@ function refinery(w: number, h: number): ModelDef {
     const s = new Shape();
     quay(s, w, h, 22);
     // Ribbed shell lying east-west
-    course(s, shifted(roundedRect(54, 36, 16), -19, -14), 2.2, 7, 0, 0.6, ivory);
-    course(s, shifted(roundedRect(54, 36, 16), -19, -14), 9, 1, -0.4, -0.4, brass);
-    capsule(s, -19, 10, -14, 53, 17, 'team', 0.62);
-    for (const [x, r] of [[-36, 11.6], [-27.6, 15.8], [-19, 17.1], [-10.4, 15.8], [-2, 11.6]]) {
+    course(s, shifted(roundedRect(54, 36, 16), 19, -14), 2.2, 7, 0, 0.6, ivory);
+    course(s, shifted(roundedRect(54, 36, 16), 19, -14), 9, 1, -0.4, -0.4, brass);
+    capsule(s, 19, 10, -14, 53, 17, 'team', 0.62);
+    for (const [x, r] of [[36, 11.6], [27.6, 15.8], [19, 17.1], [10.4, 15.8], [2, 11.6]]) {
         for (let i = 0; i < 10; i++) {
             const a = i / 10 * Math.PI, b = (i + 1) / 10 * Math.PI;
             const y = Math.sin(a) * r * 0.64, z = -14 + Math.cos(a) * r, y2 = Math.sin(b) * r * 0.64, z2 = -14 + Math.cos(b) * r;
@@ -182,9 +181,9 @@ function refinery(w: number, h: number): ModelDef {
         }
     }
     // Furnace light along the ridge
-    for (const x of [-32, -23.4, -14.8, -6.2]) s.sphere(x, 19.4, -14, 2.4, ember, [1.2, 0.7, 1.5], 8);
+    for (const x of [32, 23.4, 14.8, 6.2]) s.sphere(x, 19.4, -14, 2.4, ember, [1.2, 0.7, 1.5], 8);
     // Onion silos with amber windows
-    for (const [x, z, k] of [[30, -20, 1], [32, 8, 0.86]]) {
+    for (const [x, z, k] of [[-30, -20, 1], [-32, 8, 0.86]]) {
         s.cyl(x, z, 11 * k, 12 * k, 2, 3, slate, 20);
         s.sphere(x, 13.4 * k + 2, z, 12 * k, ivory, [1, 0.95, 1], 18);
         s.cyl(x, z, 12.3 * k, 12.3 * k, 11.6 * k + 2, 3.2 * k, brass, 20);
@@ -193,20 +192,19 @@ function refinery(w: number, h: number): ModelDef {
         s.cyl(x, z, 1 * k, 4 * k, 25 * k + 2, 5 * k, 'team', 14);
         s.sphere(x, 31.4 * k + 2, z, 1.8 * k, brass, [1, 1, 1], 8);
     }
-    s.rod(7, 8, -18, 2, 13, brass, { segments: 10 });
-    s.rod(4, 6, -6, 1.8, 20, brass, { yaw: 0.6, segments: 10 });
+    s.rod(-20, 8, -18, 2, 13, brass, { segments: 10 });
+    s.rod(-4, 6, -6, 1.8, 20, brass, { yaw: Math.PI - 0.6, segments: 10 });
     // Ore pool over the dock on the south side
     basin(s, shifted(plan([[-15, 0], [-10.6, 10.6], [0, 15], [10.6, 10.6], [15, 0]], 3), -6, 22), 2.2);
     s.cyl(-6, 22, 9, 6, 3.6, 5, ivory, 18);
     s.cyl(-6, 22, 9.6, 9.6, 8.6, 1.2, brass, 18);
     s.cyl(-6, 22, 8.2, 8.2, 9.8, 0.1, keel, 16);
-    s.gem(-7, 10, 21, 5, C.gold, [1.1, 0.6, 1.1], 0.4);
-    s.gem(-3, 10, 24, 3.2, C.goldLight, [1.1, 0.7, 1.1], 0.9);
+    oreLoad(s, -6, 9.6, 22, 10.5, 10.5, 3.6);
     // Spiral flue
-    s.cyl(-43, -30, 2.2, 3.2, 2, 28, ivory, 12);
-    for (let i = 0; i < 4; i++) s.cyl(-43, -30, 3 - i * 0.18, 3.1 - i * 0.18, 7 + i * 6, 1.4, i % 2 ? brass : 'team', 12);
-    s.cyl(-43, -30, 3.4, 2.4, 30, 3, brass, 12);
-    return { parts: [part(s)], emitters: [{ pos: [-43, 34, -30], kind: 'smoke' }] };
+    s.cyl(43, -30, 2.2, 3.2, 2, 28, ivory, 12);
+    for (let i = 0; i < 4; i++) s.cyl(43, -30, 3 - i * 0.18, 3.1 - i * 0.18, 7 + i * 6, 1.4, i % 2 ? brass : 'team', 12);
+    s.cyl(43, -30, 3.4, 2.4, 30, 3, brass, 12);
+    return { parts: [part(s)], emitters: [{ pos: [43, 34, -30], kind: 'smoke' }] };
 }
 
 /** Crew lodge: an upturned hull for a roof, and training sails on the north quay. */
@@ -345,38 +343,51 @@ function airforceCommand(w: number, h: number): ModelDef {
     const deck = AIRBASE_PAD_HEIGHT;
     const mole = roundedRect(w - 1, h - 1, 18);
     course(s, mole, 0, deck - 0.8, 0, 0.8, keel);
-    course(s, mole, deck - 1, 0.8, 0.6, 0.8, ivory);
-    course(s, mole, deck - 1, 0.95, 3, 3, slate);
+    course(s, mole, deck - 1, 0.9, 0.6, 0.8, ivory);
+    course(s, mole, deck - 1, 1, 2.8, 2.8, brass);
+    // A lagoon with the landing discs standing in it, joined by causeways
+    course(s, mole, deck - 1, 1.1, 3.6, 3.6, water);
+    for (const z of [-20, 10]) s.box(0, z, 74, 5, deck, 0.35, stone);
+    for (const x of [-30, 0, 30]) s.box(x, 5, 5, 56, deck, 0.35, stone);
     for (const slot of AIRBASE_SLOT_OFFSETS) {
-        s.cyl(slot.x, slot.y, 11.2, 11.6, deck - 0.4, 0.5, ivory, 26);
-        s.cyl(slot.x, slot.y, 10.2, 10.2, deck, 0.2, 'team', 26);
-        s.cyl(slot.x, slot.y, 8.4, 8.4, deck, 0.3, stone, 24);
+        s.cyl(slot.x, slot.y, 11, 11.6, deck - 0.2, 0.6, ivory, 26);
+        s.cyl(slot.x, slot.y, 10, 10, deck + 0.2, 0.3, 'team', 26);
+        s.cyl(slot.x, slot.y, 8.2, 8.2, deck + 0.2, 0.4, stone, 24);
         for (let i = 0; i < 6; i++) {
             const a = i / 6 * Math.PI * 2;
-            s.box(slot.x + Math.cos(a) * 5.6, slot.y + Math.sin(a) * 5.6, 4.4, 0.8, deck, 0.4, brass, a);
+            s.box(slot.x + Math.cos(a) * 5.6, slot.y + Math.sin(a) * 5.6, 4.4, 0.8, deck + 0.2, 0.5, brass, a);
         }
-        s.cyl(slot.x, slot.y, 1.4, 1.4, deck, 0.5, sea, 10);
+        s.cyl(slot.x, slot.y, 1.4, 1.4, deck + 0.2, 0.6, sea, 10);
     }
-    // Promenade with inlaid light along the south side
-    course(s, shifted(roundedRect(74, 8, 4), -6, 30), deck - 0.1, 0.3, 0, 0, stone);
-    for (let x = -38; x <= 26; x += 8) s.cyl(x, 30, 1, 1, deck + 0.2, 0.3, sea, 8);
-    // Wing-shaped hangar along the east edge
-    const rib = (z: number, k: number): Vec3[] => [[42.2, deck, z], [42.5, deck + 5 * k, z], [44, deck + 7.6 * k, z], [46, deck + 7.2 * k, z], [48, deck + 4 * k, z], [48.8, deck, z]];
-    const stations: [number, number][] = [[-31, 0.35], [-24, 0.85], [-14, 1], [-4, 0.95], [4, 0.6]];
-    for (let i = 0; i + 1 < stations.length; i++) s.ribbon(rib(...stations[i]), rib(...stations[i + 1]), i % 2 ? ivory : 'team');
-    // Lighthouse on the hangar line, clear of the rightmost pad
-    const x = 45, z = 21;
-    s.cyl(x, z, 4.2, 4.6, deck - 0.4, 3.4, slate, 16);
-    s.cyl(x, z, 2.5, 3.6, deck + 3, 18, ivory, 16);
-    s.cyl(x, z, 3.2, 3.5, deck + 7, 3.4, 'team', 16);
-    s.cyl(x, z, 2.8, 3, deck + 14, 3.4, 'team', 16);
-    s.cyl(x, z, 4.5, 3, deck + 21, 2, ivory, 16);
-    s.cyl(x, z, 4.5, 4.5, deck + 23, 0.8, brass, 16);
-    s.cyl(x, z, 2.9, 2.9, deck + 23.8, 5.4, sea, 14);
-    s.cyl(x, z, 0.9, 4.2, deck + 29.2, 4, 'team', 16);
-    s.cyl(x, z, 0.4, 1, deck + 33.2, 4.4, brass, 8);
+    // Curved promenade and mooring lights along the south
+    course(s, shifted(roundedRect(80, 7, 3.4), 0, 31), deck, 0.4, 0, 0, stone);
+    for (let x = -34; x <= 34; x += 8.5) s.cyl(x, 31, 1, 1, deck + 0.3, 0.4, sea, 8);
+    // Three scallop hangars open toward the pads
+    for (const [x, k] of [[-30, 0.92], [-4, 1.06]]) {
+        s.absorb(new Shape().dome(0, 0, 0, 1, 'team', 1, 16).scale(12.6 * k, 13 * k, 5.2).move(x, deck, -33.4));
+        for (const t of [-0.7, -0.35, 0, 0.35, 0.7]) {
+            const r = Math.sqrt(1 - t * t);
+            for (let i = 0; i < 6; i++) {
+                const a = i / 6 * Math.PI, b = (i + 1) / 6 * Math.PI;
+                limb(s, [x + t * 12.6 * k, deck + Math.sin(a) * r * 13.2 * k, -33.4 + Math.cos(a) * r * 5.4], [x + t * 12.6 * k, deck + Math.sin(b) * r * 13.2 * k, -33.4 + Math.cos(b) * r * 5.4], 0.7, 0.7, ivory);
+            }
+        }
+        s.absorb(new Shape().dome(0, 0, 0, 1, keel, 1, 12).scale(7.6 * k, 6.4 * k, 2.6).move(x, deck, -30.4));
+        s.box(x, -27.6, 10, 0.5, deck, 0.9, sea);
+    }
+    // Lighthouse on a round bastion
+    const x = 31, z = -33;
+    s.cyl(x, z, 6, 6.4, deck - 0.4, 3.4, slate, 18);
+    s.cyl(x, z, 4, 5.4, deck + 3, 19, ivory, 18);
+    s.cyl(x, z, 4.7, 5.1, deck + 7, 3.4, 'team', 18);
+    s.cyl(x, z, 4.3, 4.6, deck + 14, 3.4, 'team', 18);
+    s.cyl(x, z, 6.4, 4.2, deck + 21, 2, ivory, 18);
+    s.cyl(x, z, 6.4, 6.4, deck + 23, 0.8, brass, 18);
+    s.cyl(x, z, 4.4, 4.4, deck + 23.8, 5.2, sea, 16);
+    s.dome(x, z, deck + 28.8, 5.6, 'team', 0.7, 14);
+    s.cyl(x, z, 0.4, 1, deck + 32.4, 4.2, brass, 8);
     const beam = new Shape();
-    for (const side of [-1, 1]) beam.taper(0, side * 3.5, 1.2, 1, 2.4, 1.2, -1.6, 4, brass);
+    for (const side of [-1, 1]) beam.taper(0, side * 5, 1.6, 1.2, 3, 1.4, -1.6, 4, brass);
     return { parts: [part(s), part(beam, 'spin', 'lit', [x, deck + 26, z], 0.06)] };
 }
 
@@ -393,24 +404,30 @@ function plinth(s: Shape, radius: number, height: number): void {
 /** Lance emplacement: a pearl limpet with one long ringed barrel and a single eye. */
 function gunTurret(): ModelDef {
     const s = new Shape();
-    plinth(s, 17.4, 6.6);
-    s.cyl(0, 0, 11, 11, 6.6, 0.5, sea, 20);
-    const pivot: Vec3 = [0, 7, 0];
+    // A lamp-post of a tower, where the pillbox is a limpet
+    plinth(s, 15.6, 4.4);
+    s.cyl(0, 0, 11, 11.2, 4, 0.7, sea, 20);
+    s.cyl(0, 0, 4.6, 8.4, 4.4, 5, ivory, 16);
+    s.cyl(0, 0, 4.4, 4.6, 9.4, 4.4, ivory, 16);
+    s.cyl(0, 0, 5, 5.2, 9.6, 2, 'team', 16);
+    s.cyl(0, 0, 7.6, 4.6, 13.6, 1.8, ivory, 18);
+    s.cyl(0, 0, 7.7, 7.7, 15.2, 0.6, brass, 18);
+    const pivot: Vec3 = [0, 15.8, 0];
     const t = new Shape();
     const crown = plan([[-9.6, 0], [-7.6, 6.6], [2, 7.6], [9, 0]]);
-    course(t, crown, 0.2, 2, 0.4, 0, ivory);
-    course(t, crown, 2.2, 0.5, 0, 0.4, brass);
-    course(t, crown, 2.7, 3, 0.4, 3, 'team');
-    t.dome(-1.6, 0, 5.4, 3, sea, 0.8, 12);
-    t.ribbon([[-6, 4.6, 0], [-9, 7.4, 0], [-12, 9, 0]], [[-10, 2.6, 0], [-11.6, 5, 0], [-12.6, 9, 0]], brass);
+    course(t, crown, 0, 2, 0.8, 0, ivory);
+    course(t, crown, 2, 0.5, 0, 0.4, brass);
+    course(t, crown, 2.5, 3, 0.4, 3, 'team');
+    t.dome(-1.6, 0, 5.2, 3, sea, 0.8, 12);
+    t.ribbon([[-6, 4.6, 0], [-9, 6.4, 0], [-12, 7.4, 0]], [[-10, 2.6, 0], [-11.6, 4.4, 0], [-12.6, 7.4, 0]], brass);
     const barrel = new Shape();
-    barrel.rod(5.6, 2.8, 0, 2.2, 4.4, ivory, { segments: 12, endRadius: 1.7 });
-    barrel.rod(9.6, 2.8, 0, 1.1, 8, slate, { segments: 10 });
-    for (const x of [10.6, 13, 15.4]) barrel.rod(x, 2.8, 0, 1.9, 0.9, brass, { segments: 12 });
-    barrel.rod(17.4, 2.8, 0, 1.3, 1.6, sea, { segments: 8, endRadius: 0.5 });
+    barrel.rod(5.6, 2.8, 0, 2.3, 5, ivory, { segments: 12, endRadius: 1.8 });
+    barrel.rod(10, 2.8, 0, 1.2, 9, slate, { segments: 10 });
+    for (const x of [11.2, 13.6, 16]) barrel.rod(x, 2.8, 0, 2, 0.9, brass, { segments: 12 });
+    barrel.rod(18, 2.8, 0, 1.4, 2, sea, { segments: 8, endRadius: 0.5 });
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.6 }), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 2.6 })],
-        muzzles: turretMuzzles(pivot, [[19, 2.8, 0]]),
+        muzzles: turretMuzzles(pivot, [[20, 2.8, 0]]),
     };
 }
 

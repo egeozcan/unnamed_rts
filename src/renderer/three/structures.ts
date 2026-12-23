@@ -1,6 +1,6 @@
 import type { ModelDef } from './models.js';
 import { C } from './palette.js';
-import { at, part, slab, turretMuzzles, type Vec3 } from './parts.js';
+import { at, oreLoad, part, slab, turretMuzzles, type Vec3 } from './parts.js';
 import { AIRBASE_PAD_HEIGHT, AIRBASE_SLOT_OFFSETS } from './projection.js';
 import { CURVED_CREASE, type Paint, Shape } from './shape.js';
 
@@ -187,8 +187,7 @@ function refinery(w: number, h: number): ModelDef {
     s.cyl(-6, 29, 8.4, 4, 5, 7, C.armor, 10);
     s.cyl(-6, 29, 9, 9, 11.4, 1.6, C.hazard, 10);
     s.cyl(-6, 29, 7.4, 7.4, 13, 0.1, C.black, 10);
-    s.gem(-6, 13, 29, 4.6, C.gold, [1.1, 0.55, 1.1], 0.4);
-    s.gem(-3.4, 13, 31, 2.8, C.goldLight, [1.1, 0.7, 1.1], 0.9);
+    oreLoad(s, -5, 12.6, 30, 10, 10, 3.4);
     for (const x of [-38, 27]) {
         s.box(x, 30, 3, 3, 2, 9, C.armorDark);
         s.box(x, 30, 2, 2, 11, 1.4, C.lamp);
@@ -202,33 +201,43 @@ function refinery(w: number, h: number): ModelDef {
 function barracks(w: number, h: number): ModelDef {
     const s = new Shape();
     apron(s, w, h);
-    // Parade ground: packed earth, tents, a wire course and a target
-    s.box(0, -19, w - 9, h / 2 - 7, 2, 0.3, C.dirt);
-    for (const x of [-16, 0]) {
-        s.taper(x, -25, 13, 13, 0.4, 13, 2.3, 8, C.camo);
-        s.box(x, -18.3, 3, 0.3, 2.3, 4.6, C.black);
-        s.box(x, -25, 1, 13.4, 10, 0.5, 'team');
+    // Drill yard with two long mess tents
+    s.box(0, -18, w - 9, h / 2 - 5, 2, 0.3, C.dirt);
+    for (const x of [-15.5, 6.5]) {
+        s.profile('xy', [[x - 9.6, 2], [x + 9.6, 2], [x + 8.8, 6.4], [x, 13], [x - 8.8, 6.4]], -36, 25, C.camo);
+        for (const z of [-32, -15.4]) s.profile('xy', [[x - 9.9, 5.6], [x, 13], [x + 9.9, 5.6], [x + 9, 6.6], [x, 13.7], [x - 9, 6.6]], z, 2.6, 'team');
+        s.box(x, -10.9, 5, 0.4, 2.3, 6.2, C.black);
+        s.box(x, -10.6, 6.4, 0.4, 8.4, 0.8, C.webbing);
     }
-    for (let i = 0; i < 4; i++) {
-        s.box(10 + i * 4, -10.5, 0.8, 8, 2.3, 2.6, C.sand);
-        s.box(12 + i * 4 - 2, -10.5, 1.4, 1.4, 2.3, 4, C.gunmetal);
+    // Two-storey blockhouse under a ribbed hip roof
+    s.box(-3, 18, 46, 30, 2, 11, C.concrete);
+    s.box(-3, 18, 46.8, 30.8, 2, 1.8, C.concreteDark);
+    s.box(-3, 18, 46.6, 30.6, 9, 1.8, 'team');
+    s.box(-3, 18, 49, 33, 13, 1.2, C.armorLight);
+    s.taper(-3, 18, 47, 31, 28, 7, 14.2, 7, 'team');
+    s.taper(-3, 18, 29, 8, 27.4, 6, 20.8, 1, C.armorLight);
+    for (const x of [-17, -8, 2, 11]) s.box(x, 18, 1.2, 9.4, 20.4, 1.6, C.armor);
+    for (const x of [-12.5, -3, 6.5]) {
+        s.box(x, 28.4, 6.4, 6, 14.4, 4.2, C.armorLight);
+        s.box(x, 31.2, 4.8, 0.8, 15.2, 2.4, C.lamp);
     }
-    s.cyl(18, -27, 3.2, 3.2, 2.3, 1, C.white, 14).cyl(18, -27, 2, 2, 3.3, 0.2, C.red, 12);
-    // Blockhouse
-    block(s, 0, 15, 44, 34, 2, 14, C.armorDark);
-    s.taper(0, 15, 34, 24, 27, 17, 16, 3.4, 'team');
-    s.box(0, 15, 20, 10, 19.4, 0.3, 'teamDark');
-    roofMark(s, 0, 15, 19.7, 1.9);
-    s.box(0, 32.4, 14, 1.4, 2, 9, C.armorDark);
-    s.box(0, 33, 9, 1, 2, 7, C.black);
-    s.box(0, 33.4, 11, 0.5, 9.6, 1, C.lamp);
-    for (const x of [-15, 15]) {
-        s.box(x, 32.4, 9, 1, 7, 3, C.black);
-        s.box(x, 33.4, 11, 3.4, 2, 2.6, C.sand);
-    }
-    // Flag
-    s.rod(24, 2, -4, 0.55, 20, C.steel, { pitch: Math.PI / 2, segments: 6 });
-    s.ribbon([[24, 21.6, -4], [18, 21, -3], [12, 21.8, -4]], [[24, 15.4, -4], [18, 14.8, -2.6], [12, 15.6, -4]], 'team');
+    // Entrance, firing slits and sandbags
+    s.box(-3, 33.4, 13, 2, 2, 8.6, C.armorDark);
+    s.box(-3, 34.4, 8.4, 0.6, 2, 6.8, C.black);
+    s.box(-3, 34.6, 10, 0.5, 9.2, 0.9, C.lamp);
+    for (const x of [-19, 12.6]) s.box(x, 33.2, 8, 0.8, 5.2, 2.4, C.black);
+    for (const [x, row] of [[-19, 0], [-15.4, 0], [-22.6, 0], [-17.2, 1], [-20.8, 1], [9.6, 0], [13.2, 0], [11.4, 1]]) s.box(x, 36, 3.4, 2.4, 2 + row * 1.6, 1.6, row ? C.sand : C.webbing);
+    // Watchtower on the corner
+    const x = 23.4, z = 30;
+    s.taper(x, z, 11, 11, 8, 8, 2, 14, C.concrete);
+    s.box(x, z, 11.4, 11.4, 16, 1.4, C.armorDark);
+    s.box(x, z, 9, 9, 17.4, 4.2, C.black);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.box(x + sx * 4.8, z + sz * 4.8, 1.2, 1.2, 17.4, 4.4, C.armorLight);
+    s.taper(x, z, 12.4, 12.4, 4, 4, 21.6, 4, 'team');
+    s.box(x, z + 5, 4, 0.8, 18.4, 2, C.lamp);
+    // Flag over the yard
+    s.rod(24.4, 2, -10, 0.55, 22, C.steel, { pitch: Math.PI / 2, segments: 6 });
+    s.ribbon([[24.4, 23.6, -10], [20, 23, -9], [14.6, 23.8, -10]], [[24.4, 16.4, -10], [20, 15.8, -8.6], [14.6, 16.6, -10]], 'team');
     return { parts: [part(s)] };
 }
 
@@ -332,14 +341,8 @@ function airforceCommand(w: number, h: number): ModelDef {
     const s = new Shape();
     const deck = AIRBASE_PAD_HEIGHT;
     s.taper(0, 0, w - 1, h - 1, w - 3, h - 3, 0, deck, C.tarmac);
-    for (const side of [-1, 1]) s.box(0, side * (h / 2 - 2.2), w - 4, 2.4, deck, 1.2, C.slab);
-    for (const side of [-1, 1]) s.box(-(w / 2 - 2.6), side * 24, 2.6, 28, deck, 1.2, C.slab);
-    // Blast screens behind the upper row of pads
-    for (const slot of AIRBASE_SLOT_OFFSETS) {
-        if (slot.y > 0) continue;
-        s.obox(slot.x, deck + 2.4, slot.y - 11.4, 17, 4.8, 0.8, 'team');
-        for (const side of [-1, 1]) s.box(slot.x + side * 7.4, slot.y - 12.4, 1.4, 2.6, deck, 4.4, C.armor);
-    }
+    s.box(0, h / 2 - 2.2, w - 4, 2.4, deck, 1.2, C.slab);
+    s.box(-(w / 2 - 2.6), 4, 2.6, 60, deck, 1.2, C.slab);
     for (const slot of AIRBASE_SLOT_OFFSETS) {
         s.loft(([[9.6, 6], [9.6, -6], [7, -9], [-7, -9], [-9.6, -6], [-9.6, 6], [-7, 9], [7, 9]] as const).map(([x, z]) => [slot.x + x, slot.y + z] as const), deck, 0.5, 1, C.slab);
         s.cyl(slot.x, slot.y, 7.6, 7.6, deck + 0.5, 0.15, 'team', 24).cyl(slot.x, slot.y, 6.2, 6.2, deck + 0.5, 0.25, C.tarmacLight, 24);
@@ -348,32 +351,49 @@ function airforceCommand(w: number, h: number): ModelDef {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.box(slot.x + sx * 9, slot.y + sz * 8, 0.9, 0.9, deck, 0.6, C.lamp);
     }
     // Taxiway
-    s.box(-6, 28, 82, 10, deck, 0.12, C.tarmacLight);
-    for (let x = -42; x <= 28; x += 10) s.box(x, 28, 6, 1.1, deck + 0.12, 0.1, C.white);
-    for (let x = -46; x <= 32; x += 13) for (const z of [23, 33]) s.box(x, z, 0.8, 0.8, deck, 0.6, C.amber);
-    // Low hangar along the east edge
-    s.box(45.6, -15, 6.8, 44, deck, 5, C.armor);
-    s.profile('xy', [[42, 8], [43, 10], [45.4, 11], [47.6, 10.4], [49.2, 8]], -37, 44, 'team', CURVED_CREASE);
-    for (const z of [-28, -15, -2]) s.box(45.6, z, 7, 1.2, deck, 8.2, C.armorLight);
-    s.box(42, -15, 0.4, 38, deck, 4, C.black);
-    // Keep the tower on the hangar line, clear of the rightmost parked jet and its health bar.
-    const x = 45.4, z = 25;
-    s.box(x, z, 7.6, 16, deck, 6, C.concrete);
-    s.box(x, z, 5.6, 9, deck + 6, 17, C.armor);
-    s.box(x, z, 6.2, 9.6, deck + 17, 2.4, 'team');
-    s.taper(x, z, 6, 10, 7.6, 14, deck + 23, 2, C.armorDark);
-    s.taper(x, z, 6.8, 13, 7.6, 15, deck + 25, 5, C.glass);
-    s.box(x, z, 8, 16, deck + 30, 1.4, 'team');
-    s.box(x, z, 6, 13, deck + 31.4, 0.4, C.armor);
-    s.rod(47, deck + 31.8, 31, 0.4, 5, C.steel, { pitch: Math.PI / 2, segments: 4 });
-    const beacon = new Shape().sphere(47, deck + 36.6, 31, 1, C.energyRed, [1, 1, 1], 6);
+    s.box(-2, 28, 90, 10, deck, 0.12, C.tarmacLight);
+    for (let x = -42; x <= 38; x += 10) s.box(x, 28, 6, 1.1, deck + 0.12, 0.1, C.white);
+    for (let x = -46; x <= 42; x += 11) for (const z of [23, 33]) s.box(x, z, 0.8, 0.8, deck, 0.6, C.amber);
+    // Barrel-roofed hangars along the north edge, doors open toward the pads
+    for (const x of [-33, -4]) {
+        const arch: [number, number][] = [[x - 13, deck], [x - 13, deck + 7], [x - 9.6, deck + 12], [x - 3.4, deck + 14.6], [x + 3.4, deck + 14.6], [x + 9.6, deck + 12], [x + 13, deck + 7], [x + 13, deck]];
+        s.profile('xy', arch, -38.6, 7.6, 'team', CURVED_CREASE);
+        for (const z of [-38.9, -32]) s.profile('xy', arch.map(([px, y]): [number, number] => [x + (px - x) * 1.05, deck + (y - deck) * 1.05]), z, 1.6, C.armorLight);
+        s.box(x, -30.5, 19, 0.5, deck, 9.4, C.black);
+        s.box(x, -30.2, 19.6, 0.5, deck + 9, 1, C.hazard);
+        for (const side of [-1, 1]) s.box(x + side * 7.4, -30, 4.6, 0.6, deck, 9, C.armorDark);
+        for (const side of [-3, 0, 3]) s.box(x + side, -30.1, 1.6, 0.5, deck + 10.8, 1, C.lamp);
+    }
+    // Control tower on its own block at the end of the line
+    const x = 30, z = -34;
+    s.box(x, z, 29, 9, deck, 10, C.concrete);
+    s.box(x, z, 29.6, 9.4, deck + 7, 1.8, 'team');
+    s.box(x, z, 30, 9.6, deck + 10, 1.2, C.armorLight);
+    for (const dx of [-10, -5, 0, 5, 10]) s.box(x + dx, z + 4.6, 3, 0.4, deck + 3, 2.4, C.lamp);
+    s.taper(x, z, 12, 8.4, 9.6, 7.4, deck + 11.2, 11, C.armor);
+    s.box(x, z, 10.8, 8, deck + 17.6, 2, 'team');
+    s.taper(x, z, 11, 7.6, 17, 9.4, deck + 22.2, 2, C.armorDark);
+    s.taper(x, z, 15.4, 8.6, 17.4, 9.8, deck + 24.2, 5.2, C.glass);
+    for (const dx of [-7.9, -2.7, 2.7, 7.9]) s.box(x + dx, z + 4.5, 0.8, 0.8, deck + 24.2, 5.2, C.armorLight);
+    s.box(x, z, 19, 10.4, deck + 29.4, 1.6, 'team');
+    s.box(x, z, 15, 7.6, deck + 31, 0.5, C.armor);
+    s.rod(x + 7, deck + 31.4, z, 0.4, 5, C.steel, { pitch: Math.PI / 2, segments: 4 });
+    vents(s, x + 10.4, z, deck + 11.2, 5, 3);
+    // Fuel farm on the east side
+    for (const [z, paint] of [[-14, C.armorLight], [-4, C.armorLight], [6, C.armorLight]] as const) {
+        s.rod(42.6, deck + 3, z - 4, 2.7, 8, paint, { yaw: Math.PI / 2, segments: 12 });
+        s.rod(42.6, deck + 3, z - 1, 2.8, 1.6, C.hazard, { yaw: Math.PI / 2, segments: 12 });
+        s.box(42.6, z, 5, 6, deck, 1.6, C.armorDark);
+    }
+    s.box(42.6, 15.4, 5.6, 5, deck, 3.6, C.red);
+    const beacon = new Shape().sphere(x + 7, deck + 36.6, z, 1, C.energyRed, [1, 1, 1], 6);
     const radar = new Shape();
     radar.rod(0, 0, 0, 0.7, 2.4, C.steel, { pitch: Math.PI / 2, segments: 6 });
-    radar.ribbon([[0.9, 2, -5], [-0.2, 2, -2.4], [-0.6, 2, 0], [-0.2, 2, 2.4], [0.9, 2, 5]], [[1.8, 5.2, -5], [0.4, 5.6, -2.4], [0, 5.8, 0], [0.4, 5.6, 2.4], [1.8, 5.2, 5]], C.white);
+    radar.ribbon([[0.9, 2, -4.4], [-0.2, 2, -2.2], [-0.6, 2, 0], [-0.2, 2, 2.2], [0.9, 2, 4.4]], [[1.8, 5.2, -4.4], [0.4, 5.6, -2.2], [0, 5.8, 0], [0.4, 5.6, 2.2], [1.8, 5.2, 4.4]], C.white);
     return {
         parts: [
             part(s),
-            part(radar, 'spin', 'lit', [x, deck + 31.8, z], 0.06),
+            part(radar, 'spin', 'lit', [x - 3, deck + 31.4, z], 0.06),
             part(beacon, 'body', 'glow', undefined, undefined, { blink: 30 }),
         ],
     };
@@ -459,30 +479,32 @@ function emplacement(s: Shape, radius: number, height: number): void {
 
 function gunTurret(): ModelDef {
     const s = new Shape();
-    emplacement(s, 17.6, 7);
-    for (let i = 0; i < 8; i++) {
-        const a = (i + 0.5) * Math.PI / 4;
-        s.box(Math.cos(a) * 13.6, Math.sin(a) * 13.6, 3, 5.4, 3, 4.4, i % 2 ? C.armor : 'team', a);
+    // A gun tower: tall and narrow, where the pillbox is low and wide
+    emplacement(s, 16.4, 4);
+    for (let i = 0; i < 4; i++) {
+        const a = (i + 0.5) * Math.PI / 2;
+        s.obox(Math.cos(a) * 9, 7, Math.sin(a) * 9, 3, 11, 3.4, C.armorDark, 0.3, a + Math.PI);
     }
-    s.cyl(0, 0, 10.6, 10.6, 7, 0.4, C.hazard, 16);
-    s.cyl(0, 0, 9.6, 9.6, 7.4, 0.3, C.gunmetal, 16);
-    const pivot: Vec3 = [0, 7.6, 0];
+    s.cyl(0, 0, 7.4, 9.4, 4, 10, C.concrete, 8);
+    s.cyl(0, 0, 8.5, 8.7, 8.4, 2, 'team', 8);
+    s.cyl(0, 0, 9.4, 8, 13.4, 1.4, C.armorLight, 16);
+    s.cyl(0, 0, 9, 9, 14.8, 0.4, C.hazard, 16);
+    const pivot: Vec3 = [0, 15.2, 0];
     const t = new Shape();
-    t.loft([[8, -4], [8, 4], [3, 7.4], [-6, 7], [-9, 4], [-9, -4], [-6, -7], [3, -7.4]], 0.4, 5, 0.74, 'team', -0.4);
-    for (const side of [-1, 1]) t.obox(2.4, 2.8, side * 6.9, 8, 3.8, 1.6, C.armor, 0, side * -0.3);
-    t.box(-8.8, 0, 3.4, 8, 1, 3.6, C.armorDark);
-    t.box(7, 0, 2.8, 7.4, 1, 3.8, C.gunmetal);
-    t.cyl(-2.8, 2.4, 1.8, 2, 5.4, 1, C.armorDark, 8);
-    t.box(-2.6, -2.4, 3.2, 2.6, 5.4, 1.3, C.glass);
+    t.loft([[7.4, -3], [7.4, 3], [3, 6.8], [-6.4, 6.4], [-9.4, 3.6], [-9.4, -3.6], [-6.4, -6.4], [3, -6.8]], 0.3, 5.4, 0.74, 'team', -0.4);
+    for (const side of [-1, 1]) t.obox(2.4, 2.8, side * 6.4, 8, 3.8, 1.6, C.armor, 0, side * -0.3);
+    t.box(-9.4, 0, 3.4, 8, 1, 3.8, C.armorDark);
+    t.box(7, 0, 3.4, 5.4, 0.8, 4.4, C.gunmetal);
+    t.cyl(-2.8, 2.2, 1.8, 2, 5.7, 1, C.armorDark, 8);
+    t.box(-2.6, -2.4, 3.2, 2.6, 5.7, 1.3, C.glass);
     const barrel = new Shape();
-    for (const z of [-1.9, 1.9]) {
-        barrel.rod(7.6, 3.2, z, 1.6, 3.4, C.steelDark, { endRadius: 1.3 });
-        barrel.rod(10.6, 3.2, z, 1, 6, C.gunmetal);
-        barrel.rod(16, 3.2, z, 1.55, 2.4, C.black, { segments: 6 });
-    }
+    barrel.rod(7.6, 3.2, 0, 2.2, 4, C.steelDark, { endRadius: 1.8, segments: 10 });
+    barrel.rod(11, 3.2, 0, 1.35, 7, C.gunmetal, { segments: 10 });
+    barrel.rod(12.6, 3.2, 0, 1.8, 2.2, C.steel, { segments: 10 });
+    barrel.rod(17.2, 3.2, 0, 2.2, 3, C.black, { segments: 6 });
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot, undefined, { recoil: 0.6 }), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 2.6 })],
-        muzzles: turretMuzzles(pivot, [[18.4, 3.2, -1.9], [18.4, 3.2, 1.9]]),
+        muzzles: turretMuzzles(pivot, [[20.2, 3.2, 0]]),
     };
 }
 
@@ -533,30 +555,23 @@ function samSite(): ModelDef {
 /** Gun pit: a squat concrete ring with firing slits, and a traversing steel cupola on its roof. */
 function pillbox(): ModelDef {
     const s = new Shape();
-    const ring = (r: number): [number, number][] => Array.from({ length: 8 }, (_, i) => {
-        const a = (i + 0.5) / 8 * Math.PI * 2;
-        return [Math.cos(a) * r, Math.sin(a) * r];
-    });
-    s.loft(ring(15.4), 0, 3.6, 0.95, C.concreteDark);
-    s.loft(ring(12.6), 3.6, 3, 1, C.black);
-    for (const [x, z] of ring(12.9)) s.box(x, z, 5, 5, 3, 3.8, C.concrete, Math.atan2(z, x));
-    s.loft(ring(15.2), 6.6, 2, 0.94, C.concrete);
-    s.loft(ring(13.4), 8.6, 0.8, 0.9, 'team');
-    s.cyl(0, 0, 8.2, 8.8, 9.2, 0.7, C.armorDark, 14);
-    // Sandbags, leaving the front of each slit open
-    for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        s.sphere(Math.cos(a) * 15.6, 1.4, Math.sin(a) * 15.6, 1, i % 2 ? C.sand : C.webbing, [1.9, 1.5, 1.9], 6);
-    }
-    const pivot: Vec3 = [0, 9.8, 0];
-    const t = new Shape().loft([[6.6, 2.6], [6.6, -2.6], [2, -6], [-4.4, -5.4], [-6.6, 0], [-4.4, 5.4], [2, 6]], 0, 3.6, 0.72, 'team', -0.4);
-    t.box(5.4, 0, 3, 5.6, 0.5, 2.6, C.gunmetal);
-    t.cyl(-1.6, 0, 1.9, 2.1, 3.6, 0.6, C.armorDark, 8);
+    // A squat casemate: clipped rectangle, one long slit all round, sandbags piled against it
+    const slabOf = (x: number, z: number): [number, number][] => [[x, z - 5], [x, 5 - z], [x - 5, -z], [5 - x, -z], [-x, 5 - z], [-x, z - 5], [5 - x, z], [x - 5, z]];
+    s.loft(slabOf(17.4, 14), 0, 3, 0.95, C.concreteDark);
+    s.loft(slabOf(14.4, 11), 3, 2.6, 1, C.black);
+    for (const [x, z] of [[14.6, 11.2], [14.6, -11.2], [-14.6, 11.2], [-14.6, -11.2], [0, 12.6], [0, -12.6]]) s.box(x, z, 4.6, 4, 2.6, 3.2, C.concrete);
+    s.loft(slabOf(17.6, 14.2), 5.6, 2, 0.93, C.concrete);
+    s.loft(slabOf(14.6, 11.4), 7.6, 0.7, 0.92, 'team');
+    s.cyl(0, 0, 6.8, 7.2, 8.2, 0.6, C.armorDark, 14);
+    for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
+    const pivot: Vec3 = [0, 8.6, 0];
+    const t = new Shape().loft([[5.6, 2.4], [5.6, -2.4], [2, -5], [-3.8, -4.6], [-5.6, 0], [-3.8, 4.6], [2, 5]], 0, 2.4, 0.78, C.armor, -0.2);
+    t.cyl(-1.2, 0, 1.8, 2, 2.4, 0.5, C.armorDark, 8);
     const barrel = new Shape();
-    for (const z of [-1.5, 1.5]) barrel.rod(6.2, 1.8, z, 0.95, 8, C.gunmetal, { segments: 8 }).rod(13.2, 1.8, z, 1.3, 1.8, C.steel, { segments: 8 });
+    for (const z of [-1.3, 1.3]) barrel.rod(5, 1.3, z, 0.75, 6.4, C.gunmetal, { segments: 8 }).rod(10.6, 1.3, z, 1, 1.4, C.steel, { segments: 8 });
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.8 })],
-        muzzles: turretMuzzles(pivot, [[15, 1.8, -1.5], [15, 1.8, 1.5]]),
+        muzzles: turretMuzzles(pivot, [[12, 1.3, -1.3], [12, 1.3, 1.3]]),
     };
 }
 
@@ -582,8 +597,10 @@ function obelisk(): ModelDef {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.taper(sx * low * 0.46, needle + sz * low * 0.46, 1.8, 1.8, 1.4, 1.4, y, height, C.armorDark, -sx * (low - high) * 0.46);
         s.box(0, needle, high + 2, high + 2, y + height - 1, 1.8, 'team');
         s.box(0, needle, high + 2.2, high + 2.2, y + height - 2, 1, C.hazard);
-        s.taper(0, needle, 1.2, low + 0.4, 0.8, high + 0.4, y + 1, height - 3, C.energyRed);
-        s.taper(0, needle, low + 0.4, 1.2, high + 0.4, 0.8, y + 1, height - 3, C.energyRed);
+        // Only the last stage glows: below it the needle is a plain Vanguard mast with painted panels
+        const [seam, wide] = y > 40 ? [C.energyRed, 1.2] : ['team' as const, low * 0.42];
+        s.taper(0, needle, wide, low + 0.4, wide * 0.7, high + 0.4, y + 1, height - 3, seam);
+        s.taper(0, needle, low + 0.4, wide, high + 0.4, wide * 0.7, y + 1, height - 3, seam);
     }
     // Prongs holding the crystal
     for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) s.box(dx * 2.4, needle + dz * 2.4, 1, 1, 50, 4.4, C.armor);

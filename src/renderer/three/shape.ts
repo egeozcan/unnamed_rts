@@ -246,8 +246,20 @@ export class Shape {
     }
 
     /** Scales everything added so far about the origin. */
-    scale(factor: number): this {
-        for (const { geometry } of this.primitives) geometry.scale(factor, factor, factor);
+    scale(x: number, y = x, z = x): this {
+        for (const { geometry } of this.primitives) geometry.scale(x, y, z);
+        return this;
+    }
+
+    /** Moves everything added so far. */
+    move(x: number, y: number, z: number): this {
+        for (const { geometry } of this.primitives) geometry.translate(x, y, z);
+        return this;
+    }
+
+    /** Takes over every primitive of `other`, which must not be used afterwards. */
+    absorb(other: Shape): this {
+        this.primitives.push(...other.primitives);
         return this;
     }
 

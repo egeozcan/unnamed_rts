@@ -34,13 +34,15 @@ interface FinishSettings {
     readonly grime: number;
     /** Bevel width in world units. */
     readonly bevel: number;
+    /** How much of the paint's saturation is left: 1 is factory fresh. */
+    readonly saturation: number;
 }
 
 const FINISHES: Record<Finish, FinishSettings> = {
-    vanguard: { tile: 30, tint: 0.9, relief: 0.8, wear: 0.75, paintRoughness: 0.56, grounding: 8, grime: 0.5, bevel: 0.34 },
-    tidebound: { tile: 26, tint: 0.6, relief: 0.7, wear: 0.3, paintRoughness: 0.24, grounding: 6, grime: 0.12, bevel: 0.5 },
-    structure: { tile: 44, tint: 0.9, relief: 0.75, wear: 0.5, paintRoughness: 0.62, grounding: 14, grime: 0.5, bevel: 0.55 },
-    neutral: { tile: 30, tint: 0.9, relief: 1, wear: 0.4, paintRoughness: 0.8, grounding: 5, grime: 0.3, bevel: 0.4 },
+    vanguard: { tile: 30, tint: 0.9, relief: 0.8, wear: 0.75, paintRoughness: 0.56, grounding: 8, grime: 0.6, bevel: 0.34, saturation: 0.94 },
+    tidebound: { tile: 26, tint: 0.6, relief: 0.7, wear: 0.3, paintRoughness: 0.24, grounding: 6, grime: 0.12, bevel: 0.5, saturation: 1 },
+    structure: { tile: 44, tint: 0.9, relief: 0.75, wear: 0.5, paintRoughness: 0.62, grounding: 14, grime: 0.55, bevel: 0.55, saturation: 0.94 },
+    neutral: { tile: 30, tint: 0.9, relief: 1, wear: 0.4, paintRoughness: 0.8, grounding: 5, grime: 0.3, bevel: 0.4, saturation: 1 },
 };
 
 /** Direction the sun shines from. Over the viewer's left shoulder, so the faces the camera sees are lit. */
@@ -116,6 +118,7 @@ uniform float uPaintRoughness;
 uniform float uGrounding;
 uniform float uBevel;
 uniform float uGrime;
+uniform float uSaturation;
 varying vec3 vEdge;
 varying vec3 vSurf;
 varying vec3 vSurfNormal;
@@ -173,6 +176,8 @@ float detailAmount = isWater || isGlass || isCrystal || isLamp ? 0.0 : isCloth ?
 diffuseColor.rgb *= mix( 1.0, detail.b * 2.0, detailAmount * uTint );
 
 if ( isPlate ) diffuseColor.rgb *= 0.8 + 0.42 * detail.a;
+// Field paint is chalkier than the pure player colour
+if ( isPaint ) diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, uSaturation );
 if ( isCloth ) {
     // Weave, as long as it is coarse enough to see
     vec2 threads = detailUv * 4.0;
@@ -221,7 +226,7 @@ float bevelWidth = max( uBevel, pixel * 2.0 );
 float bevel = 1.0 - smoothstep( 0.0, bevelWidth, edgeDistance );
 bevel *= min( 1.0, 0.35 + uBevel / bevelWidth * 0.65 );
 float wearAmount = isRubber || isCloth || isGlass || isLamp ? 0.12 : isLacquer ? 0.25 : isCrystal ? 0.3 : isEnamel ? 0.3 : isWater ? 0.0 : 1.0;
-float wear = bevel * uWear * wearAmount * ( 0.45 + 0.9 * detail.a );
+float wear = bevel * uWear * wearAmount * ( 0.25 + 1.3 * smoothstep( 0.25, 0.75, detail.a * 0.6 + blotch * 0.4 ) );
 // Paint chips off along the corners, down to bare metal
 if ( isPaint ) {
     float band = 1.0 - smoothstep( 0.0, uBevel * 4.5, edgeDistance );
@@ -229,14 +234,17 @@ if ( isPaint ) {
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.205, 0.215 ), min( 0.85, chip * 1.3 ) );
 }
 float luma = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
-diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.35 + vec3( 0.09 + luma * 0.12 ), wear );
+diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.3 + vec3( 0.07 + luma * 0.04 ), wear );
 
 // Dust and shade gather toward the ground
 float height01 = smoothstep( 0.0, uGrounding, vGroundY );
 float side = 1.0 - 0.75 * max( vSurfNormal.y, 0.0 );
-float grounded = mix( 1.0, 0.5 + 0.5 * height01, side );
+float grounded = mix( 1.0, 0.64 + 0.36 * height01, side );
 grounded *= vSurfNormal.y < -0.5 ? 0.5 : 1.0;
 if ( isLamp ) grounded = 1.0;
+// Road dust, thickest on the running gear
+float dust = ( 1.0 - smoothstep( 0.0, uGrounding * 0.9, vGroundY - vLift ) ) * uGrime * ( 0.35 + blotch );
+if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.14, 0.085 ), min( 0.62, dust * 0.85 ) );
 diffuseColor.rgb *= grounded;
 `;
 
@@ -300,6 +308,7 @@ export function makeSurfaceMaterial(finish: Finish, teamInstanced: boolean): THR
             uGrounding: { value: settings.grounding },
             uGrime: { value: settings.grime },
             uBevel: { value: settings.bevel },
+            uSaturation: { value: settings.saturation },
         });
         shader.vertexShader = shader.vertexShader
             .replace('#include <color_pars_vertex>', VERTEX_PARS)
@@ -418,7 +427,7 @@ function platedTexel(): TexelSampler {
         const grime = fractalNoise(u, v, 5, 4);
         const scuff = fractalNoise(u * 1, v, 24, 2);
         out.height = -groove * 0.9 + rivet * 0.8 + scuff * 0.25;
-        out.tint = (0.86 + hash2(column + 3, row) * 0.24) * (0.82 + grime * 0.38) * (1 - groove * 0.5) + rivet * 0.12;
+        out.tint = (0.8 + hash2(column + 3, row) * 0.36) * (0.82 + grime * 0.38) * (1 - groove * 0.5) + rivet * 0.12;
         out.polish = Math.min(1, scuff * 1.1) * (1 - groove);
     };
 }

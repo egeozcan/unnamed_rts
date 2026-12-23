@@ -1,6 +1,6 @@
 import { C } from './palette.js';
 import { capsule, course, curve, inset, moved, plan, type Plan } from './curves.js';
-import { limb } from './parts.js';
+import { limb, oreLoad } from './parts.js';
 import { CURVED_CREASE, type Outline, type Paint, Shape } from './shape.js';
 import { Surface, surface } from './surfaces.js';
 import type { InfantryStyle, ModelDef, ModelPart } from './models.js';
@@ -40,14 +40,15 @@ function cap(s: Shape, paint: Paint = ivory): void {
     s.dome(0.7, 0, 12.6, 2.9, paint, 0.9, 10);
     s.cyl(0.6, 0, 2.95, 2.8, 12, 0.7, paint, 10);
     s.taper(0.2, 0, 5.4, 0.9, 2.6, 0.7, 13.6, 2.2, brass, -0.45);
+    visor(s);
 }
 
 export const tideboundCrew: Record<string, InfantryStyle> = {
     /** Rifle crew: white coat, short carbine, a gold jib folded on the back. */
     skipper: {
-        build: 'mariner', sleeves: slate, head: keel, torso: 'team', legs: slate,
+        build: 'mariner', sleeves: slate, head: keel, torso: 'team', legs: slate, girth: 0.92, stride: 2.4,
+        headgear: cap,
         gear: s => {
-            cap(s);
             // A folded kite: two gold wings standing off the shoulders, so one always faces the camera
             for (const side of [-1, 1]) {
                 const spine: Point[] = [[-2.4, 5.4, side * 0.4], [-3.4, 11, side * 0.6], [-4.4, 17.4, side * 1.6]];
@@ -59,78 +60,82 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             s.rod(7.4, 9.3, 1.4, 0.9, 1.8, brass, { segments: 8 });
             s.box(4.4, 1.4, 3.6, 0.6, 10, 0.4, sea);
         },
-        glow: visor,
         muzzle: [9.4, 9.3, 1.4],
     },
     /** Tank hunter: wide brass storm hat, a fat glass-cored tube on the shoulder. */
     needle: {
-        build: 'mariner', sleeves: slate, head: keel, torso: slate, legs: keel,
+        build: 'mariner', sleeves: slate, head: keel, torso: slate, legs: keel, girth: 1.14, stride: 2.2,
         grips: [[5, 9.8, 3.4], [1.2, 9.6, 4]],
-        gear: s => {
+        headgear: s => {
             // Heavy diver's helm with a team keel
             s.dome(0.5, 0, 12.4, 3.5, slate, 0.85, 12);
             s.cyl(0.5, 0, 3.6, 3.6, 11.9, 0.7, brass, 12);
             s.taper(-0.4, 0, 6.6, 1.6, 4, 1.1, 14, 2, 'team', -0.8);
+            visor(s);
+        },
+        gear: s => {
             s.rod(-7, 11.6, 4.7, 2.5, 4, ivory, { segments: 10, endRadius: 1.9 });
             s.rod(3.6, 11.6, 4.7, 1.9, 3.6, ivory, { segments: 10, endRadius: 2.3 });
             for (const x of [-3.4, 3]) s.rod(x, 11.6, 4.7, 2.25, 0.9, brass, { segments: 10 });
-            s.rod(7.2, 11.6, 4.7, 1.4, 3.4, brass, { segments: 6, endRadius: 0.1 });
-        },
-        glow: s => {
-            visor(s);
             s.rod(-3, 11.6, 4.7, 1.55, 7, sea, { segments: 10 });
+            s.rod(7.2, 11.6, 4.7, 1.4, 3.4, brass, { segments: 6, endRadius: 0.1 });
         },
         muzzle: [10.4, 11.6, 4.7],
     },
-    /** Fire warden: a brass turtle shell and a burning censer swung from a chain pole. */
+    /** Fire warden: broad and squat under a brass turtle shell, swinging a burning censer from a pole. */
     censer: {
-        build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: slate,
+        build: 'mariner', sleeves: ivory, head: keel, torso: slate, legs: slate, girth: 1.34, size: 0.96, stride: 1.4,
         grips: [[3.4, 7.4, -2.6], [2.8, 9.6, 3.2]],
+        headgear: cap,
         gear: s => {
-            s.sphere(-3, 9, 0, 4, brass, [0.7, 1.15, 1.05], 10);
-            for (const y of [7.2, 10.6]) s.cyl(-3, 0, 4, 4, y, 0.7, slate, 10);
-            cap(s);
-            limb(s, [-1, 8, 4.4], [6.6, 13.4, 3], 0.55, 0.45, keel);
-            limb(s, [6.6, 13.4, 3], [7.4, 9.6, 3], 0.25, 0.25, brass);
-            s.cyl(7.4, 3, 3, 1.4, 6, 2.8, brass, 10);
-            s.cyl(7.4, 3, 3.3, 3.3, 8.6, 0.6, ivory, 10);
+            // Scuted shell: brass dome, pearl rim, team spine
+            s.sphere(-3, 8.6, 0, 4.9, brass, [0.72, 1.15, 1.15], 12);
+            s.cyl(-2.4, 0, 5.4, 5.6, 7.4, 0.9, ivory, 12);
+            s.taper(-4.6, 0, 3.6, 1.8, 1.6, 1.2, 10.6, 3.8, 'team', 1);
+            limb(s, [-1, 8, 4.4], [7, 13.4, 3], 0.55, 0.45, keel);
+            limb(s, [7, 13.4, 3], [7.8, 9.6, 3], 0.25, 0.25, brass);
+            s.cyl(7.8, 3, 2.8, 1.2, 5.4, 2.6, brass, 10);
+            s.cyl(7.8, 3, 3.1, 3.1, 7.8, 0.6, ivory, 10);
+            // Licks of flame leaping from the coals
+            s.sphere(7.8, 8.6, 3, 2.5, ember, [1, 0.8, 1], 10);
+            for (const [a, tall] of [[0.4, 4], [2.5, 2.9], [4.6, 5]]) s.rod(7.8 + Math.cos(a) * 0.9, 9.2, 3 + Math.sin(a) * 0.9, 1.3, tall, a > 4 ? C.exhaust : ember, { pitch: 1.35, yaw: a + 1, segments: 6, endRadius: 0.1, open: true });
         },
-        glow: s => {
-            visor(s);
-            s.sphere(7.4, 9.6, 3, 2.5, ember, [1, 1, 1], 8);
-            s.gem(7.4, 12, 3, 1.5, ember, [0.8, 1.8, 0.8]);
-        },
-        muzzle: [7.8, 10, 3],
+        muzzle: [8.2, 10, 3],
     },
-    /** Engineer: pointed white cowl and a great golden tuning fork. */
+    /** Engineer: a long pearl robe, a helm swept back like a wave, and a great golden tuning fork. */
     tuner: {
-        build: 'mariner', sleeves: slate, head: keel, torso: ivory, legs: slate,
-        grips: [[3.6, 7.6, -2.8], [4, 7.4, 3.3]],
-        gear: s => {
-            // Smooth shell helm swept back into a point
+        build: 'mariner', sleeves: slate, head: keel, torso: ivory, legs: slate, girth: 0.92, robed: true,
+        grips: [[3.4, 7.6, -2.8], [4, 7.4, 4.3]],
+        headgear: s => {
             s.dome(0.7, 0, 12.2, 3, ivory, 0.95, 10);
-            s.rod(-0.4, 13.4, 0, 2.3, 5.4, 'team', { yaw: Math.PI, pitch: 0.5, endRadius: 0.2, segments: 8 });
-            s.box(-3.8, 0, 2.2, 5.2, 5.6, 5.6, brass);
-            s.box(-4.6, 0, 1.2, 3.2, 6.8, 3, keel);
-            s.rod(4.2, 1.6, 3.5, 0.7, 8, keel, { pitch: Math.PI / 2, segments: 6 });
-            s.box(4.2, 3.5, 1.5, 6.6, 9.4, 1.5, silk);
-            // Four prongs, so that it is a fork from every side
-            s.box(4.2, 3.5, 6.6, 1.5, 9.4, 1.5, silk);
-            for (const d of [-2.6, 2.6]) s.box(4.2, 3.5 + d, 1.4, 1.4, 10.4, 7, silk).box(4.2 + d, 3.5, 1.4, 1.4, 10.4, 7, silk);
-        },
-        glow: s => {
+            for (const [side, reach] of [[-1, 6.4], [0, 7.6], [1, 6.4]]) {
+                s.profile('xy', [[1.4, 14.6], [-1.6, 15.4], [-reach, 14.4], [-1.8, 12.4]], side * 1.9 - 0.4, 0.8, side ? ivory : 'team');
+            }
             visor(s);
-            s.gem(4.2, 14, 3.5, 1.7, sea, [0.8, 1.3, 0.8]);
         },
-        muzzle: [4.4, 14, 3.5],
+        gear: s => {
+            s.box(-3.4, 0, 2, 4.8, 5.6, 5.2, brass);
+            limb(s, [4.2, 0.6, 4.6], [4.2, 9.6, 4.6], 0.65, 0.75, keel);
+            // Round-bottomed fork, turned so that no usual heading shows it edge on
+            for (const side of [-1, 1]) {
+                const tine = [[0, 9.4], [2, 10], [2.9, 11.8], [2.9, 18]].map(([out, y]): Point => [4.2 + side * out * 0.38, y, 4.6 + side * out * 0.92]);
+                for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 0.85, 0.85, brass);
+                s.sphere(...tine[3], 1.15, brass, [1, 1, 1], 6);
+            }
+            s.gem(4.2, 14.6, 4.6, 1.5, sea, [0.8, 1.6, 0.8]);
+        },
+        muzzle: [4.4, 14.6, 4.6],
     },
     /** Heavy guard: finned helm, swallow-tailed cape, a glaive half again as tall as its bearer. */
     lancer: {
         build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: keel,
+        size: 1.06, stride: 2.6,
         grips: [[3.4, 6.8, 4.2], [5.4, 10.4, 4.8]],
-        gear: s => {
+        headgear: s => {
             cap(s);
             s.profile('xy', [[2.6, 14.4], [-0.4, 18.2], [-5, 17], [-3, 13.4]], -0.45, 0.9, 'team');
+        },
+        gear: s => {
             for (const side of [-1, 1]) {
                 const collar: Point[] = [[-1.6, 10.8, 0], [-2.2, 10.8, side * 2], [-0.6, 10.2, side * 3.8]];
                 const hem: Point[] = [[-5.4, 3.6, 0], [-8.8, 2.2, side * 3.4], [-4.6, 3.8, side * 5]];
@@ -139,9 +144,6 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             limb(s, [0.4, 1.4, 4.2], [8.2, 15.4, 5.2], 0.62, 0.62, keel);
             limb(s, [7.4, 14, 5.1], [8.6, 16.2, 5.2], 1.4, 1.1, brass);
             s.sphere(0.4, 1.4, 4.2, 1, brass, [1, 1, 1], 6);
-        },
-        glow: s => {
-            visor(s);
             s.profile('xy', [[7.6, 16.4], [10.4, 15.6], [12.2, 18.8], [12, 22], [9.6, 20]], 4.8, 0.9, sea);
         },
         muzzle: [12, 21, 5.2],
@@ -178,10 +180,7 @@ function dredger(): ModelDef {
     // Hopper with a pearl coaming, heaped with ore
     s.taper(-6.6, 0, 14.6, 15.4, 14, 14.8, 6.7, 2.6, ivory);
     s.box(-6.6, 0, 12, 12.8, 9.3, 0.2, keel);
-    s.gem(-8.8, 9.6, -2.8, 3.7, C.gold, [1.2, 0.9, 1.1], 0.2);
-    s.gem(-4, 9.4, -2.2, 3.1, C.goldLight, [1.1, 1, 1], 1.1);
-    s.gem(-4.8, 9.5, 3, 3.6, C.gold, [1.15, 0.9, 1.05], 0.5);
-    s.gem(-9.8, 9.3, 3, 2.8, C.goldDark, [1, 1, 1.2], -0.2);
+    oreLoad(s, -6.6, 9.2, 0, 11.6, 12.4, 4);
     for (const side of [-1, 1]) {
         capsule(s, -4.6, 7.6, side * 9.9, 19, 2.9, 'team');
         for (const x of [-9.5, 0.4]) s.rod(x, 7.6, side * 9.9, 2.95, 1.1, brass, { segments: 10 });
