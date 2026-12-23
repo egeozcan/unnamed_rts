@@ -26,7 +26,11 @@ export const C = {
     red: surface(0xc8342a, Surface.Enamel),
     lamp: surface(0xfff0c4, Surface.Lamp),
     skin: surface(0xd9ad85, Surface.Cloth),
+    /** Work clothes that say what their wearer does: high-visibility orange, and sooty fire hide. */
+    hivis: surface(0xf0741a, Surface.Cloth),
+    soot: surface(0x3b3d42, Surface.Cloth),
     olive: surface(0x646b40, Surface.Cloth),
+    ghillie: surface(0xb9b862, Surface.Cloth),
     camo: surface(0xa39a66, Surface.Cloth),
     pants: surface(0xb8ae8c, Surface.Cloth),
     webbing: surface(0x8d8160, Surface.Cloth),

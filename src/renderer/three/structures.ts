@@ -416,13 +416,6 @@ function serviceDepot(w: number, h: number): ModelDef {
             s.box(side * 39, lane, 32, 5, 2.6, 0.25, C.tarmacLight);
             s.box(lane, side * 39, 5, 32, 2.6, 0.25, C.tarmacLight);
         }
-        // Arrows pointing in to the table
-        for (const r of [side * 28, side * 53]) {
-            for (const arm of [-1, 1]) {
-                s.box(r, arm * 2, 7, 1.9, 2.6, 0.25, 'team', -arm * side * 0.78);
-                s.box(arm * 2, r, 1.9, 7, 2.6, 0.25, 'team', arm * side * 0.78);
-            }
-        }
     }
     // Kerbs and lamps along the ramps give the cross some thickness
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -453,8 +446,8 @@ function serviceDepot(w: number, h: number): ModelDef {
         s.box(side * 43, 0, 14, 6, 2.6, 0.2, C.black).box(0, side * 43, 6, 14, 2.6, 0.2, C.black);
         for (let i = 0; i < 5; i++) s.box(side * (37.6 + i * 2.7), 0, 1.2, 6, 2.7, 0.5, C.steel).box(0, side * (37.6 + i * 2.7), 6, 1.2, 2.7, 0.5, C.steel);
     }
-    // Robot welding arms at the corners
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    // Robot welding arms at the two southern corners
+    for (const [sx, sz] of [[-1, 1], [1, 1]]) {
         const x = sx * 25, z = sz * 25, yaw = Math.atan2(-sz, -sx);
         s.box(sx * 26, sz * 26, 13, 13, 0, 3.4, C.armorDark);
         s.cyl(x, z, 4, 5, 3.4, 4, C.armor, 12);
@@ -579,6 +572,12 @@ function pillbox(): ModelDef {
     s.loft(slabOf(17.6, 14.2), 5.6, 2, 0.93, C.concrete);
     s.loft(slabOf(14.6, 11.4), 7.6, 0.7, 0.92, 'team');
     s.cyl(0, 0, 6.8, 7.2, 8.2, 0.6, C.armorDark, 14);
+    // Roof furniture in the four corners: ammunition, a periscope, a vent and a radio mast
+    crate(s, -11.4, -7.4, 8.2, 4, C.olive, 0.3);
+    s.box(11.4, -7.6, 3.4, 3.4, 8.2, 2.6, C.armor).box(12.2, -7.6, 2.2, 2.2, 10.8, 1.2, C.glass);
+    s.cyl(-11.6, 7.4, 1.9, 1.9, 8.2, 2.2, C.steelDark, 8).cyl(-11.6, 7.4, 2.6, 2.6, 10.4, 0.7, C.steel, 8);
+    s.box(11.4, 7.4, 3, 2.4, 8.2, 1.6, C.armorDark).rod(11.4, 9.8, 7.4, 0.35, 5, C.steel, { pitch: Math.PI / 2, segments: 5 });
+    for (const side of [-1, 1]) s.box(side * 7, 13.4, 4.4, 0.7, 6, 1.2, C.hazard);
     for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
     const pivot: Vec3 = [0, 8.6, 0];
     const t = new Shape().loft([[5.6, 2.4], [5.6, -2.4], [2, -5], [-3.8, -4.6], [-5.6, 0], [-3.8, 4.6], [2, 5]], 0, 2.4, 0.78, C.armor, -0.2);
@@ -602,17 +601,21 @@ function obelisk(): ModelDef {
     for (const side of [-1, 1]) s.box(side * 16.4, z, 1.4, 28, 2.6, 0.5, C.hazard);
     s.taper(0, z, 27, 27, 19, 19, 2.6, 8, C.armorDark);
     s.taper(0, z, 20.4, 20.4, 18, 18, 10.6, 1.8, 'team');
+    roofMark(s, 0, z + 14.6, 2.6, 0.7);
     // Four claws gripping the foot of the monolith
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         s.taper(sx * 12, z + sz * 11, 7.4, 7.4, 4, 4, 2.6, 13, C.armor, -sx * 2.4);
         s.box(sx * 9.6, z + sz * 11, 4.6, 4.6, 15.2, 1.6, 'team');
         s.box(sx * 9.6, z + sz * 11, 2.2, 2.2, 16.8, 0.9, C.energyRed);
     }
-    // One dark slab of armour, wider than it is deep, split by a burning seam
-    s.taper(0, needle, 15, 11, 7.6, 6, 11, 36, C.armorDark);
+    // A pylon of poured concrete between two armoured rails
+    s.taper(0, needle, 15, 11, 7.6, 6, 11, 36, C.concrete);
     for (const side of [-1, 1]) s.taper(side * 5.9, needle, 3.6, 11.8, 2, 6.6, 11, 36, 'team', -side * 3);
-    s.taper(0, needle, 2.6, 11.6, 1.6, 6.6, 13, 33, C.energyRed);
-    for (const [y, k] of [[21, 0.86], [32, 0.7]]) s.box(0, needle, 16 * k, 12.4 * k, y, 1.6, C.armorLight);
+    // Collars in the yards' own hazard yellow, and three capacitors glowing between them
+    for (const [y, k] of [[18, 0.9], [27, 0.78], [36, 0.65]]) {
+        s.box(0, needle, 16.4 * k, 12.6 * k, y, 2, C.armorDark).box(0, needle + 6.3 * k, 9 * k, 0.8, y + 0.4, 1.2, C.hazard);
+        s.box(0, needle + 5.7 * k, 4.4 * k, 1.6, y + 3.2, 4, C.energyRed);
+    }
     // Horned crown around the crystal
     s.taper(0, needle, 9, 7.4, 11, 9, 46, 3, C.armor);
     for (const side of [-1, 1]) {

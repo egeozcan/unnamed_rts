@@ -325,11 +325,11 @@ export class Scene3D {
     private readonly renderer: THREE.WebGLRenderer;
     private readonly scene = new THREE.Scene();
     private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAMERA_DISTANCE * 2);
-    private readonly sun = new THREE.DirectionalLight(0xfff1dc, 3.4);
-    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x5c5a42, 0.95);
+    private readonly sun = new THREE.DirectionalLight(0xfff0d8, 3.9);
+    private readonly hemi = new THREE.HemisphereLight(0xd6e4ff, 0x54523c, 0.72);
 
     /** Fills the shade on the faces the camera sees. Casts no shadow. */
-    private readonly fill = new THREE.DirectionalLight(0xc4d6ff, 0.8);
+    private readonly fill = new THREE.DirectionalLight(0xb8ceff, 0.55);
 
     /** Plain vertex-coloured materials for projectiles and debris. */
     private readonly litMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });

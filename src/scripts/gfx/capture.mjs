@@ -21,7 +21,7 @@ const browser = await chromium.launch({
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 try {
-    const page = await browser.newPage({ viewport: { width: 2000, height: 1400 }, deviceScaleFactor: Number(process.env.DPR ?? 1) });
+    const page = await browser.newPage({ viewport: { width: 2000, height: 1600 }, deviceScaleFactor: Number(process.env.DPR ?? 1) });
     page.on('console', m => { if (['error', 'warning'].includes(m.type())) console.error('[page]', m.text()); });
     page.on('pageerror', e => console.error('[pageerror]', e.message));
     await page.goto(url);

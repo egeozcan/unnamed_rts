@@ -167,6 +167,9 @@ export function makeGroundMaterial({ turf, earth }: GroundTextures): THREE.MeshL
             vec3 turf = mix( turfNear.rgb, texture2D( map, turned * 0.61 + 0.4 ).rgb, 0.25 );
             // Lush hollows and sun-dried rises
             turf *= mix( vec3( 0.72, 0.84, 0.8 ), vec3( 1.26, 1.18, 0.98 ), smoothstep( 0.3, 0.7, middle * 0.55 + broad * 0.25 + fine * 0.2 ) );
+            // Whole meadows gone to straw, big enough to steer by when zoomed out
+            float meadow = smoothstep( 0.54, 0.6, texture2D( map, turned.yx * 0.047 + 0.83 ).a + ( fine - 0.5 ) * 0.14 );
+            turf = mix( turf, vec3( dot( turf, vec3( 0.4, 0.5, 0.1 ) ) ) * vec3( 1.5, 1.32, 0.8 ), meadow * 0.42 );
             vec4 earth = texture2D( uEarth, vMapUv * ${(GROUND_TILE / EARTH_TILE).toFixed(1)} );
             earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.2 ) * mix( 0.74, 1.24, fine ) * mix( 0.88, 1.12, middle );
             float ragged = ( fine - turfNear.a ) * 0.1 + ( turfNear.g - 0.09 ) * 0.42;

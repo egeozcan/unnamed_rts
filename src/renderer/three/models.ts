@@ -68,7 +68,7 @@ export interface ModelDef {
 // ---------------------------------------------------------------------------------------------
 
 /** Crews are drawn larger than their collision radius: at normal zoom they are only a few pixels wide. */
-export const INFANTRY_SCALE = 1.3;
+export const INFANTRY_SCALE = 1.42;
 
 export interface InfantryStyle {
     /**
@@ -150,7 +150,7 @@ function infantry(style: InfantryStyle): ModelDef {
         const elbow: Vec3 = [(shoulder[0] + grip[0]) / 2 - 0.9, (shoulder[1] + grip[1]) / 2 - 1.3, (shoulder[2] + grip[2]) / 2 + side * 1.5];
         limb(trunk, shoulder, elbow, 1.35, 1.1, trooper ? 'team' : style.sleeves ?? C.pants);
         limb(trunk, elbow, grip, 1.15, 0.85, style.sleeves ?? C.pants);
-        trunk.sphere(...grip, 1.05, trooper ? C.gunmetal : C.skin, [1, 1, 1], 6);
+        trunk.gem(...grip, 1.15, trooper ? C.webbing : C.skin);
         // Upward-facing shoulder caps keep the owner readable from the camera's side
         if (trooper) {
             trunk.taper(0.2, side * 3.9 * girth, 4.2, 3 * girth, 3, 1.8, 9.1, 2, 'team');
@@ -168,8 +168,8 @@ function infantry(style: InfantryStyle): ModelDef {
         for (const side of [-1, 1]) head.box(0.8, side * 2.4, 1.6, 0.7, 10.6, 1.8, C.gunmetal);
     }
     if (style.beret !== undefined) {
-        head.sphere(0.5, 13.8, 0.6, 2.9, style.beret, [1.02, 0.42, 1.2], 10);
-        head.box(2.6, -0.4, 0.9, 1.3, 13.6, 1, C.goldLight);
+        head.sphere(0.4, 13.7, 0.7, 3.25, style.beret, [1.04, 0.42, 1.2], 10);
+        head.box(2.9, -0.4, 0.9, 1.3, 13.6, 1, C.goldLight);
     }
     style.headgear?.(head);
     trunk.absorb(head.move(-1, -10.2, 0).scale(HEAD_SCALE).move(1, 10.6, 0));

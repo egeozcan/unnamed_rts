@@ -227,6 +227,21 @@ function barracks(w: number, h: number): ModelDef {
         const [z, , top] = half[i], [z2, , top2] = half[i + 1];
         s.rod(0, 4.3 + top, z, 1, Math.hypot(z - z2, top - top2) + 0.4, brass, { yaw: -Math.PI / 2, pitch: Math.atan2(top2 - top, z - z2), segments: 6 });
     }
+    // Pearl ribs, rows of portholes, and a lantern deck riding on the ridge
+    for (const i of [1, 2, 3, 4]) {
+        const [z, x, top] = half[i];
+        for (const side of [-1, 1]) {
+            const rib = (u: number, v: number): Vec3 => [side * x * u, v, z];
+            limb(s, rib(1.02, 7), rib(0.8, 2.4 + top * 0.86), 0.9, 0.8, brass);
+            limb(s, rib(0.8, 2.4 + top * 0.86), rib(0.4, 4 + top), 0.8, 0.8, ivory);
+            limb(s, rib(0.4, 4 + top), rib(0, 4.6 + top), 0.8, 0.8, ivory);
+        }
+    }
+    for (const z of [18, 6, -4]) for (const side of [-1, 1]) s.sphere(side * (z === -4 ? 12.6 : 16.6), 11.4, z, 1.9, sea, [0.8, 0.8, 1], 8);
+    s.box(0, 9, 9.6, 14, 18.4, 2.2, ivory).box(0, 9, 7, 11, 20.6, 1.8, sea);
+    s.taper(0, 9, 11.4, 15.6, 5, 9, 22.4, 2.6, 'team').sphere(0, 25.6, 9, 1.4, brass, [1, 1, 1], 8);
+    // Oars stacked along the quay
+    for (const x of [-21.6, 21.6]) for (const d of [0, 1.8]) s.rod(x + Math.sign(x) * d * 0.4, 3 + d, -2, 0.6, 26, brass, { yaw: -Math.PI / 2, segments: 6 }).box(x + Math.sign(x) * d * 0.4, 25, 2.2, 6, 2.6 + d, 0.7, 'team');
     s.box(0, 33.6, 10, 1.4, 2, 7.6, brass);
     s.box(0, 34.2, 7.4, 1, 2, 6.2, keel);
     s.box(0, 34.6, 6.4, 0.4, 6.6, 0.8, sea);
@@ -456,7 +471,7 @@ function samSite(): ModelDef {
     for (const [z, yaw] of [[-8.2, -0.16], [-2.8, -0.05], [2.8, 0.05], [8.2, 0.16]]) {
         const on = (d: number): Vec3 => [-4 + cos * d * Math.cos(yaw), 4.6 + sin * d, z + cos * d * Math.sin(yaw)];
         t.rod(...on(-1), 2.3, 3.4, slate, { pitch, yaw, segments: 10 }).rod(...on(2), 2.5, 1.2, brass, { pitch, yaw, segments: 10 });
-        missiles.push(new Shape().rod(...on(3), 1.9, 7.4, ivory, { pitch, yaw, segments: 10 })
+        missiles.push(new Shape().rod(...on(3), 1.9, 7.4, keel, { pitch, yaw, segments: 10 })
             .rod(...on(8), 2, 1, brass, { pitch, yaw, segments: 10 }).rod(...on(10.4), 2.3, 5, ember, { pitch, yaw, segments: 8, endRadius: 0.1 }));
         tips.push(on(15.2));
     }

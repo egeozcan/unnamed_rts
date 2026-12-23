@@ -163,12 +163,15 @@ vec3 tiltNormal( vec3 p, vec3 n, vec2 slope ) {
 /** A soft procedural sky for reflections: bright horizon, blue zenith, dark ground, and the sun's glare. */
 vec3 skyLight( vec3 dir, float blur ) {
     float up = dir.y;
+    // Two bright windows in the clouds give glossy curves a crisp highlight to carry around
+    float crisp = 0.015 + blur * 0.35;
+    float window = smoothstep( 0.86 - crisp, 0.86 + crisp, dot( dir, normalize( vec3( -0.55, 0.8, 0.22 ) ) ) ) + 0.45 * smoothstep( 0.95 - crisp, 0.95 + crisp, dot( dir, normalize( vec3( 0.5, 0.75, 0.45 ) ) ) );
     vec3 sky = mix( vec3( 1.05, 1.0, 0.9 ), vec3( 0.36, 0.52, 0.8 ), smoothstep( 0.05, 0.95, up ) );
     vec3 ground = vec3( 0.13, 0.14, 0.1 );
     float edge = 0.08 + blur * 0.6;
     vec3 light = mix( ground, sky, smoothstep( -edge, edge, up ) );
     float cloud = sin( dir.x * 7.0 + dir.z * 3.0 ) * sin( dir.z * 6.0 - dir.x * 2.0 );
-    return light * ( 1.0 + 0.45 * cloud * ( 1.0 - blur ) );
+    return light * ( 1.0 + 0.45 * cloud * ( 1.0 - blur ) ) + vec3( 2.6, 2.5, 2.3 ) * window * ( 1.0 - blur ) * ( 1.0 - blur );
 }
 `;
 
@@ -251,7 +254,7 @@ float pixel = max( length( edgeSlope ), 1e-4 );
 float bevelWidth = max( uBevel, pixel * 2.0 );
 float bevel = 1.0 - smoothstep( 0.0, bevelWidth, edgeDistance );
 bevel *= min( 1.0, 0.35 + uBevel / bevelWidth * 0.65 );
-float wearAmount = isRubber || isCloth || isGlass || isLamp ? 0.12 : isLacquer ? 0.25 : isCrystal ? 0.3 : isEnamel ? 0.3 : isWater ? 0.0 : 1.0;
+float wearAmount = isRubber ? 0.5 : isCloth || isGlass || isLamp ? 0.12 : isLacquer ? 0.25 : isCrystal ? 0.3 : isEnamel ? 0.3 : isWater ? 0.0 : 1.0;
 float wear = bevel * uWear * wearAmount * ( 0.12 + 1.5 * smoothstep( 0.4, 0.66, detail.a * 0.35 + blotch * 0.65 ) );
 // Rain has drawn the dirt down the walls
 if ( isPaint || isPlate || isStone ) {
@@ -282,14 +285,14 @@ diffuseColor.rgb *= grounded;
 `;
 
 const FRAGMENT_ROUGHNESS = /* glsl */ `
-float roughnessFactor = isPaint ? uPaintRoughness : isMetal ? 0.3 : isPlate ? 0.6 : isGlass ? 0.08 : isWater ? 0.16 : isEnamel ? 0.36 : isCrystal ? 0.2 : isLacquer ? 0.2 : isStone ? 0.92 : isCloth ? 1.0 : 0.96;
+float roughnessFactor = isPaint ? uPaintRoughness : isMetal ? 0.24 : isPlate ? 0.6 : isGlass ? 0.08 : isWater ? 0.16 : isEnamel ? 0.36 : isCrystal ? 0.2 : isLacquer ? 0.13 : isStone ? 0.92 : isCloth ? 1.0 : 0.96;
 roughnessFactor = clamp( roughnessFactor + ( 0.5 - detail.a ) * 0.3 * detailAmount + vBurnt * 0.5, 0.06, 1.0 );
 // A glossy bevel only a pixel wide would glitter: the thinner it is on screen, the duller it gets
 roughnessFactor = mix( roughnessFactor, max( roughnessFactor, 0.62 ), bevel * smoothstep( 0.7, 1.6, bevelWidth / uBevel ) );
 `;
 
 const FRAGMENT_METALNESS = /* glsl */ `
-float metalnessFactor = ( isMetal ? 0.72 : isPlate ? 0.3 : isCrystal ? 0.35 : 0.0 ) * ( 1.0 - vBurnt );
+float metalnessFactor = ( isMetal ? 0.88 : isPlate ? 0.3 : isCrystal ? 0.35 : 0.0 ) * ( 1.0 - vBurnt );
 `;
 
 const FRAGMENT_NORMAL = /* glsl */ `
@@ -312,10 +315,17 @@ const FRAGMENT_REFLECTION = /* glsl */ `
     worldBounce = normalize( worldBounce + vec3( vSurf.x, vSurf.y, vSurf.z ) * 0.012 );
     float fresnel = pow( 1.0 - clamp( normal.z, 0.0, 1.0 ), 4.0 );
     float gloss = 1.0 - roughnessFactor;
-    vec3 tint = isGlass ? vec3( 0.12, 0.2, 0.3 ) : isLacquer ? vec3( 0.1 ) : mix( vec3( 0.045 ), diffuseColor.rgb, metalnessFactor );
+    vec3 tint = isRubber || isCloth || isStone ? vec3( 0.008 ) : isGlass ? vec3( 0.12, 0.2, 0.3 ) : isLacquer ? vec3( 0.1 ) : mix( vec3( 0.045 ), diffuseColor.rgb, metalnessFactor );
     vec3 mirrored = skyLight( worldBounce, roughnessFactor );
     // Lamps ignore the sun and burn hottest where they face the viewer
-    if ( isLamp ) outgoingLight = mix( outgoingLight, diffuseColor.rgb * ( 0.62 + 0.45 * normal.z ) * mix( 0.6, 1.0, smoothstep( 0.0, 0.9, edgeDistance ) ) + vec3( 0.2 ) * smoothstep( 0.5, 2.4, min( edgeDistance, 3.0 ) ) * pow( max( normal.z, 0.0 ), 4.0 ), 1.0 - vBurnt );
+    if ( isLamp ) {
+        // Lit from within: a deep saturated rim, a bright heart, and a glint on the glass over it
+        float heart = min( smoothstep( 0.3, 0.98, normal.z ), smoothstep( -0.4, 3.0, min( edgeDistance, 4.0 ) ) );
+        vec3 deep = diffuseColor.rgb * mix( diffuseColor.rgb, vec3( 1.0 ), 0.25 ) * 0.6;
+        vec3 ember = mix( deep, diffuseColor.rgb * 1.08, smoothstep( 0.0, 0.7, heart ) ) + vec3( 0.42 ) * pow( heart, 4.0 );
+        float glint = smoothstep( 0.955, 0.975, dot( normal, normalize( vec3( -0.42, 0.5, 0.76 ) ) ) );
+        outgoingLight = mix( outgoingLight, mix( ember, vec3( 1.0 ), glint * 0.65 ), 1.0 - vBurnt );
+    }
     if ( isFlame ) {
         // Tongues lick out where the shape turns away from the viewer
         float tongue = texture2D( uDetail, vec2( vSurf.x + vSurf.z, vSurf.y * 0.5 ) * 0.075 ).a;
@@ -327,6 +337,14 @@ const FRAGMENT_REFLECTION = /* glsl */ `
     if ( ! isLamp ) {
         float warmth = dot( ( vec4( normal, 0.0 ) * viewMatrix ).xyz, vec3( ${SUN_DIRECTION.toArray().map(v => v.toFixed(3)).join(', ')} ) );
         outgoingLight *= mix( vec3( 0.74, 0.84, 1.06 ), vec3( 1.1, 1.05, 0.95 ), smoothstep( -0.1, 0.8, warmth ) );
+    }
+    // Light thrown by lamps nearby (occlusion.ts)
+    if ( ! isLamp && vLayer > 0.5 ) {
+        vec4 above = texture( uHeights, vec3( ( vSurf.xz - vFrame.xy ) * vFrame.z + 0.5, vLayer ) );
+        // Not on what lies in the shade below the lamp
+        vec2 thrown = above.ba * vec2( 1.0 - smoothstep( 1.5, 5.0, above.r * vFrame.w - vSurf.y ), 1.0 );
+        vec3 hue = clamp( abs( mod( thrown.y * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 );
+        outgoingLight += ( diffuseColor.rgb + 0.06 ) * hue * smoothstep( 0.03, 0.7, thrown.x ) * 1.5 * ( 1.0 - vBurnt );
     }
     // Keep single-pixel glare from burning out
     if ( ! isLamp ) outgoingLight = min( outgoingLight, diffuseColor.rgb * 1.5 + 0.35 );

@@ -53,7 +53,8 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             for (const side of [-1, 1]) {
                 const spine: Point[] = [[-2.4, 4.4, side * 0.4], [-3.4, 11, side * 0.6], [-4.4, 18, side * 1.4]];
                 const edge: Point[] = [[-4.8, 4.6, side * 4.2], [-7, 11.4, side * 7.6], [-6.6, 17, side * 6]];
-                s.ribbon(spine, edge, silk);
+                s.ribbon(spine, edge, 'team');
+                for (const i of [0, 1, 2]) limb(s, spine[i], edge[i], 0.4, 0.3, ivory);
             }
             limb(s, [-2.4, 5, 0], [-4.4, 17.6, 0], 0.55, 0.4, ivory);
             s.taper(4.6, 1.4, 6.6, 1.9, 5.2, 1.8, 8.3, 1.8, ivory);
@@ -74,13 +75,19 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             visor(s);
         },
         gear: s => {
-            s.rod(-7, 11.6, 4.7, 2.5, 4, ivory, { segments: 10, endRadius: 1.9 });
-            s.rod(3.6, 11.6, 4.7, 1.9, 3.6, ivory, { segments: 10, endRadius: 2.3 });
+            // Harpoon ballista: a great bow standing across the stock, drawn by two cords of light
+            s.rod(-5.4, 11.6, 4.7, 1.7, 3, ivory, { segments: 8 }).rod(3.6, 11.6, 4.7, 1.9, 3, ivory, { segments: 8 });
+            for (const side of [-1, 1]) {
+                const bend: Point = [6.4, 11.6 + side * 3.6, 4.7 + side * 2.8], horn: Point = [2.6, 11.6 + side * 6.6, 4.7 + side * 5];
+                limb(s, [5.4, 11.6, 4.7], bend, 1.1, 0.9, brass);
+                limb(s, bend, horn, 0.9, 0.5, ivory);
+                limb(s, horn, [-3, 11.6, 4.7], 0.25, 0.25, sea);
+            }
             for (const x of [-3.4, 3]) s.rod(x, 11.6, 4.7, 2.25, 0.9, brass, { segments: 8 });
             s.rod(-3, 11.6, 4.7, 1.55, 7, sea, { segments: 8 });
-            s.rod(7.2, 11.6, 4.7, 1.4, 3.4, brass, { segments: 6, endRadius: 0.1 });
+            s.rod(6.6, 11.6, 4.7, 1.5, 6, brass, { segments: 6, endRadius: 0.1 });
         },
-        muzzle: [10.4, 11.6, 4.7],
+        muzzle: [12.4, 11.6, 4.7],
     },
     /** Fire warden: broad and squat under a brass turtle shell, swinging a burning censer from a pole. */
     censer: {
@@ -115,11 +122,11 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             limb(s, [2.8, 0.6, 6], [2.8, 9.6, 6], 0.65, 0.75, keel);
             // Round-bottomed fork, turned so that no usual heading shows it edge on
             for (const side of [-1, 1]) {
-                const tine = [[0, 9], [2.4, 9.8], [3.6, 12], [3.6, 18.4]].map(([out, y]): Point => [2.8 + side * out * 0.38, y, 6 + side * out * 0.92]);
+                const tine = [[0, 8.6], [3.4, 9.4], [5, 12], [5, 18.6]].map(([out, y]): Point => [2.8 + side * out * 0.38, y, 6 + side * out * 0.92]);
                 for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 1.2, 1.2, brass);
                 s.sphere(...tine[3], 1.6, brass, [1, 1, 1], 6);
             }
-            s.gem(2.8, 14.8, 6, 1.9, sea, [0.8, 1.6, 0.8]);
+            s.gem(2.8, 14.6, 6, 2.3, sea, [0.8, 1.6, 0.8]);
         },
         muzzle: [3, 14.6, 6],
     },
@@ -127,7 +134,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
     lancer: {
         build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: keel,
         size: 1.08, girth: 1, hem: 2.6, stride: 2.6,
-        grips: [[3, 6.8, 5.6], [2.6, 10.4, 6]],
+        grips: [[4.6, 8.4, -3.4], [2.4, 8.8, 4.8]],
         headgear: s => {
             cap(s);
             s.profile('xy', [[2.6, 14.4], [-0.4, 18.2], [-5, 17], [-3, 13.4]], -0.45, 0.9, 'team');
@@ -138,12 +145,15 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
                 const hem: Point[] = [[-5.4, 3.6, 0], [-8.8, 2.2, side * 3.4], [-4.6, 3.8, side * 5]];
                 s.ribbon(collar, hem, 'team');
             }
-            limb(s, [3.6, 1.4, 5.2], [1.8, 17.4, 6.6], 0.75, 0.75, keel);
-            limb(s, [2.1, 15.2, 6.4], [1.8, 17.8, 6.6], 1.5, 1.2, brass);
-            s.sphere(3.6, 1.4, 5.2, 1.1, brass, [1, 1, 1], 6);
-            s.profile('xy', [[0, 17.2], [3.8, 17], [4.6, 20.4], [2.6, 24], [-0.4, 20.8]], 6.1, 1.1, sea);
+            // Couched lance with a pennon, and a pearl shield on the other arm
+            limb(s, [-8.6, 6.8, 4.8], [12, 10.4, 4.8], 0.75, 0.75, keel);
+            limb(s, [9.6, 10, 4.8], [12.4, 10.5, 4.8], 1.5, 1.2, brass);
+            s.profile('xy', [[11.8, 9.2], [13, 12.6], [15.6, 13], [20, 11.8], [15.4, 9.8]], 4.2, 1.2, sea);
+            s.profile('xy', [[3.6, 8.6], [9.8, 9.8], [9, 6.4], [4.6, 4.6]], 4.6, 0.4, 'team');
+            s.rod(5, 8.4, -3.8, 4.6, 0.8, brass, { segments: 12, yaw: 0.3 }).rod(5.6, 8.4, -4, 4.1, 0.7, ivory, { segments: 12, yaw: 0.3 });
+            s.sphere(6.2, 8.4, -4.2, 1.6, sea, [0.7, 1, 1], 8);
         },
-        muzzle: [2.6, 23, 6.6],
+        muzzle: [19, 11.6, 4.8],
     },
 };
 
@@ -287,11 +297,11 @@ function veil(): ModelDef {
     s.rod(3.4, 7.1, 9.3, 1.75, 5.4, slate, { yaw: 0.12, pitch: 0.15 });
     s.rod(8.4, 7.9, 9.9, 2, 1.2, ivory, { yaw: 0.12, pitch: 0.15 });
     s.rod(9.6, 8.1, 10, 1.5, 3, brass, { yaw: 0.12, pitch: 0.15, endRadius: 0.2, segments: 6 });
-    // Interceptors stand ready all along the ring, tips outward
+    // Interceptors stand ready in fat pearl tubes all along the ring
     for (const a of [0.45, 1.25, 2.05]) {
         const x = -0.6 - Math.cos(a) * 10.9, z = Math.sin(a) * 10.9, yaw = Math.atan2(z, x);
-        s.rod(x, 6, z, 1.7, 3.6, ivory, { pitch: 1.05, yaw, segments: 6 });
-        s.rod(x + Math.cos(yaw) * 1.8, 9.1, z + Math.sin(yaw) * 1.8, 1.25, 2.8, ember, { pitch: 1.05, yaw, segments: 6, endRadius: 0.15, open: true });
+        s.rod(x, 6, z, 2.1, 3.2, ivory, { pitch: 1.05, yaw, segments: 8 });
+        s.sphere(x + Math.cos(yaw) * 1.7, 9, z + Math.sin(yaw) * 1.7, 1.45, ember, [1, 0.8, 1], 6);
     }
     s.mirrorZ();
     s.cyl(-0.2, 0, 8.6, 7, 1.8, 2.6, keel, 14);

@@ -33,11 +33,11 @@ const MODEL_HEIGHTS: Record<string, number> = {
     conyard: 33,
     power: 38,
     refinery: 35,
-    barracks: 24,
+    barracks: 26,
     factory: 34,
     turret: 23,
     sam_site: 18,
-    pillbox: 13,
+    pillbox: 15,
     obelisk: 58,
     tech: 31,
     airforce_command: 40,
@@ -46,8 +46,8 @@ const MODEL_HEIGHTS: Record<string, number> = {
     // Vehicles
     harvester: 21,
     jeep: 12,
-    apc: 16,
-    light: 15,
+    apc: 19,
+    light: 14,
     heavy: 20,
     flame_tank: 16,
     stealth: 20,
@@ -57,16 +57,16 @@ const MODEL_HEIGHTS: Record<string, number> = {
     mcv: 19,
     induction_rig: 19,
     demo_truck: 16,
-    hijacker: 26,
-    grenadier: 27,
-    engineer: 23,
-    rocket: 22,
+    hijacker: 28,
+    grenadier: 30,
+    engineer: 25,
+    rocket: 24,
     // Tidebound crews and skimmers, including sails and elevated equipment
-    skipper: 27,
-    needle: 23,
-    censer: 21,
-    tuner: 30,
-    lancer: 36,
+    skipper: 30,
+    needle: 30,
+    censer: 23,
+    tuner: 32,
+    lancer: 29,
     dredger: 16,
     skipjack: 14,
     manta: 12,
@@ -79,16 +79,16 @@ const MODEL_HEIGHTS: Record<string, number> = {
     petrel: 8,
 };
 
-const INFANTRY_HEIGHT = 21;
+const INFANTRY_HEIGHT = 23;
 
 // Maximum projected reach beyond the model-height lift, rounded up in world units.
 // Only needed where a model can overhang its radius. Verified against the vertices
 // in three-view.test.ts so the overlay doesn't have to measure geometry during play.
 const UNIT_OVERHANG: Partial<Record<UnitKey, number>> = {
-    rifle: 9, rocket: 13, engineer: 12, sniper: 17, flamer: 8, grenadier: 8, commando: 13, jeep: 16,
-    apc: 16, light: 20, heavy: 23, flame_tank: 16, artillery: 30, mammoth: 22, heli: 19, harrier: 15,
-    induction_rig: 22, hijacker: 10, skipper: 11, needle: 12, tuner: 15, lancer: 11, skipjack: 12,
-    manta: 20, breaker: 21, petrel: 20,
+    rifle: 9, rocket: 14, engineer: 14, sniper: 18, flamer: 9, grenadier: 9, commando: 14, jeep: 16,
+    apc: 13, light: 19, heavy: 23, flame_tank: 16, artillery: 30, mammoth: 22, heli: 19, harrier: 15,
+    induction_rig: 22, hijacker: 11, skipper: 12, needle: 16, censer: 9, tuner: 19, lancer: 25,
+    skipjack: 12, manta: 20, breaker: 21, petrel: 20,
 };
 
 export function unitBarExtent(unit: UnitEntity): number {

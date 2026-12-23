@@ -48,11 +48,11 @@ function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
     group.rotation.y = YAW;
     scene.add(group);
     // Same light as in the game (see Scene3D)
-    scene.add(new THREE.HemisphereLight(0xd6e4ff, 0x5c5a42, 0.95));
-    const fill = new THREE.DirectionalLight(0xc4d6ff, 0.8);
+    scene.add(new THREE.HemisphereLight(0xd6e4ff, 0x54523c, 0.72));
+    const fill = new THREE.DirectionalLight(0xb8ceff, 0.55);
     fill.position.set(0.45, 0.6, 1);
     scene.add(fill);
-    const sun = new THREE.DirectionalLight(0xfff1dc, 3.4);
+    const sun = new THREE.DirectionalLight(0xfff0d8, 3.9);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -0.0008;
