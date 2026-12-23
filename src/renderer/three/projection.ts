@@ -57,10 +57,10 @@ const MODEL_HEIGHTS: Record<string, number> = {
     mcv: 19,
     induction_rig: 19,
     demo_truck: 16,
-    hijacker: 30,
-    grenadier: 24,
+    hijacker: 29,
+    grenadier: 23,
     engineer: 28,
-    rocket: 24,
+    rocket: 23,
     sniper: 19,
     // Tidebound crews and skimmers, including sails and elevated equipment
     skipper: 30,
@@ -86,9 +86,9 @@ const INFANTRY_HEIGHT = 23;
 // Only needed where a model can overhang its radius. Verified against the vertices
 // in three-view.test.ts so the overlay doesn't have to measure geometry during play.
 const UNIT_OVERHANG: Partial<Record<UnitKey, number>> = {
-    rifle: 12, rocket: 14, engineer: 15, sniper: 23, flamer: 9, grenadier: 13, commando: 14, jeep: 16,
+    rifle: 15, rocket: 14, engineer: 15, sniper: 23, flamer: 9, grenadier: 12, commando: 14, jeep: 16,
     apc: 15, light: 24, heavy: 23, flame_tank: 16, artillery: 29, mammoth: 22, heli: 28, harrier: 16,
-    induction_rig: 22, hijacker: 10, skipper: 16, needle: 16, censer: 12, tuner: 24, lancer: 24,
+    induction_rig: 22, hijacker: 9, skipper: 16, needle: 16, censer: 12, tuner: 24, lancer: 23,
     skipjack: 16, manta: 22, breaker: 23, petrel: 20,
 };
 

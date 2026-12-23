@@ -42,9 +42,9 @@ describe('unit model budgets', () => {
         // One instanced bucket per part. Compare averages so adding new unit types is possible.
         expect(parts / units.length).toBeLessThanOrEqual(59 / 24);
         // Draw calls are what limits big battles, so that budget is still the original one. Vertices are cheap by
-        // comparison: a 400-unit army at this limit is about 350k triangles.
-        expect(triangles / units.length).toBeLessThanOrEqual(880);
-        expect(infantryTriangles / infantryCount).toBeLessThanOrEqual(750);
+        // comparison: a 400-unit army at these limits is about 430k triangles.
+        expect((triangles - infantryTriangles) / (units.length - infantryCount)).toBeLessThanOrEqual(965);
+        expect(infantryTriangles / infantryCount).toBeLessThanOrEqual(1200);
     });
 });
 

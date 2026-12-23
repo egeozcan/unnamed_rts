@@ -265,6 +265,36 @@ export class Shape {
         return this;
     }
 
+    /**
+     * A closed skin drawn over cross-sections, each a ring of the same number of points: limbs that bend without
+     * a joint, torsos, robes. `base` false leaves the first ring open, where something else covers it.
+     */
+    skin(rings: readonly (readonly Point3[])[], paint: Paint, crease = ROUND_CREASE, base = true): this {
+        const n = rings[0].length;
+        const faces: Point3[][] = [];
+        for (let r = 0; r + 1 < rings.length; r++) {
+            for (let i = 0; i < n; i++) {
+                const j = (i + 1) % n;
+                faces.push([rings[r][i], rings[r][j], rings[r + 1][j]], [rings[r][i], rings[r + 1][j], rings[r + 1][i]]);
+            }
+        }
+        const last = rings[rings.length - 1];
+        for (let i = 1; i + 1 < n; i++) {
+            faces.push([last[0], last[i], last[i + 1]]);
+            if (base) faces.push([rings[0][0], rings[0][i + 1], rings[0][i]]);
+        }
+        // Rings may run either way round: the volume's sign says whether the faces look outward
+        const [ox, oy, oz] = rings[0][0];
+        let volume = 0;
+        for (const [a, b, c] of faces) {
+            const [ax, ay, az, bx, by, bz, cx, cy, cz] = [a[0] - ox, a[1] - oy, a[2] - oz, b[0] - ox, b[1] - oy, b[2] - oz, c[0] - ox, c[1] - oy, c[2] - oz];
+            volume += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces.flatMap(([a, b, c]) => volume > 0 ? [...a, ...b, ...c] : [...a, ...c, ...b]), 3));
+        return this.push(geometry, paint, crease);
+    }
+
     /** Tips everything so far back about a line across the model at height y, the bow going up. */
     tilt(pitch: number, y: number): this {
         for (const { geometry } of this.primitives) geometry.translate(0, -y, 0).rotateZ(pitch).translate(0, y, 0);

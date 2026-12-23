@@ -3,7 +3,8 @@ import { capsule, course, curve, inset, moved, plan, type Plan } from './curves.
 import { limb, oreLoad } from './parts.js';
 import { CURVED_CREASE, type Outline, type Paint, Shape } from './shape.js';
 import { Surface, surface } from './surfaces.js';
-import type { InfantryStyle, ModelDef, ModelPart } from './models.js';
+import type { InfantryStyle } from './infantry.js';
+import type { ModelDef, ModelPart } from './models.js';
 
 /**
  * The fleet's palette: pearl-white lacquered shell over a dark keel, polished brass fittings, and sea-glass
@@ -134,13 +135,14 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             }
             s.obox(3, 5.4, 0, 0.5, 8.4, 2.4, 'teamCloth', 0.24);
             s.gem(13, 10.6, 0.4, 2.4, sea, [1.6, 0.9, 0.9]);
+            s.rod(7.4, 9.3, 0.4, 0.9, 2.8, brass, { pitch: 0.2, segments: 6, endRadius: 1.4 }); // the crystal's socket
         },
         muzzle: [17, 11, 0.4],
     },
     /** Heavy guard: finned helm, swallow-tailed cape, a glaive half again as tall as its bearer. */
     lancer: {
         build: 'mariner', sleeves: ivory, head: keel, torso: ivory, legs: keel,
-        size: 1.02, lean: -0.08, girth: 1, hem: 2.6, stride: 2.6,
+        size: 1.02, lean: -0.08, girth: 1, hem: 2.6, stride: 2.8, crouch: 0.6,
         grips: [[4.6, 8.4, -3.4], [2.4, 8.8, 4.8]],
         headgear: s => {
             cap(s);
