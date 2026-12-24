@@ -625,40 +625,34 @@ function obelisk(): ModelDef {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         s.mark(sx * 14.6, z + sz * 14.8, 5, 1, 2.75, C.hazard).mark(sx * 16.6, z + sz * 12.8, 1, 5, 2.75, C.hazard);
     }
-    // Armoured plinth with finned coolers against its flanks
-    s.taper(0, z, 25, 23, 20, 18, 2.6, 8, C.armor);
-    s.box(0, z, 21.6, 19.6, 8.4, 1.6, 'team');
-    for (const side of [-1, 1]) {
-        s.box(side * 13, z, 5, 12, 2.6, 5, C.steelDark);
-        for (let i = 0; i < 4; i++) s.box(side * 13.2, z - 4.8 + i * 3.2, 6, 1.2, 3, 5.6, C.armorLight);
-    }
-    rollerDoor(s, 0, z + 11.4, 2.6, 6, 4.6);
-    // The spire: a square needle of dark plate between four corner beams, split by burning slots
-    const half = (y: number): number => 7.6 - 3.6 * (y - 10) / 36;
-    s.taper(0, mast, 13, 13, 6.4, 6.4, 10, 36, C.armorDark);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        for (const [a, b, paint] of [[10, 22, 'team'], [22.6, 34, C.armorLight], [34.6, 46, 'team']] as const) {
-            limb(s, [sx * half(a), a, mast + sz * half(a)], [sx * half(b), b, mast + sz * half(b)], 2.1 - a * 0.02, 2.1 - b * 0.02, paint);
+    // Concrete footing with cut corners, buttressed on the diagonals
+    const block = (y: number, height: number, a: number, b: number, paint: Paint, at = mast): void => {
+        const cut = (r: number): [number, number][] => [[r, r * 0.6], [r * 0.6, r], [-r * 0.6, r], [-r, r * 0.6], [-r, -r * 0.6], [-r * 0.6, -r], [r * 0.6, -r], [r, -r * 0.6]];
+        s.loft(cut(a).map(([x, d]) => [x, d + at]), y, height, cut(b).map(([x, d]) => [x, d + at]), paint);
+    };
+    block(2.6, 10, 14.4, 12, C.concrete, z);
+    block(9, 2, 13.2, 12.8, 'team', z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.taper(sx * 12, z + sz * 11.4, 6, 6, 4.4, 4.4, 2.6, 7.4, C.concreteDark);
+    rollerDoor(s, 0, z + 13.6, 2.6, 6, 4.6);
+    // Tower: one solid tapering block of armour on concrete, a burning slot let into each face
+    block(12.6, 14, 11.4, 9.4, C.concrete);
+    block(26.6, 1.8, 10.6, 10.6, C.armorDark);
+    block(28.4, 14, 9.2, 7.2, C.armor);
+    block(42.4, 2, 9.4, 9.4, C.armorDark);
+    for (const [y0, y1, a, b] of [[14, 25, 11.4, 9.7], [29.6, 41, 9.2, 7.4]]) {
+        const length = y1 - y0, lean = Math.atan2(a - b, length);
+        for (const [yaw, dx, dz] of [[0, 1, 0], [Math.PI, -1, 0], [-Math.PI / 2, 0, 1]]) {
+            const at = (r: number, y: number): Vec3 => [dx * r, y, mast + dz * r];
+            s.rod(...at(a - 1.2, y0), 2.6, length, C.black, { pitch: Math.PI / 2 + lean, yaw, segments: 4 });
+            s.rod(...at(a + 0.5, y0 + 1), 1.6, length - 2, C.energyRed, { pitch: Math.PI / 2 + lean, yaw, segments: 4 });
         }
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) limb(s, [sx * a * 0.8, y0 - 1, mast + sz * a * 0.8], [sx * b * 0.8, y1 + 1, mast + sz * b * 0.8], 1.6, 1.4, 'team');
     }
-    for (const y of [22, 34]) s.box(0, mast, half(y) * 2 + 4, half(y) * 2 + 4, y - 0.8, 1.8, C.hazard);
-    for (const [a, b] of [[12, 20], [24, 32], [36, 44]]) {
-        const at = (y: number): number => 6.7 - 3.4 * (y - 10) / 36, length = Math.hypot(b - a, at(a) - at(b)), lean = Math.atan2(at(a) - at(b), b - a);
-        s.rod(0, a, mast + at(a) - 0.4, 1.7, length, C.energyRed, { pitch: Math.PI / 2 - lean, yaw: -Math.PI / 2, segments: 4, endRadius: 1.3 });
-        for (const side of [-1, 1]) s.rod(side * (at(a) - 0.4), a, mast, 1.7, length, C.energyRed, { pitch: Math.PI / 2 - lean, yaw: side > 0 ? Math.PI : 0, segments: 4, endRadius: 1.3 });
-    }
-    // Cables from the plinth, and a stack of insulators on either shoulder
-    for (const side of [-1, 1]) {
-        limb(s, [side * 13, 7, z], [side * 6.4, 24, mast], 0.8, 0.8, C.black);
-        for (const y of [8.6, 10.6, 12.6]) s.cyl(side * 11.4, z - 6, 1.9, 2.2, y - 1, 1.3, C.white, 8);
-    }
-    // Head: a burning lens gripped between four bent claws on a heavy collar
-    s.box(0, mast, 12, 12, 44.6, 2.6, C.armorDark).box(0, mast, 9, 9, 47, 0.8, 'team');
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        limb(s, [sx * 4.8, 46, mast + sz * 4.8], [sx * 6.6, 52, mast + sz * 6.6], 1.7, 1.4, C.armorLight);
-        limb(s, [sx * 6.6, 52, mast + sz * 6.6], [sx * 3.4, 57, mast + sz * 3.4], 1.4, 0.5, 'team');
-    }
-    s.sphere(0, 52, mast, 4.7, C.energyRed, [1, 1, 1], 12);
+    // Head: an armoured hood open to the front and top, the lens burning inside
+    block(44.4, 3, 7.4, 8.4, 'team');
+    for (const side of [-1, 1]) s.taper(side * 6, mast - 1, 3.4, 11, 2.4, 6, 47.4, 8.6, C.armorLight, 0);
+    s.taper(0, mast - 6.4, 13, 3, 9, 2.2, 47.4, 8.6, 'team');
+    s.sphere(0, 52, mast + 0.6, 4.7, C.energyRed, [1, 1, 1], 12);
     return { parts: [part(s)], muzzles: [{ pos: [0, 52, mast + 5], frame: 'body' }] };
 }
 

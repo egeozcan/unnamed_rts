@@ -50,16 +50,13 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
         build: 'mariner', sleeves: slate, head: keel, torso: 'teamCloth', legs: slate, stride: 1.4,
         headgear: cap,
         gear: s => {
-            // A folded kite: two gold wings standing off the shoulders, so one always faces the camera
-            for (const side of [-1, 1]) {
-                const spine: Point[] = [[-2.4, 4.4, side * 0.4], [-3.4, 11, side * 0.6], [-4.4, 18, side * 1.4]];
-                const edge: Point[] = [[-5, 4.6, side * 5], [-7.4, 11.4, side * 9.4], [-7, 18, side * 7.6]];
-                // Filled by the wind: the cloth bellies out between spine and yard
-                const belly = spine.map((p, i): Point => [(p[0] + edge[i][0]) / 2 - 2.2, (p[1] + edge[i][1]) / 2 + 0.3, (p[2] + edge[i][2]) / 2]);
-                s.ribbon(spine, belly, 'teamCloth').ribbon(belly, edge, 'teamCloth');
-                for (const i of [0, 1, 2]) limb(s, spine[i], edge[i], 0.4, 0.3, ivory);
-            }
-            limb(s, [-2.4, 5, 0], [-4.4, 17.6, 0], 0.55, 0.4, ivory);
+            // A narrow gold jib furled on a mast: a tall blade beside the lancer's broad cape
+            s.taper(-3.4, 0, 2.6, 4.6, 2, 3.6, 5.4, 5, slate, -0.2);
+            limb(s, [-3.6, 6, 0], [-4.6, 20, 0], 0.55, 0.35, ivory);
+            const luff: Point[] = [[-3.9, 9.4, 0], [-4.3, 14, 0], [-4.7, 19.4, 0]], leech: Point[] = [[-8.6, 8.6, 0], [-8, 12.6, 0], [-5.2, 19, 0]];
+            const belly = luff.map((p, i): Point => [(p[0] + leech[i][0]) / 2, (p[1] + leech[i][1]) / 2, i === 2 ? 0 : 1.6]);
+            s.ribbon(luff, belly, silk).ribbon(belly, leech, silk);
+            limb(s, [-3.8, 9, 0], [-9, 8.2, 0], 0.4, 0.3, ivory);
             s.taper(4.6, 1.4, 7, 2.4, 5.6, 2.2, 8, 2.4, ivory);
             s.rod(7.4, 9.3, 1.4, 1.5, 3.4, brass, { segments: 8, endRadius: 2.3 }).rod(10.8, 9.3, 1.4, 1.8, 0.3, sea, { segments: 8 });
             s.box(4.4, 1.4, 4.4, 1, 10.3, 0.5, sea);
@@ -105,12 +102,12 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             s.taper(-4.6, 0, 3.6, 1.8, 1.6, 1.2, 10.6, 3.8, 'team', 1);
             limb(s, [-1, 8, 4.4], [7, 13.4, 3], 0.55, 0.45, keel);
             limb(s, [7, 13.4, 3], [7.8, 9.6, 3], 0.25, 0.25, brass);
-            s.cyl(8.4, 3, 4.6, 1.8, 4.4, 3.6, brass, 8);
-            s.cyl(8.4, 3, 5, 5, 7.8, 0.7, keel, 8);
-            // A heap of live coals
-            s.dome(8.4, 3, 8.2, 4.4, C.flame, 0.45, 8);
-            s.gem(8.4, 10.6, 3, 1.9, C.flame, [1, 1.3, 1]);
-            for (const [x, y, z, r] of [[6.8, 9.8, 4.6, 1.5], [10.4, 9.6, 4.2, 1.4], [9.6, 9.8, 0.9, 1.4]]) s.gem(x, y, z, r, C.flame, [1, 0.9, 1], x);
+            s.cyl(8.4, 3, 4.4, 1.8, 4.4, 3.4, brass, 10);
+            s.cyl(8.4, 3, 4.9, 4.7, 7.6, 0.8, brass, 10);
+            // Black coals with fire between them, and flames standing off the heap
+            s.dome(8.4, 3, 7.9, 4.2, C.flame, 0.3, 8);
+            for (let i = 0; i < 6; i++) s.gem(8.4 + Math.cos(i * 1.05) * 2.9, 9, 3 + Math.sin(i * 1.05) * 2.9, 1.25, keel, [1, 0.8, 1], i);
+            for (const [x, z, r, length, yaw] of [[8.2, 3, 1.7, 4.8, 0], [9.6, 4.2, 1.2, 3.3, 1], [7.2, 1.8, 1.2, 3.5, -2.4], [9.6, 1.6, 1, 2.8, -0.9]]) s.rod(x, 8.6, z, r, length, C.flame, { pitch: 1.4, yaw, segments: 6, endRadius: 0.1 });
         },
         muzzle: [8.2, 10, 3],
     },
@@ -129,15 +126,16 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             limb(s, [-0.6, 7.6, 0.4], [7.6, 9.2, 0.4], 0.65, 0.75, keel);
             // Held out flat like a dowser's rod: from above, the two tines show at every heading
             for (const side of [-1, 1]) {
-                const tine = [[7, 9.1, 0], [8.4, 9.4, 3.4], [11, 9.9, 4.6], [17.6, 11.2, 4.6]].map(([x, y, out]): Point => [x, y, 0.4 + side * out]);
-                for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 1.15, 1.15, brass);
-                s.sphere(...tine[3], 1.6, brass, [1, 1, 1], 6);
+                const tine = [[7, 9.1, 0], [8, 9.3, 2.8], [10.2, 9.8, 3.9], [15.6, 10.9, 3.9]].map(([x, y, out]): Point => [x, y, 0.4 + side * out]);
+                for (let i = 0; i < 3; i++) limb(s, tine[i], tine[i + 1], 0.95, 0.95, brass);
+                limb(s, tine[2], [11.4, 10.2, 0.4], 0.5, 0.5, brass); // claws that hold the crystal
+                s.sphere(...tine[3], 1.35, brass, [1, 1, 1], 6);
             }
             s.obox(3, 5.4, 0, 0.5, 8.4, 2.4, 'teamCloth', 0.24);
-            s.gem(13, 10.6, 0.4, 2.4, sea, [1.6, 0.9, 0.9]);
+            s.gem(11.8, 10.4, 0.4, 2.1, sea, [1.6, 0.9, 0.9]);
             s.rod(7.4, 9.3, 0.4, 0.9, 2.8, brass, { pitch: 0.2, segments: 6, endRadius: 1.4 }); // the crystal's socket
         },
-        muzzle: [17, 11, 0.4],
+        muzzle: [15.6, 11, 0.4],
     },
     /** Heavy guard: finned helm, swallow-tailed cape, a glaive half again as tall as its bearer. */
     lancer: {
@@ -146,7 +144,10 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
         grips: [[4.6, 8.4, -3.4], [2.4, 8.8, 4.8]],
         headgear: s => {
             cap(s);
-            s.profile('xy', [[2.6, 14.4], [-0.4, 18.2], [-5, 17], [-3, 13.4]], -0.45, 0.9, 'team');
+            // Crest like a dorsal fin: three spines with cloth between
+            const root: Point[] = [[2.6, 15, 0], [0, 15.6, 0], [-2.6, 14.4, 0], [-3.6, 12.4, 0]], tip: Point[] = [[1.4, 18.6, 0], [-3, 18.8, 0], [-6.6, 16.6, 0], [-7.6, 13, 0]];
+            for (const z of [-0.35, 0.35]) s.ribbon(root.map((p): Point => [p[0], p[1], z]), tip, 'team');
+            root.forEach((p, i) => limb(s, p, tip[i], 0.5, 0.25, brass));
         },
         gear: s => {
             for (const side of [-1, 1]) {
@@ -159,7 +160,7 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             limb(s, [9.6, 10, 4.8], [12.4, 10.5, 4.8], 1.5, 1.2, brass);
             s.profile('xy', [[11.8, 9.2], [13, 12.6], [15.6, 13], [20, 11.8], [15.4, 9.8]], 4.2, 1.2, sea);
             s.profile('xy', [[3.6, 8.6], [9.8, 9.8], [9, 6.4], [4.6, 4.6]], 4.6, 0.4, 'teamCloth');
-            s.rod(5, 8.4, -3.8, 4.6, 0.8, brass, { segments: 16, yaw: 0.3 }).rod(5.6, 8.4, -4, 4.1, 0.7, ivory, { segments: 16, yaw: 0.3 });
+            s.rod(5, 8.4, -3.8, 5.9, 0.8, brass, { segments: 16, yaw: 0.3 }).rod(5.6, 8.4, -4, 5.3, 0.7, 'team', { segments: 16, yaw: 0.3 }).rod(6, 8.4, -4.1, 3.4, 0.6, ivory, { segments: 12, yaw: 0.3 });
             s.sphere(6.2, 8.4, -4.2, 1.6, sea, [0.7, 1, 1], 8);
         },
         muzzle: [19, 11.6, 4.8],
@@ -185,34 +186,35 @@ function thruster(s: Shape, x: number, y: number, z: number, radius: number): vo
     s.rod(x - 3, y, z, radius * 0.85, 0.5, sea, { yaw: Math.PI });
 }
 
-/** Ore barge: open hopper aft, bubble bridge, and a toothed dredging drum slung across the bow. */
+/** Ore barge: long and straight-sided, a full-width hold amidships, wheelhouse on the stern, dredging drum ahead. */
 function dredger(): ModelDef {
     const s = new Shape();
-    const outline = plan([[-15.5, 0], [-15, 8], [-11, 12.6], [1, 13], [8, 10], [10, 0]]);
-    course(s, outline, 1.1, 3.4, 2.4, 0.9, keel);
-    course(s, outline, 4.5, 1.2, 0.7, 0, ivory);
-    course(s, outline, 5.7, 1, 0, 1.4, ivory);
-    course(s, outline, 6.7, 0.25, 1.3, 1.4, brass);
-    // Hopper with a pearl coaming, heaped with ore
-    s.taper(-6.6, 0, 14.6, 15.4, 14, 14.8, 6.7, 2.6, ivory);
-    s.box(-6.6, 0, 12, 12.8, 9.3, 0.2, keel);
-    oreLoad(s, -6.6, 9.2, 0, 11.6, 12.4, 4);
+    const outline = plan([[-20, 0], [-19.6, 7.4], [-17, 9.2], [7, 9.4], [12, 7], [13, 0]]);
+    course(s, outline, 1.1, 3.4, 1.8, 0.7, keel);
+    course(s, outline, 4.5, 1.6, 0.6, 0, ivory);
+    course(s, outline, 6.1, 1, 0, 1, ivory);
+    course(s, outline, 7.1, 0.25, 0.9, 1, brass);
+    course(s, outline, 7.1, 0.6, 1.5, 2, 'team');
+    // Hold with a pearl coaming, heaped with ore
+    s.taper(-1.6, 0, 19, 16.4, 18.4, 15.6, 7.1, 2.6, ivory);
+    s.box(-1.6, 0, 16.6, 13.8, 9.7, 0.2, keel);
+    oreLoad(s, -1.6, 9.6, 0, 16.2, 13.4, 4);
     for (const side of [-1, 1]) {
-        capsule(s, -4.6, 7.6, side * 9.9, 19, 2.9, 'team');
-        for (const x of [-9.5, 0.4]) s.rod(x, 7.6, side * 9.9, 2.95, 1.1, brass, { segments: 10 });
-        s.obox(9.8, 5.4, side * 8.2, 9.6, 1.9, 1.7, ivory, -0.36);
-        s.rod(13.6, 3.6, side * 10.4, 3.9, 1.3, slate, { yaw: side * Math.PI / 2, segments: 10 });
-        thruster(s, -13.6, 5.6, side * 5.4, 1.5);
+        s.box(-1.6, side * 9, 17, 1, 5, 2.8, 'team');
+        for (const x of [-8, -1.6, 4.8]) s.box(x, side * 9.2, 1.2, 1.2, 4.6, 5.4, brass);
+        s.obox(12.6, 6, side * 7.4, 10.4, 1.9, 1.7, ivory, -0.3);
+        s.rod(17, 3.6, side * 9.2, 3.9, 1.3, slate, { yaw: side * Math.PI / 2, segments: 10 });
+        thruster(s, -18.4, 5.4, side * 5, 1.6);
     }
-    // Bridge
-    s.loft(plan([[0.6, 0], [1, 5.4], [6, 5.8], [9.2, 0]]), 6.8, 4.4, 0.92, ivory, 0.2, CURVED_CREASE);
-    s.loft(plan([[1, 0], [1.4, 4.7], [5.6, 5], [7.4, 0]]), 13.2, 1.1, 0.75, 'team', 1, CURVED_CREASE);
-    s.box(3.6, 0, 3.4, 1.1, 14.3, 0.5, brass);
-    s.loft(plan([[0.9, 0], [1.3, 5], [5.9, 5.4], [8.6, 0]]), 11.2, 2, 0.9, sea, 0.4, CURVED_CREASE);
+    // Wheelhouse
+    s.loft(plan([[-19, 0], [-18.4, 5], [-13, 5.6], [-11.4, 0]]), 7.2, 4.4, 0.94, ivory, 0, CURVED_CREASE);
+    s.loft(plan([[-18.6, 0], [-18, 4.8], [-13, 5.2], [-11.4, 0]]), 11.6, 2.4, 0.95, sea, 0, CURVED_CREASE);
+    s.loft(plan([[-19.4, 0], [-18.6, 5.4], [-12.8, 5.8], [-10.4, 0]]), 14, 1.3, 0.84, 'team', 0, CURVED_CREASE);
+    s.box(-15.4, 0, 1.2, 5.6, 15.2, 0.6, brass);
     // Drum
-    s.rod(13.6, 3.6, -10.4, 2.7, 20.8, slate, { yaw: Math.PI / 2, segments: 12 });
+    s.rod(17, 3.6, -9.2, 2.7, 18.4, slate, { yaw: Math.PI / 2, segments: 12 });
     for (let i = 0; i < 4; i++) {
-        for (const turn of [0, Math.PI / 2]) s.obox(13.6, 3.6, -7.5 + i * 5, 7.6, 1.2, 1.8, brass, turn + 0.4);
+        for (const turn of [0, Math.PI / 2]) s.obox(17, 3.6, -6.9 + i * 4.6, 7.6, 1.2, 1.8, brass, turn + 0.4);
     }
     return { parts: [body(s)] };
 }
@@ -316,8 +318,8 @@ function veil(): ModelDef {
     s.cyl(-0.2, 0, 7.4, 8.4, 4.4, 1.2, slate, 14);
     s.cyl(-0.2, 0, 6.6, 7, 5.6, 0.9, ivory, 14);
     // The prow: a long ivory beak with a team deck, so the ring has a front
-    s.loft(plan([[6, 0], [6.4, 4.4], [10, 3.6], [17.4, 0]]), 2.4, 3, 0.9, ivory).loft(plan([[6, 0], [6.4, 3.6], [10, 2.9], [15.6, 0]]), 5.4, 0.8, 0.85, 'team');
-    s.rod(15.6, 4.2, 0, 1.5, 4, brass, { segments: 8, endRadius: 0.1 });
+    s.loft(plan([[6, 0], [6.4, 4.4], [9.6, 3.6], [15.4, 0]]), 2.4, 3, 0.9, ivory).loft(plan([[6, 0], [6.4, 3.6], [9.6, 2.9], [13.8, 0]]), 5.4, 0.8, 0.85, 'team');
+    s.rod(13.8, 4.2, 0, 1.5, 3.4, brass, { segments: 8, endRadius: 0.1 });
     s.dome(-0.2, 0, 6.5, 5.4, sea, 0.95, 14);
     for (const side of [-1, 1]) thruster(s, -11, 4.4, side * 4.6, 1.4);
     // Three brass ribs turn around the glass
@@ -339,22 +341,20 @@ function veil(): ModelDef {
 /** Capital skimmer: a turtle-backed hull carrying two wave cannons as thick as a truck. */
 function breaker(): ModelDef {
     const s = new Shape();
-    const outline = plan([[-19, 0], [-18.4, 9], [-13, 14.6], [2, 15], [13, 9.4], [19.5, 0]]);
-    course(s, outline, 1, 4.6, 3.4, 1, keel);
-    course(s, outline, 5.6, 1.5, 0.8, 0, ivory);
-    course(s, outline, 7.1, 1.2, 0, 1.6, ivory);
-    course(s, outline, 8.3, 0.3, 1.5, 1.6, brass);
-    course(s, outline, 8.3, 1.4, 2.3, 4, 'team');
+    // Two hulls, wide apart, and a gun deck slung between them
     for (const side of [-1, 1]) {
-        // Sponson shells with a brass seam and a lit intake
-        capsule(s, -3.8, 7.6, side * 13, 24, 4.3, ivory);
-        s.loft(moved(plan([[-11, 0], [-8.6, 2.4], [4, 2.6], [8, 0]]), -2, side * 13), 11, 1, moved(plan([[-10, 0], [-8, 1.5], [3.6, 1.7], [6.6, 0]]), -2, side * 13), 'team', 0, CURVED_CREASE);
-        s.rod(-10.4, 7.6, side * 13, 4.05, 1.3, brass, { segments: 12 });
-        s.rod(3.6, 7.6, side * 13, 3.85, 1.2, brass, { segments: 12 });
-        for (const x of [-15.2, -13.2]) s.box(x, side * 7.4, 0.9, 5.6, 9.4, 0.5, sea);
-        thruster(s, -16.4, 6.4, side * 7, 2.2);
+        const hull = moved(plan([[-20, 0], [-18, 4.6], [5, 5.4], [14, 3.4], [22, 0]]), 0, side * 12.6);
+        course(s, hull, 1, 4.6, 1.8, 0.6, keel);
+        course(s, hull, 5.6, 1.6, 0.5, 0, ivory);
+        course(s, hull, 7.2, 1.2, 0, 1, ivory);
+        course(s, hull, 8.4, 0.3, 0.9, 1, brass);
+        course(s, hull, 8.4, 1.3, 1.5, 2.4, 'team');
+        s.rod(17.4, 7, side * 12.6, 1.5, 6.4, brass, { segments: 8, endRadius: 0.1 });
+        for (const x of [-12.6, -9.8, -7]) s.box(x, side * 12.6, 1, 4.4, 9.6, 0.5, sea);
+        for (const z of [10.4, 14.8]) thruster(s, -17.4, 5.4, side * z, 1.7);
     }
-    s.loft(plan([[8, 0], [9.5, 5.4], [14, 4.2], [17, 0]]), 9.3, 1.2, 0.93, slate, 0.6, CURVED_CREASE);
+    for (const x of [-10.6, 6]) s.box(x, 0, 4, 18, 4.4, 3.4, slate);
+    s.loft(plan([[-13.6, 0], [-12, 8], [6, 8.4], [10.4, 0]]), 6.4, 2.8, 0.94, TIDE.ivoryShade, 0, CURVED_CREASE);
     const pivot: Point = [-1.4, 9.7, 0];
     const crown = plan([[-9.6, 0], [-7.6, 7.6], [2.6, 8.6], [7.4, 0]]);
     const pod = new Shape();

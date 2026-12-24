@@ -66,8 +66,8 @@ export function stencil(s: Shape, digits: string, x: number, z: number, y: numbe
         const cx = x + (i - (digits.length - 1) / 2) * size * 1.55;
         for (const stroke of DIGITS[digit]) {
             const up = stroke[0] === 't' ? -1 : stroke[0] === 'b' ? 1 : 0;
-            if (stroke.length === 1) s.mark(cx, z + up * size * 0.84, size * 1.02, size * 0.36, y, paint);
-            else s.mark(cx + (stroke[1] === 'l' ? -1 : 1) * size * 0.47, z + up * size * 0.44, size * 0.36, size * 0.94, y, paint);
+            if (stroke.length === 1) s.mark(cx, z + up * size * 0.84, size * 1.36, size * 0.42, y, paint);
+            else s.mark(cx + (stroke[1] === 'l' ? -1 : 1) * size * 0.47, z + up * size * 0.44, size * 0.42, size * 1.3, y, paint);
         }
     });
 }

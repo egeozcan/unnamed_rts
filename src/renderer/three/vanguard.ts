@@ -84,8 +84,8 @@ function gun(housing: Shape, barrel: Shape, tips: Vec3[], pivot: Vec3, kick: num
 function light(): ModelDef {
     const s = new Shape();
     tracks(s, 29, 16.4, 3.6, 5.4);
-    s.profile('xy', [[-12, 1.6], [10, 1.6], [15, 3], [-1, 6.4], [-12.6, 6.4]], -5, 10, 'team');
-    s.profile('xy', [[9, 2], [15.8, 2.8], [5.6, 5.6], [5, 4.4]], -5.4, 10.8, 'team');
+    s.profile('xy', [[-12, 1.6], [11, 1.6], [17, 2.6], [-1, 6.4], [-12.6, 6.4]], -5, 10, 'team');
+    s.profile('xy', [[10, 1.9], [18, 2.4], [5.6, 5.7], [5, 4.4]], -5.4, 10.8, 'team');
     s.box(-7.4, 0, 9, 10.6, 3.4, 2.4, 'team');
     for (const side of [-1, 1]) {
         s.box(-1, side * 6.7, 16, 3.2, 4.9, 0.6, 'team');
@@ -99,11 +99,10 @@ function light(): ModelDef {
     // Low arrowhead turret, a flat contrast to the heavies' cast domes
     const housing = new Shape().loft([[8.4, 1.4], [8.4, -1.4], [-3, -7.2], [-8.6, -6], [-8.6, 6], [-3, 7.2]], 0.8, 4.2, [[4.4, 1], [4.4, -1], [-3.4, -4.8], [-7.4, -4.4], [-7.4, 4.4], [-3.4, 4.8]], C.armorLight);
     // A pale turret on a painted hull, the reverse of the Heavy Tank
-    housing.loft([[2.6, 1], [2.6, -1], [-3.6, -4], [-6.6, -3.6], [-6.6, 3.6], [-3.6, 4]], 5, 0.25, 0.96, 'team');
+    housing.loft([[3.6, 0.9], [3.6, -0.9], [-3.5, -4.4], [-7, -4], [-7, 4], [-3.5, 4.4]], 5, 0.25, 0.96, 'team');
     housing.cyl(-2, 0, 5.4, 5.8, 0, 1, C.gunmetal, 10); // stands clear of the hull on its ring
-    // Appliqué cheeks, smoke dischargers, a sight, and a basket of kit hung behind
+    // Smoke dischargers, a sight, and a basket of kit hung behind
     for (const side of [-1, 1]) {
-        housing.obox(2.6, 2.6, side * 4.9, 9.4, 3, 0.9, 'team', 0, side * -0.48);
         for (const i of [0, 1, 2]) housing.rod(-3.6 - i * 1.7, 4, side * 6, 0.7, 2, C.gunmetal, { pitch: 0.7, yaw: side * 0.9, segments: 5 });
     }
     housing.box(2, 2, 2.4, 1.8, 4.6, 1.3, C.gunmetal).box(3.2, 2, 0.3, 1.3, 4.9, 0.8, C.glass);
