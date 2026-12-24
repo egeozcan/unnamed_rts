@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { INITIAL_STATE } from '../../src/engine/reducer';
 import { createTestBuilding } from '../../src/engine/test-utils';
 import { PLAYER_COLORS } from '../../src/engine/types';
+import { OCCLUSION_LAYER } from '../../src/renderer/three/occlusion';
 import { getModelDef } from '../../src/renderer/three/models';
 import { Scene3D } from '../../src/renderer/three/scene';
 
@@ -45,8 +46,9 @@ function renderYards(maxAttributes: number): THREE.InstancedMesh[] {
             fogGrid: undefined, localPlayerId: null, placement: null
         });
         const scene: THREE.Scene = gpu.render.mock.calls[0][0];
+        // Model colours carry the surface in a fourth channel. The bushes on the map have plain RGB
         return scene.children.filter((mesh): mesh is THREE.InstancedMesh =>
-            mesh instanceof THREE.InstancedMesh && mesh.count > 0);
+            mesh instanceof THREE.InstancedMesh && mesh.count > 0 && mesh.geometry.getAttribute('color')?.itemSize === 4);
     } finally {
         view.dispose();
     }
@@ -61,7 +63,13 @@ describe('3D model colour attributes', () => {
             expect(Object.keys(mesh.geometry.attributes).length + 5).toBeLessThanOrEqual(maxAttributes);
             expect(mesh.material).toHaveProperty('index0AttributeName', 'color');
             const expected = getModelDef('conyard').parts[0].shape.realize(new THREE.Color(PLAYER_COLORS[owner]));
-            expect(mesh.geometry.getAttribute('color').array).toEqual(expected.getAttribute('color').array);
+            // Alpha also carries the number of the model's occlusion map, on top of the surface data
+            const drawn = mesh.geometry.getAttribute('color'), plain = expected.getAttribute('color');
+            expect(drawn.count).toBe(plain.count);
+            for (let v = 0; v < plain.count; v++) {
+                expect([drawn.getX(v), drawn.getY(v), drawn.getZ(v)]).toEqual([plain.getX(v), plain.getY(v), plain.getZ(v)]);
+                expect(drawn.getW(v) % OCCLUSION_LAYER).toBeCloseTo(plain.getW(v), 2);
+            }
             expected.dispose();
         });
     });

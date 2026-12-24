@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { RULES } from '../../data/schemas/index.js';
 import { PLAYER_COLORS } from '../../engine/types.js';
+import { finishOf } from '../../renderer/three/liveries.js';
+import { makeGlowMaterial, makeSurfaceMaterial, SUN_DIRECTION } from '../../renderer/three/materials.js';
+import { OcclusionAtlas } from '../../renderer/three/occlusion.js';
 import { getModelDef } from '../../renderer/three/models.js';
 import { CAMERA_TILT_RAD } from '../../renderer/three/projection.js';
 import { buildings } from '../../renderer/assets_data/buildings';
@@ -31,11 +34,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
     const scene = new THREE.Scene();
     const group = new THREE.Group();
-    const lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.12 });
-    const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
-    for (const p of getModelDef(key).parts) {
+    const def = getModelDef(key), geometries = def.parts.map(p => p.shape.realize(TEAM)), occlusion = new OcclusionAtlas();
+    occlusion.apply(def, geometries);
+    const lit = makeSurfaceMaterial(finishOf(key, undefined), false, occlusion), glow = makeGlowMaterial(false);
+    for (const [i, p] of def.parts.entries()) {
         // Rotors and blinkers are drawn at rest; blinking lights are shown lit
-        const mesh = new THREE.Mesh(p.shape.realize(TEAM), p.material === 'glow' ? glow : lit);
+        const mesh = new THREE.Mesh(geometries[i], p.material === 'glow' ? glow : lit);
         mesh.castShadow = p.material === 'lit';
         mesh.receiveShadow = p.material === 'lit';
         if (p.pivot) mesh.position.set(...p.pivot);
@@ -43,9 +47,12 @@ function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
     }
     group.rotation.y = YAW;
     scene.add(group);
-    scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x5a5648, 1.05));
-    const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
-    sun.position.set(-200, 400, 150);
+    // Same light as in the game (see Scene3D)
+    scene.add(new THREE.HemisphereLight(0xd6e4ff, 0x54523c, 0.82));
+    const fill = new THREE.DirectionalLight(0xb8ceff, 0.85);
+    fill.position.set(0.45, 0.6, 1);
+    scene.add(fill);
+    const sun = new THREE.DirectionalLight(0xfff0d8, 3.9);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -0.0008;
@@ -53,6 +60,7 @@ function buildScene(key: string): { scene: THREE.Scene; box: THREE.Box3 } {
     const c = box.getCenter(new THREE.Vector3());
     const r = box.getSize(new THREE.Vector3()).length();
     sun.target.position.copy(c);
+    sun.position.copy(c).addScaledVector(SUN_DIRECTION, 600);
     const cam = sun.shadow.camera;
     cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 1; cam.far = 1500;
     scene.add(sun, sun.target);
