@@ -641,9 +641,9 @@ function heli(): ModelDef {
     const pods: Vec3[] = [];
     for (const side of [-1, 1]) {
         s.box(0.5, side * 3.7, 11, 0.9, 0, 0.8, C.gunmetal);
-        s.box(0.3, side * 5.8, 4.6, 7, 4.3, 0.9, 'team');
-        s.box(-2.6, side * 3.4, 6.4, 2, 6.6, 2.2, C.armorDark);
-        s.rod(-1.7, 3.4, side * 8, 2.3, 6.4, C.armorDark, { segments: 8 });
+        s.box(0.3, side * 5.8, 3.4, 7, 4.3, 0.9, C.armorDark);
+        s.box(-2.6, side * 3.4, 6.4, 1.6, 6.6, 2.2, C.armorLight);
+        s.rod(-1.7, 3.4, side * 8, 2.3, 6.4, C.armorLight, { segments: 8 });
         s.rod(4.2, 3.4, side * 8, 1.8, 0.8, C.red, { segments: 6 });
         pods.push([5 * k, 3.4 * k, side * 8 * k]);
     }
@@ -724,7 +724,7 @@ export const vanguardCrew: Record<string, InfantryStyle> = {
         muzzle: [13.4, 10.9, 2.2],
     },
     rocket: {
-        build: 'trooper', helmet: C.armorLight, pads: 'left', stride: 2.6, crouch: 0.7,
+        build: 'trooper', helmet: 'teamDark', pads: 'left', stride: 2.6, crouch: 0.7,
         grips: [[4.6, 11.4, 4.4], [0.6, 10.6, 5]],
         gear: s => {
             s.rod(-7.4, 13.4, 5, 1.7, 13.4, C.sand, { segments: 8 });
@@ -795,10 +795,11 @@ export const vanguardCrew: Record<string, InfantryStyle> = {
             s.taper(-1.6, 0, 7, 8.8, 4.4, 6, 8.4, 2.4, 'teamCloth', 0.7);
             for (const [x, y, z] of [[-5.4, 4.6, 2.6], [-2.8, 3.6, -5], [-2.6, 3.4, 5]]) s.gem(x, y, z, 1.8, C.olive, [1, 1.3, 0.6], z);
             s.box(6.6, 2.1, 9, 1.5, 8.6, 1.7, C.sand);
-            s.box(13, 2.1, 9, 0.9, 9, 0.9, C.gunmetal);
+            s.box(13, 2.1, 9, 0.8, 9, 0.8, C.gunmetal);
             for (const side of [-1, 1]) limb(s, [11, 8.8, 2.1], [12, 1.6, 2.1 + side * 2.4], 0.4, 0.3, C.steel); // bipod
             s.rod(2, 11.1, 2.1, 1, 5.4, C.gunmetal, { segments: 6 });
-            s.box(18, 2.1, 2.2, 1.5, 8.7, 1.5, C.steel);
+            s.rod(17.2, 9.4, 2.1, 0.75, 2.6, C.steelDark, { segments: 6 });
+            for (const x of [17.7, 18.8]) s.box(x, 2.1, 0.5, 2.1, 8.9, 1, C.black);
         },
         muzzle: [19.4, 9.5, 2.1],
     },
@@ -823,13 +824,14 @@ export const vanguardCrew: Record<string, InfantryStyle> = {
         grips: [[7, 8.4, 2.6], [1.8, 6.6, 3.8]],
         headgear: s => s.box(0.6, 0, 3.6, 1.3, 14.9, 0.6, C.black),
         gear: s => {
-            // A stubby revolver launcher at the hip, tilted up to lob, and a pack with round grenades in its rack
+            // A stubby revolver launcher at the hip, tilted up to lob, and a drum of spare rounds flat on the back: a disc from every heading
             const pitch = 0.42, on = (d: number): Vec3 => [2.4 + d * Math.cos(pitch), 7.4 + d * Math.sin(pitch), 3.4];
             s.rod(...on(-3), 0.8, 3.4, C.gunmetal, { pitch, segments: 6 });
             s.rod(...on(0.6), 2.1, 2.8, C.steel, { pitch, segments: 8 }).rod(...on(1.4), 2.25, 0.9, C.hazard, { pitch, segments: 8 });
             s.rod(...on(3.4), 1.2, 4.2, C.steelDark, { pitch, segments: 8 }).rod(...on(7), 1.6, 1.4, C.black, { pitch, segments: 8 });
-            s.box(-4, 0, 3.4, 8.4, 5.4, 5, C.olive).box(-4, 0, 3.8, 8.8, 9.6, 0.8, C.webbing);
-            for (const z of [-2.8, 0, 2.8]) s.sphere(-4, 11.4, z, 1.55, C.white, [1, 1, 1], 6);
+            s.box(-3.6, 0, 2.6, 5, 5.4, 4.6, C.webbing);
+            s.cyl(-4.6, 0, 4.5, 4.5, 9.6, 2.2, C.olive, 10).cyl(-4.6, 0, 3.7, 4.2, 11.8, 0.5, C.white, 10);
+            for (let i = 0; i < 5; i++) s.cyl(-4.6 + Math.cos(i * 1.257) * 2.2, Math.sin(i * 1.257) * 2.2, 0.8, 0.9, 12.2, 0.6, C.black, 5);
         },
         muzzle: [10, 10.8, 3.4],
     },
@@ -865,15 +867,15 @@ export const vanguardCrew: Record<string, InfantryStyle> = {
             s.box(-3.7, 0, 3, 1.3, 5.2, 5.6, C.hazard);
             s.box(-4, 0, 2.6, 2.6, 10.6, 1.2, C.steelDark); // turntable and yoke
             for (const z of [-1.1, 1.1]) limb(s, [-4, 11.4, z], [-4.6, 14.4, z], 0.45, 0.45, C.steelDark);
-            s.rod(-4.4, 13.4, 0, 1.1, 1.6, 'team', { pitch: 1.05, endRadius: 3.7, segments: 14 });
-            s.rod(-3.62, 14.8, 0, 3.1, 0.3, C.armorLight, { pitch: 1.05, segments: 14 }).rod(-3.6, 14.9, 0, 1.7, 0.3, C.steelDark, { pitch: 1.05, segments: 10 });
-            limb(s, [-3.6, 15, 0], [-2.4, 17.2, 0], 0.4, 0.3, C.gunmetal);
+            s.rod(-4.4, 13.2, 0, 1.1, 1.6, 'team', { pitch: 1.32, endRadius: 3.9, segments: 12 });
+            s.rod(-4, 14.8, 0, 3.3, 0.3, C.armorLight, { pitch: 1.32, segments: 12 }).rod(-3.95, 14.95, 0, 1.8, 0.3, C.steelDark, { pitch: 1.32, segments: 8 });
+            limb(s, [-4, 15, 0], [-3.5, 17.6, 0], 0.4, 0.3, C.gunmetal);
             s.rod(-4.4, 10, -2.6, 0.3, 9, C.black, { pitch: Math.PI / 2, segments: 4 }); // whip aerial
             // Slicing deck: a keyboard and a hinged screen with lines of text on it
             s.box(4, 0, 2.6, 6, 7, 0.7, C.gunmetal).mark(4, 0, 1.6, 4.8, 7.8, C.steel);
             s.obox(6.2, 8.7, 0, 0.7, 3.4, 6, C.gunmetal, -0.7);
             for (const [up, width] of [[1, 3.4], [0.2, 4.4], [-0.6, 2.6]]) s.obox(5.85 + up * 0.62, 9 + up * 0.76, (width - 4.6) / 2, 0.2, 0.5, width, C.energyGreen, -0.7);
-            s.sphere(-2.4, 17.2, 0, 0.9, C.amber, [1, 1, 1], 6);
+            s.sphere(-3.4, 17.7, 0, 1.1, C.amber, [1, 1, 1], 6);
         },
     },
 };

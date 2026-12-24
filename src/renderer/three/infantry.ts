@@ -126,7 +126,7 @@ function hand(s: Shape, wrist: Vec3, along: Vec3, side: number, paint: Paint): v
     tube(s, [at(0.4, side * -0.8, -0.1), at(1.5, side * -1.05, -0.7)], [0.36, 0.26], paint, 4);
 }
 
-/** Curved plate over a shoulder, falling away to the outside. */
+/** Curved plate over a mariner's shoulder, falling away to the outside. */
 function pauldron(s: Shape, side: number, z: number, size: number, paint: Paint, drop = 0, edge?: Paint): void {
     const station = (out: number, y: number, half: number): Vec3[] => {
         const arc = [-1, -0.55, 0, 0.55, 1].map((a): Vec3 => [0.2 + a * half * size, y - drop - a * a * 0.9 * size, side * (z + out * size)]);
@@ -134,6 +134,14 @@ function pauldron(s: Shape, side: number, z: number, size: number, paint: Paint,
     };
     s.skin([station(-1.1, 11.3, 1.7), station(0.3, 11.2, 2.1), station(1.4, 10.3, 2.15), station(1.9, 8.9, 1.8)], paint, CURVED_CREASE);
     if (edge !== undefined) s.skin([station(1.74, 9.55, 2.08), station(2, 8.55, 1.88)], edge, CURVED_CREASE);
+}
+
+/** Flat plate with cut corners, bevelled like the tanks' armour, sloping down and out over a trooper's shoulder. */
+function shoulderPlate(s: Shape, side: number, z: number, y: number, length: number, width: number, thick: number, slope: number, paint: Paint): void {
+    const cos = Math.cos(slope), sin = Math.sin(slope), a = length / 2, b = width / 2, cut = 0.75;
+    const ring = (up: number, k: number): Vec3[] => [[a, b - cut], [a - cut, b], [cut - a, b], [-a, b - cut], [-a, cut - b], [cut - a, -b], [a - cut, -b], [a, cut - b]]
+        .map(([u, v]): Vec3 => [0.1 + u * k, y - v * k * sin + up * cos, side * (z + v * k * cos + up * sin)]);
+    s.skin([ring(0, 1), ring(thick * 0.55, 1), ring(thick, 0.8)], paint, 0.35, false);
 }
 
 function face(head: Shape, skin: Paint): void {
@@ -217,11 +225,14 @@ export function infantry(style: InfantryStyle): ModelDef {
         // Upward-facing shoulder plates keep the owner readable from the camera's side
         const pads = trooper ? style.pads ?? 'plate' : 'plate', z = 3.2 * girth;
         if (!trooper) pauldron(trunk, side, z - 0.3, 0.95 * girth, C.shell, 0.1, C.goldLight);
-        else if (pads === 'plate') pauldron(trunk, side, z, 1, 'team', 0, C.armorDark);
-        else if (pads === 'cap') pauldron(trunk, side, z, 0.78, 'team');
-        else if (pads === 'left' && side < 0) pauldron(trunk, side, z + 0.2, 1.3, 'team', -0.3, C.armorDark);
+        else if (pads === 'plate' || (pads === 'left' && side < 0)) {
+            const k = pads === 'left' ? 1.2 : 1;
+            trunk.box(0.1, side * (z + 1.7 * k), 3.6 * k, 0.9, 7.6, 2, C.armorDark);
+            shoulderPlate(trunk, side, z + 0.5 * k, 10.3, 4.6 * k, 3.9 * k, 1.2, 0.5, 'team');
+        } else if (pads === 'cap') shoulderPlate(trunk, side, z + 0.4, 10.1, 3.8, 3.2, 1.1, 0.55, 'team');
     }
-    trunk.cyl(0.7, 0, 1.15, 1.5, 10, 1.6, style.head ?? C.skin, 7);
+    trunk.cyl(0.7, 0, 1.15, 1.35, 10, 2, style.head ?? C.skin, 7);
+    if (trooper) trunk.cyl(0.5, 0, 1.75, 2.2, 10.2, 0.9, style.vest ?? C.armorLight, 8); // collar
 
     const head = new Shape();
     if (trooper) face(head, style.head ?? C.skin); // a mariner's is behind glass
@@ -237,7 +248,7 @@ export function infantry(style: InfantryStyle): ModelDef {
     }
     style.headgear?.(head);
     // Chin up: a face turned a little to the camera above, not a row of helmets
-    trunk.absorb(head.move(-1, -10.2, 0).scale(HEAD_SCALE).tilt(CHIN_UP, 1.5).move(1, 10.6, 0));
+    trunk.absorb(head.move(-1, -10.2, 0).scale(HEAD_SCALE).tilt(CHIN_UP, 1.5).move(1, trooper ? 11 : 10.6, 0));
     style.gear(trunk);
     const lean = style.lean ?? 0;
     trunk.tilt(lean, HIPS);

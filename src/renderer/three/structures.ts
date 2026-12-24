@@ -398,6 +398,12 @@ function airforceCommand(w: number, h: number): ModelDef {
         for (const side of [-1, 1]) s.box(x + side * 7.4, -30, 4.6, 0.6, deck, 9, C.armorDark);
         for (const side of [-3, 0, 3]) s.box(x + side, -30.1, 1.6, 0.5, deck + 10.8, 1, C.lamp);
     }
+    // Radome beside the tower, floodlights on masts at the corners of the field
+    s.cyl(20, -33, 4, 4.4, deck + 11.2, 2, C.armorDark, 10).sphere(20, deck + 16.6, -33, 4.6, C.white, [1, 1, 1], 12);
+    for (const [mx, mz] of [[-46.4, 21], [44.6, 21]]) {
+        s.box(mx, mz, 2.6, 2.6, deck, 2, C.hazard).box(mx, mz, 0.9, 0.9, deck + 2, 15, C.steelDark);
+        s.box(mx, mz, 5.4, 1.4, deck + 16, 3, C.armorDark).box(mx, mz + 0.8, 4.6, 0.5, deck + 16.4, 2.2, C.lamp);
+    }
     // Control tower on its own block at the end of the line
     const x = 30, z = -34;
     s.box(x, z, 29, 9, deck, 10, C.concrete);
@@ -650,33 +656,36 @@ function obelisk(): ModelDef {
     block(9, 2, 13.2, 12.8, 'team', z);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.taper(sx * 12, z + sz * 11.4, 6, 6, 4.4, 4.4, 2.6, 7.4, C.concreteDark);
     rollerDoor(s, 0, z + 13.6, 2.6, 6, 4.6);
-    // Tower: one solid tapering block of armour on concrete, glowing louvres let into each face
-    block(12.6, 14, 11.4, 9.4, C.concrete);
-    block(26.6, 1.8, 10.6, 10.6, C.armorDark);
-    block(28.4, 14, 9.2, 7.2, C.armor);
-    block(42.4, 2, 9.4, 9.4, C.armorDark);
-    for (const [y0, y1, a, b] of [[14, 25, 11.4, 9.7], [29.6, 41, 9.2, 7.4]]) {
-        // Louvred capacitor banks: a dark frame and four glowing slats on every face
-        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1]]) for (let i = 0; i < 4; i++) {
-            const y = y0 + 1 + i * (y1 - y0 - 1) / 4, r = a + (b - a) * (y - y0) / (y1 - y0), wide = r * 0.86;
-            s.box(dx * r, mast + dz * r, dx ? 0.9 : wide, dx ? wide : 0.9, y - 0.5, 2.7, C.black);
-            s.box(dx * (r + 0.4), mast + dz * (r + 0.4), dx ? 0.8 : wide - 1.4, dx ? wide - 1.4 : 0.8, y + 0.2, 1.3, C.energyRed);
+    // Mast: two square machine housings, girders up the corners, capacitor cells behind grilles
+    const housing = (y: number, height: number, r: number, paint: Paint): void => {
+        s.box(0, mast, r * 2, r * 2, y, height, paint);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.box(sx * r, mast + sz * r, 3, 3, y - 0.6, height + 1.4, C.armorLight);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1]]) {
+            const face = (out: number, wide: number, deep: number, y0: number, sy: number, paint: Paint): void => { s.box(dx * (r + out), mast + dz * (r + out), dx ? deep : wide, dx ? wide : deep, y0, sy, paint); };
+            face(0.1, r * 1.3, 0.8, y + 2, height - 4, C.black);
+            for (let i = 0; i < 3; i++) face(0.4, r * 1.1, 0.8, y + 2.8 + i * (height - 4.6) / 3, 1.5, C.amber);
         }
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) limb(s, [sx * a * 0.8, y0 - 1, mast + sz * a * 0.8], [sx * b * 0.8, y1 + 1, mast + sz * b * 0.8], 1.6, 1.4, 'team');
-    }
-    // Gangways and power cables: a machine that men look after
-    for (const [y, r] of [[26.4, 11.4], [42.2, 10]]) for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) s.box(dx * r, mast + dz * r, dx ? 1.6 : r * 1.5, dx ? r * 1.5 : 1.6, y, 2.2, C.hazard);
+    };
+    housing(12.6, 13, 9.2, C.concrete);
+    s.box(0, mast, 21.6, 21.6, 26.2, 2, 'team');
+    housing(28.8, 12, 7.2, C.armor);
+    // Gangway with rails, coolers in the yard, and the cables that feed the mast
+    s.box(0, mast, 20, 20, 41.4, 1.2, C.steelDark);
     for (const side of [-1, 1]) {
-        limb(s, [side * 14.6, 5, z + 6], [side * 10.4, 27, mast + 4], 1, 1, C.black);
+        s.box(side * 10, mast, 0.8, 20, 42.6, 2, C.hazard).box(0, mast + side * 10, 20, 0.8, 42.6, 2, C.hazard);
+        limb(s, [side * 14.6, 5, z + 6], [side * 9.4, 27, mast + 6], 1, 1, C.black);
         s.box(side * 14.6, z + 5, 4, 7, 2.6, 5.4, C.steelDark);
         for (let i = 0; i < 3; i++) s.box(side * 14.6, z + 3 + i * 2.2, 4.6, 0.9, 3, 5.6, C.steel);
     }
-    // Head: an armoured hood open to the front and top, the lens burning inside
-    block(44.4, 3, 7.4, 8.4, 'team');
-    for (const side of [-1, 1]) s.taper(side * 6, mast - 1, 3.4, 11, 2.4, 6, 47.4, 8.6, C.armorLight, 0);
-    s.taper(0, mast - 6.4, 13, 3, 9, 2.2, 47.4, 8.6, 'team');
-    s.sphere(0, 52, mast + 0.6, 4.7, C.energyRed, [1, 1, 1], 12);
-    return { parts: [part(s)], muzzles: [{ pos: [0, 52, mast + 5], frame: 'body' }] };
+    // Projector: a searchlight-like drum in a yoke, its red lens turned to the south and up
+    s.cyl(0, mast, 5, 6.4, 42.6, 2.4, C.armorDark, 12);
+    for (const side of [-1, 1]) s.taper(side * 7.4, mast, 2, 7, 2, 4, 43.6, 10.6, C.armorLight);
+    const drum = { yaw: Math.PI / 2, segments: 14 };
+    s.rod(0, 50.4, mast - 6.4, 4.4, 3, C.armorDark, { ...drum, endRadius: 6 }).rod(0, 50.4, mast - 3.4, 6.2, 8, 'team', drum);
+    s.rod(0, 50.4, mast + 4.4, 6.7, 1.8, C.armorLight, drum).rod(0, 50.4, mast + 6, 5.6, 0.5, C.black, drum);
+    s.sphere(0, 50.4, mast + 5.6, 4.6, C.energyRed, [1, 1, 0.5], 12);
+    for (const dz of [-2, 1]) s.box(0, mast + dz, 5, 1.6, 56, 1.4, C.steelDark);
+    return { parts: [part(s)], muzzles: [{ pos: [0, 50.4, mast + 8], frame: 'body' }] };
 }
 
 function inductionRigDeployed(): ModelDef {
@@ -693,6 +702,13 @@ function inductionRigDeployed(): ModelDef {
             s.box(0, side * half, half * 2, 1.4, y, 1.4, C.hazard).box(side * half, 0, 1.4, half * 2, y, 1.4, C.hazard);
         }
     }
+    // Concrete pad with cut corners around the well, armour skirts between the legs
+    s.loft([[23, 14], [14, 23], [-14, 23], [-23, 14], [-23, -14], [-14, -23], [14, -23], [23, -14]], 0, 1, 0.97, C.slab);
+    for (const side of [-1, 1]) {
+        s.box(0, side * 12.8, 20, 1.2, 14.6, 5, 'team').box(side * 12.8, 0, 1.2, 20, 14.6, 5, 'team');
+        s.box(side * 18.5, 0, 6, 11, 1, 5, C.armor).box(side * 18.5, 0, 4, 9, 6, 0.8, C.armorLight);
+        for (const dz of [-3, 0, 3]) s.box(side * 18.5, dz, 6.4, 1, 2, 3, C.steelDark);
+    }
     s.cyl(0, 0, 2.6, 2.6, 0, 36, C.steel, 10);
     // Induction coils stacked on the shaft
     for (const y of [4, 9, 14, 19]) {
@@ -703,8 +719,8 @@ function inductionRigDeployed(): ModelDef {
     s.cyl(0, 0, 8, 8, 36.6, 2.2, 'team', 14);
     s.cyl(0, 0, 5.6, 6.6, 38.8, 1, C.armorDark, 14);
     s.cyl(0, 0, 4, 4, 39.6, 1, C.amber, 14);
-    s.cyl(0, 0, 9, 9, 0, 0.5, C.amber, 18);
-    s.cyl(0, 0, 7, 7, 0, 0.9, C.gunmetal, 16);
+    s.cyl(0, 0, 9.6, 9.6, 0, 1.3, C.amber, 18);
+    s.cyl(0, 0, 8, 8, 0, 1.6, C.gunmetal, 16);
     return { parts: [part(s)] };
 }
 

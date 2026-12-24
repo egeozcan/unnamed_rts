@@ -437,7 +437,7 @@ export class Scene3D {
     private readonly hullSizes = new Map<string, readonly [number, number]>();
     private readonly hoverTexture = makeHoverTexture();
     private readonly hoverMaterial = new THREE.MeshBasicMaterial({
-        map: this.hoverTexture, color: 0x86dccf, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending,
+        map: this.hoverTexture, color: 0xa2ece0, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     /** Trodden earth that beds a building into the turf. */
     private readonly foundationTexture = makeFoundationTexture();

@@ -24,7 +24,7 @@ export const TIDE = {
     sea: surface(0x34ffe2, Surface.Lamp),
     ember: surface(0xff8426, Surface.Lamp),
     /** Burning oil: brass-coloured, so that it belongs to the fleet's metalwork. */
-    fire: surface(0xffb83a, Surface.Lamp),
+    fire: surface(0xffd98a, Surface.Lamp),
 } as const;
 
 const { keel, slate, ivory, brass, silk, sea } = TIDE;
@@ -107,13 +107,12 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             s.cyl(-2.4, 0, 5.4, 5.6, 7.4, 0.9, ivory, 10);
             s.taper(-4.6, 0, 3.6, 1.8, 1.6, 1.2, 10.6, 3.8, 'team', 1);
             limb(s, [-1, 8, 4.4], [7, 13.4, 3], 0.55, 0.45, keel);
-            limb(s, [7, 13.4, 3], [7.8, 9.6, 3], 0.25, 0.25, brass);
-            s.cyl(8.4, 3, 4.4, 1.8, 4.4, 3.4, brass, 10);
-            s.cyl(8.4, 3, 4.9, 4.7, 7.6, 0.8, brass, 10);
-            // Black coals with fire between them, and flames standing off the heap
-            s.dome(8.4, 3, 7.9, 4.2, TIDE.fire, 0.3, 8);
-            for (let i = 0; i < 5; i++) s.gem(8.4 + Math.cos(i * 1.257) * 2.9, 9, 3 + Math.sin(i * 1.257) * 2.9, 1.35, keel, [1, 0.8, 1], i);
-            for (const [x, z, r, length, yaw] of [[8.2, 3, 1.7, 4.8, 0], [9.6, 4.2, 1.2, 3.3, 1], [7.2, 1.8, 1.2, 3.5, -2.4]]) s.rod(x, 8.6, z, r, length, TIDE.fire, { pitch: 1.4, yaw, segments: 6, endRadius: 0.1 });
+            for (const z of [0.4, 5.6]) limb(s, [7, 13.4, 3], [8.4, 8.6, z], 0.25, 0.25, brass);
+            // A round brass pot, fire showing through the slots around its waist and roaring out of its mouth
+            s.cyl(8.4, 3, 3.6, 1.6, 3.6, 2.2, brass, 10).cyl(8.4, 3, 3.2, 3.2, 5.8, 1.9, TIDE.ember, 10);
+            for (let i = 0; i < 5; i++) s.box(8.4 + Math.cos(i * 1.257) * 3.2, 3 + Math.sin(i * 1.257) * 3.2, 0.9, 1, 5.7, 2.1, brass, -i * 1.257);
+            s.cyl(8.4, 3, 2.9, 3.8, 7.7, 1.2, ivory, 10).cyl(8.4, 3, 2.3, 2.3, 8.9, 0.12, keel, 8);
+            for (const [x, z, r, length, yaw, paint] of [[8.3, 3, 1.9, 5.6, 0, TIDE.ember], [9.6, 4, 1.2, 3.8, 1, TIDE.fire], [7.3, 2, 1.2, 4.2, -2.4, TIDE.fire]] as const) s.rod(x, 8.2, z, r, length, paint, { pitch: 1.45, yaw, segments: 6, endRadius: 0.1 });
         },
         muzzle: [8.2, 10, 3],
     },
@@ -243,21 +242,17 @@ function skipjack(): ModelDef {
     s.rod(12.5, 6.8, 6.9, 0.9, 0.5, sea, { segments: 6 });
     s.mirrorZ();
     for (const x of [-6, 2.2]) s.obox(x, 4.6, 0, 2.2, 1.1, 12, slate);
-    capsule(s, -1, 4.9, 0, 21, 4.1, 'team', 0.85);
-    capsule(s, -1, 4.2, 0, 22, 4.5, ivory, 0.6);
-    s.loft(plan([[-9, 0], [-7.6, 1.2], [-2, 1.5], [0, 0]]), 7.4, 1, 0.7, ivory, -1.2, CURVED_CREASE);
-    capsule(s, 3, 6.9, 0, 7.4, 2.3, sea);
+    capsule(s, -1, 4.9, 0, 21, 4.6, 'team', 0.85);
+    capsule(s, -1, 4, 0, 22, 5, ivory, 0.6);
+    capsule(s, 2, 7, 0, 9.4, 2.6, sea);
     for (const side of [-1, 1]) thruster(s, -11, 4, side * 6.9, 1.2);
     // A ram between the bows, and a pair of sails swept back off the floats: an arrow from every heading
     s.rod(8.2, 5.4, 0, 1.9, 1.2, brass, { segments: 8 }).rod(9.4, 5.4, 0, 1.6, 7, brass, { segments: 8, endRadius: 0.1 });
     for (const side of [-1, 1]) {
         const luff: Point[] = [[2.6, 6.4, side * 5.8], [-3.6, 11, side * 7.6], [-11.4, 14, side * 10.4]];
-        const belly: Point[] = [[-1.6, 6.8, side * 6], [-7, 10, side * 8.6], [-11.8, 13.2, side * 10.4]];
-        const leech: Point[] = [[-8.4, 6.2, side * 5], [-11.4, 8.8, side * 7], [-12.2, 12.4, side * 10.2]];
-        s.ribbon(luff, belly, silk).ribbon(belly, leech, 'teamCloth');
-        for (let i = 0; i < 2; i++) limb(s, luff[i], luff[i + 1], 0.8, 0.6, ivory);
-        for (let i = 0; i < 2; i++) limb(s, belly[i], belly[i + 1], 0.4, 0.4, brass);
-        limb(s, luff[1], leech[1], 0.4, 0.4, ivory);
+        const leech: Point[] = [[-8.4, 6.2, side * 5], [-11.4, 8.8, side * 7], [-13, 13.4, side * 10.4]];
+        s.ribbon(luff, leech, 'team');
+        for (let i = 0; i < 2; i++) limb(s, luff[i], luff[i + 1], 1.1, 0.8, ivory);
     }
     return {
         parts: [body(s)],

@@ -43,7 +43,7 @@ interface FinishSettings {
 
 const FINISHES: Record<Finish, FinishSettings> = {
     vanguard: { plating: 0.4, tile: 30, tint: 0.9, relief: 0.8, wear: 0.75, paintRoughness: 0.56, grounding: 8, grime: 0.6, bevel: 0.34, saturation: 0.94 },
-    tidebound: { plating: 0.08, tile: 26, tint: 0.6, relief: 0.7, wear: 0.3, paintRoughness: 0.24, grounding: 6, grime: 0.12, bevel: 0.5, saturation: 1 },
+    tidebound: { plating: 0.08, tile: 26, tint: 0.95, relief: 0.85, wear: 0.42, paintRoughness: 0.28, grounding: 7, grime: 0.26, bevel: 0.5, saturation: 1 },
     structure: { plating: 0.25, tile: 44, tint: 0.9, relief: 0.75, wear: 0.5, paintRoughness: 0.62, grounding: 14, grime: 0.55, bevel: 0.55, saturation: 0.94 },
     neutral: { plating: 0.4, tile: 30, tint: 0.9, relief: 1, wear: 0.4, paintRoughness: 0.8, grounding: 5, grime: 0.3, bevel: 0.4, saturation: 1 },
 };

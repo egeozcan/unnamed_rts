@@ -166,18 +166,18 @@ export function makeGroundMaterial({ turf, earth }: GroundTextures): THREE.MeshL
             vec4 turfNear = texture2D( map, vMapUv );
             vec3 turf = mix( turfNear.rgb, texture2D( map, turned * 0.61 + 0.4 ).rgb, 0.25 );
             // Lush hollows and sun-dried rises
-            turf *= mix( vec3( 0.72, 0.84, 0.8 ), vec3( 1.26, 1.18, 0.98 ), smoothstep( 0.3, 0.7, middle * 0.55 + broad * 0.25 + fine * 0.2 ) );
+            turf *= mix( vec3( 0.66, 0.92, 0.72 ), vec3( 1.42, 1.42, 1.0 ), smoothstep( 0.3, 0.7, middle * 0.55 + broad * 0.25 + fine * 0.2 ) );
             // Whole meadows gone to straw, big enough to steer by when zoomed out
             float meadow = smoothstep( 0.54, 0.6, texture2D( map, turned.yx * 0.047 + 0.83 ).a + ( fine - 0.5 ) * 0.14 );
-            turf = mix( turf, vec3( dot( turf, vec3( 0.4, 0.5, 0.1 ) ) ) * vec3( 1.5, 1.32, 0.8 ), meadow * 0.42 );
+            turf = mix( turf, vec3( dot( turf, vec3( 0.4, 0.5, 0.1 ) ) ) * vec3( 1.9, 1.62, 0.86 ), meadow * 0.5 );
             vec4 earth = texture2D( uEarth, vMapUv * ${(GROUND_TILE / EARTH_TILE).toFixed(1)} );
-            earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.2 ) * mix( 0.74, 1.24, fine ) * mix( 0.88, 1.12, middle );
+            earth.rgb = mix( earth.rgb, texture2D( uEarth, turned * 1.27 ).rgb, 0.2 ) * vec3( 1.2, 1.14, 1.04 ) * mix( 0.78, 1.24, fine ) * mix( 0.86, 1.16, middle );
             float ragged = ( fine - turfNear.a ) * 0.1 + ( turfNear.g - 0.09 ) * 0.5;
             float bare = bareness( form ) + ragged, bareSun = bareness( formSun ) + ragged;
             float cover = smoothstep( 0.56, 0.576, bare ), coverSun = smoothstep( 0.56, 0.576, bareSun );
             // Deep inside the bare ground the mud has dried out, paled and cracked
             float parched = smoothstep( 0.61, 0.68, bare );
-            earth.rgb *= mix( 1.0, 1.14, parched ) * mix( 1.0, 0.5 + 0.5 * earth.a, parched );
+            earth.rgb *= mix( vec3( 1.0 ), vec3( 1.34, 1.3, 1.22 ), parched ) * mix( 1.0, 0.5 + 0.5 * earth.a, parched );
             // Damp soil and a fringe of dead grass where the turf gives out
             earth.rgb *= mix( 0.72, 1.0, smoothstep( 0.565, 0.61, bare ) );
             turf = mix( turf, turf * vec3( 1.22, 1.1, 0.92 ), smoothstep( 0.525, 0.556, bare ) * 0.7 );
@@ -283,7 +283,7 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
                 for (let i = 0; i < 2; i++) scrub.push([x + pick(61 + i) * 15, z + pick(66 + i) * 15, pick(70 + i) * 6.3, 0.75 + pick(75 + i) * 0.7, pick(80 + i)]);
             }
             // Mid-sized landmarks, a few to a screen, and all of them flat enough to drive over
-            if (!stony && pick(90) > 0.9) for (let i = 0; i < 3; i++) shrubs.push([x + pick(91 + i) * 15, z + pick(94 + i) * 15, pick(97 + i) * 6.3, 0.8 + pick(100 + i) * 0.7, pick(103 + i)]);
+            if (!stony && pick(90) > 0.9) for (let i = 0; i < 3; i++) shrubs.push([x + pick(91 + i) * 15, z + pick(94 + i) * 15, pick(97 + i) * 6.3, 0.5 + pick(100 + i) ** 1.5 * 1.1, pick(103 + i)]);
             if (stony && pick(90) > 0.86) for (let i = 0; i < 3; i++) slabs.push([x + pick(91 + i) * 13, z + pick(94 + i) * 13, pick(97 + i) * 6.3, 0.5 + pick(100 + i) ** 2 * 0.9, pick(103 + i)]);
             if (pick(110) > 0.993) craters.push([x, z, 0, 0.55 + pick(111) * 0.6, 1]);
             if (pick(112) > 0.9945) {
@@ -309,7 +309,7 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
         strew(foliage(64, 6.4, 1.3, 1), shrubs, [0x475a29, 0x6b7a3c]),
         strew(lumps(3, 3.6, 3.4, 40, 0.42), slabs, [0x655e54, 0x90867a]),
         strew(tuftGeometry(), tufts, [0x5f6b34, 0x8f8f4c]),
-        strew(foliage(30, 3.4, 1.1, 20), scrub, [0x435426, 0x616f35]),
+        strew(foliage(30, 3.4, 1.1, 20), scrub, [0x5e5a2f, 0x7c7442]),
         strew(new THREE.IcosahedronGeometry(1.5, 0).scale(1.2, 0.62, 0.9), stones, [0x6f685c, 0x9c9180]),
     ];
 }

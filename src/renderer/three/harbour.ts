@@ -487,8 +487,8 @@ function samSite(): ModelDef {
         const a = i / 6 * Math.PI * 2;
         const petal = (r: number, y: number, side: number): Vec3 => [Math.cos(a) * r - Math.sin(a) * side, y, Math.sin(a) * r + Math.cos(a) * side];
         const rows: [number, number, number][] = [[7, 3, 4], [11.4, 3.4, 5.8], [15.2, 4.6, 4.8], [17.6, 6, 0.8]];
-        s.ribbon(rows.map(([r, y, half]) => petal(r, y, -half)), rows.map(([r, y]) => petal(r, y - 0.8, 0)), ivory);
-        s.ribbon(rows.map(([r, y]) => petal(r, y - 0.8, 0)), rows.map(([r, y, half]) => petal(r, y, half)), ivory);
+        s.ribbon(rows.map(([r, y, half]) => petal(r, y, -half)), rows.map(([r, y]) => petal(r, y - 0.8, 0)), i % 2 ? ivory : 'team');
+        s.ribbon(rows.map(([r, y]) => petal(r, y - 0.8, 0)), rows.map(([r, y, half]) => petal(r, y, half)), i % 2 ? ivory : 'team');
         for (let j = 0; j < 3; j++) limb(s, petal(rows[j][0], rows[j][1] - 0.5, 0), petal(rows[j + 1][0], rows[j + 1][1] - 0.5, 0), 0.7, 0.6, brass);
     }
     s.cyl(0, 0, 9.4, 12.6, 0, 3.6, ivory, 18);
