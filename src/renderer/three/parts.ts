@@ -34,7 +34,7 @@ export function tracks(s: Shape, length: number, width: number, trackWidth: numb
                 [front - inset * 0.5, height], [rear + inset * 0.4, height],
             ], z - trackWidth / 2, trackWidth, C.track);
             for (const x of split ? [-0.42, 0.42] : [-0.66, -0.22, 0.22, 0.66]) {
-                s.hub(centre + x * half, height * 0.42, side * (width / 2 + 0.04), Math.min(height * 0.38, half * 0.2 + 0.7), C.armor);
+                s.hub(centre + x * half, height * 0.42, side * (width / 2 + 0.04), Math.min(height * 0.4, half * 0.2 + 0.7), C.armorLight);
             }
         }
     }

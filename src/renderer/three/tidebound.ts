@@ -165,8 +165,15 @@ export const tideboundCrew: Record<string, InfantryStyle> = {
             limb(s, [9.6, 10, 4.8], [12.4, 10.5, 4.8], 1.5, 1.2, brass);
             s.profile('xy', [[11.8, 9.2], [13, 12.6], [15.6, 13], [20, 11.8], [15.4, 9.8]], 4.2, 1.2, sea);
             s.profile('xy', [[3.6, 8.6], [9.8, 9.8], [9, 6.4], [4.6, 4.6]], 4.6, 0.4, 'teamCloth');
-            s.rod(5, 8.4, -3.8, 5.9, 0.8, brass, { segments: 16, yaw: 0.3 }).rod(5.6, 8.4, -4, 5.3, 0.7, 'team', { segments: 16, yaw: 0.3 }).rod(6, 8.4, -4.1, 3.4, 0.6, ivory, { segments: 12, yaw: 0.3 });
-            s.sphere(6.2, 8.4, -4.2, 1.6, sea, [0.7, 1, 1], 8);
+            // A tall kite shield, keeled down the middle: the other crews carry nothing upright and pointed
+            const kite = (y: number, half: number, x: number): [Point, Point, Point] => [[x - half * 0.4, y, -4.2 - half], [x, y, -4.2], [x - half * 0.4, y, -4.2 + half]];
+            const rows = [kite(17.4, 0.2, 5), kite(14.2, 2.8, 6.2), kite(9.6, 3.7, 6.8), kite(5, 2.4, 6.4), kite(0.6, 0.2, 5.4)];
+            s.ribbon(rows.map(r => r[0]), rows.map(r => r[1]), 'team').ribbon(rows.map(r => r[1]), rows.map(r => r[2]), 'team');
+            for (let i = 0; i < 4; i++) {
+                for (const edge of [0, 2]) limb(s, rows[i][edge], rows[i + 1][edge], 0.7, 0.7, brass);
+                if (i % 3) limb(s, rows[i][1], rows[i + 1][1], 0.8, 0.8, ivory);
+            }
+            s.gem(7.2, 9.6, -4.2, 1.7, sea, [0.7, 1.4, 1]);
         },
         muzzle: [19, 11.6, 4.8],
     },
@@ -231,32 +238,32 @@ function dredger(): ModelDef {
 /** Racing catamaran under a single gold sail. */
 function skipjack(): ModelDef {
     const s = new Shape();
-    const float = moved(plan([[-12.4, 0], [-11, 2.6], [1, 3.1], [15, 0]]), 0, 6.9);
+    const float = moved(plan([[-12.4, 0], [-11, 2.6], [1, 3.1], [15, 0]]), 0, 5.9);
     course(s, float, 1, 2.4, 1, 0.3, keel);
     course(s, float, 3.4, 1, 0.3, 0, ivory);
     course(s, float, 4.4, 0.8, 0, 0.8, ivory);
     course(s, float, 5.2, 0.8, 0.9, 1.5, 'team');
-    s.rod(1.6, 6.8, 6.9, 1.7, 4, ivory, { segments: 8, endRadius: 1.4 });
-    s.rod(5.4, 6.8, 6.9, 1.05, 6.6, slate, { segments: 6 });
-    s.rod(11, 6.8, 6.9, 1.6, 1.6, brass, { segments: 6 });
-    s.rod(12.5, 6.8, 6.9, 0.9, 0.5, sea, { segments: 6 });
+    s.rod(1.6, 6.8, 5.9, 1.7, 4, ivory, { segments: 8, endRadius: 1.4 });
+    s.rod(5.4, 6.8, 5.9, 1.05, 6.6, slate, { segments: 6 });
+    s.rod(11, 6.8, 5.9, 1.6, 1.6, brass, { segments: 6 });
+    s.rod(12.5, 6.8, 5.9, 0.9, 0.5, sea, { segments: 6 });
     s.mirrorZ();
     for (const x of [-6, 2.2]) s.obox(x, 4.6, 0, 2.2, 1.1, 12, slate);
     capsule(s, -1, 4.9, 0, 21, 4.6, 'team', 0.85);
     capsule(s, -1, 4, 0, 22, 5, ivory, 0.6);
     capsule(s, 2, 7, 0, 9.4, 2.6, sea);
-    for (const side of [-1, 1]) thruster(s, -11, 4, side * 6.9, 1.2);
+    for (const side of [-1, 1]) thruster(s, -11, 4, side * 5.9, 1.2);
     // A ram between the bows, and a pair of sails swept back off the floats: an arrow from every heading
     s.rod(8.2, 5.4, 0, 1.9, 1.2, brass, { segments: 8 }).rod(9.4, 5.4, 0, 1.6, 7, brass, { segments: 8, endRadius: 0.1 });
     for (const side of [-1, 1]) {
-        const luff: Point[] = [[2.6, 6.4, side * 5.8], [-3.6, 11, side * 7.6], [-11.4, 14, side * 10.4]];
-        const leech: Point[] = [[-8.4, 6.2, side * 5], [-11.4, 8.8, side * 7], [-13, 13.4, side * 10.4]];
+        const luff: Point[] = [[3.6, 6.4, side * 5.6], [-3, 11.6, side * 6], [-10.4, 16.4, side * 6.8]];
+        const leech: Point[] = [[-9, 6.2, side * 5.4], [-12, 10.4, side * 6], [-14.4, 15.8, side * 6.8]];
         s.ribbon(luff, leech, 'team');
         for (let i = 0; i < 2; i++) limb(s, luff[i], luff[i + 1], 1.1, 0.8, ivory);
     }
     return {
         parts: [body(s)],
-        muzzles: [-6.9, 6.9].map(z => ({ pos: [13, 6.8, z], frame: 'body' })),
+        muzzles: [-5.9, 5.9].map(z => ({ pos: [13, 6.8, z], frame: 'body' })),
     };
 }
 
@@ -264,12 +271,12 @@ function skipjack(): ModelDef {
 function manta(): ModelDef {
     const s = new Shape();
     // One wing, tip trailing aft. The mirrored copy makes the other
-    const wing = curve([[11, 1.5], [7, 7.6], [-2, 13], [-15, 18.6], [-10.4, 11], [-9, 1.5]], 3);
-    const panel = curve([[7.4, 3.8], [3.8, 8], [-2.6, 11.6], [-10, 14.6], [-7.2, 9], [-6, 4]], 3);
+    const wing = curve([[11, 1.5], [7, 7.6], [-1, 14.6], [-14, 21.4], [-10.4, 12], [-9, 1.5]], 3);
+    const panel = curve([[7.4, 3.8], [3.8, 8], [-1.8, 13], [-9.6, 17], [-7.2, 10], [-6, 4]], 3);
     s.profile('xz', inset(wing, 1), 2.2, 1.7, keel, CURVED_CREASE);
     s.profile('xz', wing, 3.9, 1.3, ivory, CURVED_CREASE);
     s.profile('xz', panel, 5.2, 0.7, 'team', CURVED_CREASE);
-    s.ribbon([[-7, 5.2, 13.6], [-10.4, 7.2, 14.8], [-14.6, 10.8, 15.8]], [[-13, 5.2, 16.8], [-14, 7, 16.8], [-15.6, 10.8, 16.2]], brass);
+    s.ribbon([[-6.4, 5.2, 15.8], [-9.8, 7.2, 17.2], [-13.8, 10.8, 18.4]], [[-12.2, 5.2, 19.4], [-13.2, 7, 19.4], [-14.8, 10.8, 18.8]], brass);
     s.mirrorZ();
     capsule(s, 0.6, 4.6, 0, 27, 5.8, ivory, 0.55);
     course(s, plan([[-11, 0], [-9, 3.6], [0, 5], [11, 0]]), 5.9, 1.3, 0, 1.4, 'team');
@@ -308,14 +315,9 @@ function veil(): ModelDef {
         [...arc(outer, -0.6, 2.5), ...arc(inner, 0.4, 2.3).reverse()];
     s.profile('xz', horn(12, 8.6), 1.6, 2.4, keel, CURVED_CREASE);
     s.profile('xz', horn(12.8, 8), 4, 1.5, ivory, CURVED_CREASE);
-    s.profile('xz', horn(12, 9.6), 5.5, 0.8, 'team', CURVED_CREASE);
+    s.profile('xz', horn(12.2, 9), 5.5, 0.9, 'team', CURVED_CREASE);
     s.profile('xz', horn(9.3, 8.4), 5.5, 0.5, brass, CURVED_CREASE);
     s.rod(3.4, 7.1, 9.3, 1.75, 5.4, slate, { yaw: 0.12, pitch: 0.15 });
-    // Interceptors lie in brass-lipped wells along the ring, flush with the deck
-    for (const a of [0.45, 1.05, 1.65, 2.2]) {
-        const x = -0.6 - Math.cos(a) * 10.9, z = Math.sin(a) * 10.9;
-        s.cyl(x, z, 1.5, 1.7, 6, 0.6, brass, 6).cyl(x, z, 0.9, 1, 6.6, 0.3, keel, 5);
-    }
     // A shield projector on each horn says which way it faces
     s.rod(6.2, 7.6, 8.5, 1.8, 2.2, 'team', { yaw: -0.25, pitch: 0.3, segments: 10, endRadius: 4.3 }); // its bowl, from behind
     s.rod(8.2, 8.2, 8, 4.4, 1, brass, { yaw: -0.25, pitch: 0.3, segments: 12 }).rod(9, 8.5, 7.8, 3.7, 0.5, sea, { yaw: -0.25, pitch: 0.3, segments: 12 });

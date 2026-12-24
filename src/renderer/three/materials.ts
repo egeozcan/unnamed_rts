@@ -42,9 +42,9 @@ interface FinishSettings {
 }
 
 const FINISHES: Record<Finish, FinishSettings> = {
-    vanguard: { plating: 0.4, tile: 30, tint: 0.9, relief: 0.8, wear: 0.75, paintRoughness: 0.56, grounding: 8, grime: 0.6, bevel: 0.34, saturation: 0.94 },
+    vanguard: { plating: 0.4, tile: 30, tint: 0.9, relief: 0.8, wear: 0.75, paintRoughness: 0.56, grounding: 8, grime: 0.6, bevel: 0.34, saturation: 1.1 },
     tidebound: { plating: 0.08, tile: 26, tint: 0.95, relief: 0.85, wear: 0.42, paintRoughness: 0.28, grounding: 7, grime: 0.26, bevel: 0.5, saturation: 1 },
-    structure: { plating: 0.25, tile: 44, tint: 0.9, relief: 0.75, wear: 0.5, paintRoughness: 0.62, grounding: 14, grime: 0.55, bevel: 0.55, saturation: 0.94 },
+    structure: { plating: 0.25, tile: 44, tint: 0.9, relief: 0.75, wear: 0.5, paintRoughness: 0.62, grounding: 14, grime: 0.55, bevel: 0.55, saturation: 1.06 },
     neutral: { plating: 0.4, tile: 30, tint: 0.9, relief: 1, wear: 0.4, paintRoughness: 0.8, grounding: 5, grime: 0.3, bevel: 0.4, saturation: 1 },
 };
 
@@ -217,7 +217,7 @@ diffuseColor.rgb *= mix( 1.0, detail.b * 2.0, detailAmount * uTint );
 
 if ( isPlate ) diffuseColor.rgb *= 0.8 + 0.42 * detail.a;
 // Field paint is chalkier than the pure player colour
-if ( isPaint ) diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, uSaturation );
+if ( isPaint ) diffuseColor.rgb = max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, uSaturation ), 0.0 );
 if ( isCloth ) {
     // Weave, as long as it is coarse enough to see
     vec2 threads = detailUv * 4.0;
@@ -232,7 +232,7 @@ if ( isCloth ) {
 vec2 stainUv = vec2( detailUv.x * 0.83 + detailUv.y * 0.56, detailUv.y * 0.83 - detailUv.x * 0.56 ) / ( uTile * 2.7 ) + 0.37;
 float stain = smoothstep( 0.42, 0.75, texture2D( uDetail, stainUv, 1.5 ).a + ( 1.0 - smoothstep( 0.0, uGrounding, vGroundY ) ) * 0.3 );
 float blotch = texture2D( uDetail, stainUv, 1.5 ).a;
-float stainAmount = isWater || isGlass || isCrystal || isLamp ? 0.0 : isLacquer ? 0.05 : isCloth ? 0.2 : uGrime;
+float stainAmount = isWater || isGlass || isCrystal || isLamp ? 0.0 : isLacquer ? 0.05 : isCloth ? 0.2 : isPaint ? uGrime * 0.6 : uGrime;
 diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.62, 0.56, 0.48 ) + vec3( 0.02, 0.016, 0.01 ), stain * stainAmount );
 
 // Light gathers on whatever stands high: separates turrets from hulls and roofs from yards
@@ -246,7 +246,7 @@ if ( ! isLamp ) diffuseColor.rgb *= 1.0 + 0.6 * vSunward * smoothstep( 0.3, 0.9,
 if ( isPaint ) {
     vec3 fresh = diffuseColor.rgb;
     float shade = dot( fresh, vec3( 0.3, 0.6, 0.1 ) );
-    vec3 bleached = mix( fresh, vec3( shade * 1.25 + 0.03 ), 0.2 ) * 1.2;
+    vec3 bleached = mix( fresh, vec3( shade * 1.25 + 0.03 ), 0.1 ) * 1.25;
     vec3 deep = fresh * mix( vec3( 0.62 ), fresh / ( max( fresh.r, max( fresh.g, fresh.b ) ) + 0.001 ), 0.35 );
     float open = smoothstep( 0.1, 0.9, vSurfNormal.y );
     diffuseColor.rgb = mix( deep, mix( fresh, bleached, smoothstep( 0.34, 0.66, blotch ) ), 0.25 + 0.75 * open );
@@ -326,8 +326,8 @@ if ( ! isLamp && ! isGlass && ! isWater ) diffuseColor.rgb = mix( diffuseColor.r
 // Soil has drifted over the rim of a square yard, so that it lies in the ground and not on it
 if ( isStone && vLayer > 0.5 && vGroundY < 4.0 ) {
     vec2 rim = abs( vSurf.xz - vFrame.xy ) * vFrame.z;
-    float drift = smoothstep( 0.375, 0.42, max( rim.x, rim.y ) + ( blotch - 0.5 ) * 0.42 + ( detail.a - 0.5 ) * 0.12 );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.12, 0.075 ) * ( 0.7 + 0.6 * detail.a ), drift * 0.9 );
+    float drift = smoothstep( 0.345, 0.42, max( rim.x, rim.y ) + ( blotch - 0.5 ) * 0.5 + ( detail.a - 0.5 ) * 0.12 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.145, 0.088 ) * ( 0.7 + 0.6 * detail.a ), drift * 0.9 );
 }
 diffuseColor.rgb *= grounded;
 `;

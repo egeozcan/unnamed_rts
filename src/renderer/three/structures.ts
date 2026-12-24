@@ -602,23 +602,22 @@ function samSite(): ModelDef {
 /** Gun pit: a squat concrete ring with firing slits, and a traversing steel cupola on its roof. */
 function pillbox(): ModelDef {
     const s = new Shape();
-    // A squat casemate: clipped rectangle, one long slit all round, sandbags piled against it
-    const slabOf = (x: number, z: number): [number, number][] => [[x, z - 5], [x, 5 - z], [x - 5, -z], [5 - x, -z], [-x, 5 - z], [-x, z - 5], [5 - x, z], [x - 5, z]];
-    s.loft(slabOf(17.4, 14), 0, 3, 0.95, C.concreteDark);
-    s.loft(slabOf(14.4, 11), 3, 2.6, 1, C.black);
-    for (const [x, z] of [[14.6, 11.2], [14.6, -11.2], [-14.6, 11.2], [-14.6, -11.2], [0, 12.6], [0, -12.6]]) s.box(x, z, 4.6, 4, 2.6, 3.2, C.concrete);
-    s.loft(slabOf(17.6, 14.2), 5.6, 2, 0.93, C.concrete);
-    s.loft(slabOf(16, 12.8), 7.6, 0.8, 0.94, 'team');
-    // Upper tier: a second ring of concrete that carries the guns clear of the roof
-    s.loft(slabOf(10.4, 8.4), 8, 3.4, 0.86, 'team').loft(slabOf(8.6, 7), 11.4, 0.5, 0.95, C.armorDark);
-    for (const side of [-1, 1]) s.box(0, side * 8, 8, 0.8, 9.2, 1, C.black);
-    // Roof furniture in the four corners: ammunition, a periscope, a vent and a radio mast
-    crate(s, -11.4, -7.4, 8.2, 4, C.olive, 0.3);
-    s.box(11.4, -7.6, 3.4, 3.4, 8.2, 2.6, C.armor).box(12.2, -7.6, 2.2, 2.2, 10.8, 1.2, C.glass);
-    s.cyl(-11.6, 7.4, 1.9, 1.9, 8.2, 2.2, C.steelDark, 8).cyl(-11.6, 7.4, 2.6, 2.6, 10.4, 0.7, C.steel, 8);
-    s.box(11.4, 7.4, 3, 2.4, 8.2, 1.6, C.armorDark).rod(11.4, 9.8, 7.4, 0.35, 5, C.steel, { pitch: Math.PI / 2, segments: 5 });
-    for (const side of [-1, 1]) s.box(side * 7, 13.4, 4.4, 0.7, 6, 1.2, C.hazard);
-    for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
+    // A round concrete bunker sunk behind a ring of sandbags, one black slit running all the way around
+    s.cyl(0, 0, 16.6, 17.4, 0, 1.4, C.concreteDark, 20);
+    s.cyl(0, 0, 13.4, 14, 1.4, 3.6, C.concrete, 20).cyl(0, 0, 12.6, 12.6, 5, 2, C.black, 20);
+    for (let i = 0; i < 6; i++) {
+        const a = (i + 0.5) / 6 * Math.PI * 2;
+        s.box(Math.cos(a) * 12.4, Math.sin(a) * 12.4, 3.4, 3.6, 4.6, 2.8, C.concrete, -a);
+    }
+    s.cyl(0, 0, 14.2, 15, 7, 1.5, C.concrete, 20).cyl(0, 0, 12.6, 13.6, 8.5, 0.9, 'team', 20);
+    s.cyl(0, 0, 8.4, 11.6, 9.4, 2, C.concrete, 20).cyl(0, 0, 8, 8.4, 11.4, 0.5, C.armorDark, 16);
+    for (let i = 0; i < 14; i++) {
+        const a = i / 14 * Math.PI * 2;
+        if (i !== 3 && i !== 4) s.box(Math.cos(a) * 16.4, Math.sin(a) * 16.4, 2.7, 6, 0.4, i % 2 ? 2.7 : 2.2, i % 2 ? C.sand : C.webbing, -a);
+    }
+    // Steps down to a steel door between the bags on the south side
+    s.box(0, 14, 5.6, 3, 1.4, 4.4, C.armorDark).box(0, 15.4, 3.6, 0.6, 1.4, 3.2, C.black).box(0, 15.5, 5.6, 0.5, 5, 0.9, C.hazard);
+    s.rod(-10.6, 9, -7, 0.35, 7, C.steel, { pitch: Math.PI / 2, segments: 5 }).box(10.4, -6.6, 2.4, 2.4, 9, 2, C.armor);
     const pivot: Vec3 = [0, 11.9, 0];
     // An open mount behind a wide folded shield, where the gun tower's guns sit in a closed turret
     const t = new Shape().cyl(0, 0, 4.6, 5, 0, 0.9, C.armorDark, 12).box(0.6, 0, 4.6, 3.4, 0.9, 1.4, C.gunmetal);

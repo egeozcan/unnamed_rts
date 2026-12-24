@@ -24,7 +24,7 @@ function fenders(s: Shape, rear: number, front: number, z: number, width: number
         const plates = Math.max(2, Math.round(length / 9));
         for (let i = 0; i < plates; i++) {
             const plate = length / plates;
-            s.box(rear + (i + 0.5) * plate, side * (z + width / 2 - 0.1), plate - 0.7, 0.8, y - skirt, skirt + 0.5, C.armor);
+            s.box(rear + (i + 0.5) * plate, side * (z + width / 2 - 0.1), plate - 0.7, 0.8, y - skirt * 0.35, skirt * 0.35 + 0.8, C.armor);
         }
     }
 }
@@ -125,7 +125,7 @@ function heavy(): ModelDef {
     s.box(-10, 0, 12.4, 15.6, 6.6, 2.4, C.armor);
     for (const side of [-1, 1]) {
         s.obox(0, 7.5, side * 11.2, 29, 0.9, 6.6, C.armorLight);
-        for (const x of [-9.6, 0, 9.6]) s.obox(x, 4.9, side * 14.9, 9, 4.8, 0.9, x ? 'team' : C.armorLight, 0); // skirts
+        for (const x of [-9.6, 0, 9.6]) s.obox(x, 6.3, side * 14.9, 9, 2, 0.9, x ? 'team' : C.armorLight, 0); // skirts
         s.obox(15.4, 6.6, side * 11.2, 4.4, 0.9, 6.6, 'team', -0.5);
         for (const x of [-9.4, -2.6]) s.box(x, side * 12, 5, 3.4, 7.9, 2, C.armorDark);
         s.rod(-13.6, 9.2, side * 5.4, 1.9, 5, C.steelDark, { yaw: side * 0.001, segments: 8 }); // fuel drums
@@ -159,8 +159,8 @@ function mammoth(): ModelDef {
     for (const side of [-1, 1]) {
         for (const x of [-10.8, 10.8]) {
             s.taper(x, side * 13.6, 15.6, 9.4, 11.6, 8, 8, 3.2, x > 0 ? 'team' : C.armor);
-            s.box(x, side * 18, 12, 0.9, 3.6, 5, C.armorDark);
-            if (x < 0) s.mark(x - 3.4, side * 13.6, 1.6, 7.6, 11.34, C.white);
+            s.box(x, side * 18, 13, 0.9, 6.4, 2.2, C.armorDark);
+            if (x < 0) s.mark(x, side * 13.6, 9, 5.6, 11.34, 'team');
             else stencil(s, '52', x, side * 13.6, 11.34, 2.4);
         }
         grille(s, -12, side * 4.4, 5.6, 6.6, 11.4);
@@ -241,7 +241,7 @@ function stealth(): ModelDef {
     s.box(7.6, 0, 3.4, 10, 10.6, 0.6, C.armor);
     fenders(s, -12.6, 13, 8.3, 4.4, 5.4, 2.4);
     s.box(-4.6, 0, 16, 12.4, 6.4, 0.6, C.armor);
-    for (const side of [-1, 1]) s.box(-9.6, side * 8.3, 5.6, 3.8, 6, 2.2, C.armorDark).box(2, side * 8.3, 13, 4.2, 6.2, 0.7, 'team');
+    for (const side of [-1, 1]) s.box(-9.6, side * 8.3, 5.6, 3.8, 6, 2.2, 'team').box(2, side * 8.3, 13, 4.2, 6.2, 0.7, 'team');
     headlamps(s, 14, 5, 4.4);
     tail(s, -13, 5, 3);
     // Launcher: two big missiles on open rails, always reared up
@@ -297,7 +297,7 @@ function artillery(): ModelDef {
     for (const side of [-1, 1]) {
         s.box(-13.4, side * 6.6, 4, 1.8, 3.4, 1.6, C.hazard);
         s.box(-9, side * 9, 7, 3.6, 6.5, 2.4, C.armorDark);
-        s.box(4, side * 9, 9, 4.8, 6.4, 0.7, C.armorLight);
+        s.box(4, side * 9, 9, 4.8, 6.4, 0.7, 'team');
         for (const x of [-11, -8.6, -6.2]) s.cyl(x, side * 9, 0.95, 0.95, 8.8, 2.4, C.goldDark, 6).cyl(x, side * 9, 0.1, 0.95, 11.2, 1.5, C.red, 6); // ready rounds
     }
     headlamps(s, 12, 6.2, 4.8);
@@ -400,16 +400,15 @@ function jeep(): ModelDef {
         for (const x of [-6.6, 6.6]) s.taper(x, side * 6.6, 8, 3.5, 5.6, 3, 5.6, 1.5, 'team');
         s.box(0, side * 4.9, 6, 1, 5.2, 1.9, 'team');                        // doors
         s.box(-2, side * 2.5, 2.8, 3, 5.4, 2.4, C.sand);                // seats
-        s.box(-4.4, side * 4.6, 1, 1, 5.4, 5.2, C.armorLight);
     }
     s.obox(2.4, 8.4, 0, 0.6, 3.6, 9.4, C.glass, 0.42);
-    s.box(-4.4, 0, 1.1, 10.2, 10.2, 1, C.armorLight);
+    s.box(-6, 0, 8.4, 8.6, 5.4, 1.8, 'team').cyl(-6, 0, 3.6, 3.9, 7, 0.9, C.armorDark, 10); // gun tub
     s.box(10.4, 0, 1.2, 10.6, 3, 1.8, C.gunmetal);                           // bumper
     headlamps(s, 10.2, 5, 3.6);
     s.rod(-11.4, 5.8, 0, 3, 2, C.track, { segments: 10 });
     s.rod(-11.6, 5.8, 0, 1.5, 0.5, C.steel, { segments: 8 });
     const pivot: Vec3 = [-6, 6, 0];
-    const t = new Shape().cyl(0, 0, 0.8, 1.2, -0.6, 6.4, C.gunmetal, 6);
+    const t = new Shape().cyl(0, 0, 1, 1.4, 1, 4.8, C.gunmetal, 6);
     t.box(0.6, 0, 4.4, 2.4, 5.6, 2.2, C.steelDark);
     for (const side of [-1, 1]) t.obox(2, 7, side * 2.1, 0.8, 4, 3.4, C.armorLight, -0.2, side * -0.35); // shield
     t.box(-0.4, 2, 2.4, 1.6, 5.8, 1.9, C.olive);
@@ -643,7 +642,7 @@ function heli(): ModelDef {
         s.box(0.5, side * 3.7, 11, 0.9, 0, 0.8, C.gunmetal);
         s.box(0.3, side * 5.8, 3.4, 7, 4.3, 0.9, C.armorDark);
         s.box(-2.6, side * 3.4, 6.4, 1.6, 6.6, 2.2, C.armorLight);
-        s.rod(-1.7, 3.4, side * 8, 2.3, 6.4, C.armorLight, { segments: 8 });
+        s.rod(-1.7, 3.4, side * 8, 2.3, 6.4, C.armor, { segments: 8 });
         s.rod(4.2, 3.4, side * 8, 1.8, 0.8, C.red, { segments: 6 });
         pods.push([5 * k, 3.4 * k, side * 8 * k]);
     }
@@ -671,27 +670,26 @@ function heli(): ModelDef {
 /** Jump jet: grey airframe, team-painted wing tips, spine and tail, big shoulder intakes. */
 function harrier(): ModelDef {
     const s = new Shape(), k = 1.24;
-    s.rod(-10.4, 3.6, 0, 2.7, 12, C.armorLight, { endRadius: 3.1, segments: 8 });
-    s.rod(1.6, 3.6, 0, 3.1, 7.4, 'team', { endRadius: 2.1, segments: 8 });
-    s.rod(9, 3.6, 0, 2.1, 4.4, C.armorDark, { endRadius: 0.2, segments: 8 });
-    s.sphere(4.6, 5.5, 0, 1.6, C.glass, [2.2, 0.95, 0.95], 8);
-    s.box(-3.4, 0, 10, 2.2, 5.8, 0.7, 'team');
+    s.rod(-10.4, 3.6, 0, 3, 12, C.armorLight, { endRadius: 3.7, segments: 8 });
+    s.rod(1.6, 3.6, 0, 3.7, 7.4, 'team', { endRadius: 2.8, segments: 8 });
+    s.rod(9, 3.6, 0, 2.8, 3.6, C.armorDark, { endRadius: 0.9, segments: 8 });
+    s.sphere(4.6, 6.1, 0, 1.7, C.glass, [2.2, 0.95, 0.95], 8);
+    s.box(-3.6, 0, 9.6, 3, 6, 1, 'team');
     const missiles = new Shape();
     const muzzles: Muzzle[] = [];
     for (const side of [-1, 1]) {
-        s.profile('xz', [[-7, side], [5.6, side], [-2, 8 * side], [-7, 8 * side]], 3, 1.2, C.armorLight);
-        s.profile('xz', [[-7, 8 * side], [-2, 8 * side], [-5, 12 * side], [-7.8, 12 * side]], 3, 1.2, 'team');
-        if (side > 0) stencil(s, '03', -3.6, 4.4, 4.35, 1.3);
-        else chevron(s, -3.6, -4.4, 4.25, 0.7);
+        s.profile('xz', [[-8, side], [4.6, side], [0, 7.6 * side], [-8, 7.6 * side]], 2.6, 1.9, C.armorLight);
+        s.profile('xz', [[-8, 7.6 * side], [0, 7.6 * side], [-3.4, 11.4 * side], [-8, 11.4 * side]], 2.6, 1.9, 'team');
+        if (side > 0) stencil(s, '03', -3.8, 5.6, 4.6, 1.3);
+        else chevron(s, -3.8, -5.6, 4.6, 0.8);
         s.profile('xz', [[-11.4, side], [-7, side], [-10.6, 5.8 * side], [-12.6, 5.8 * side]], 3.9, 0.6, 'team');
-        s.rod(-4.6, 3.7, 2.7 * side, 1.3, 8.4, C.armorDark, { segments: 8, endRadius: 1.8 });
-        s.box(3.7, 2.2 * side, 0.4, 2.2, 2.6, 2.2, C.black);
+        s.box(-0.4, 3.6 * side, 8, 2.4, 2.2, 3.4, C.armorDark).box(3.7, 3.6 * side, 0.4, 1.7, 2.6, 2.6, C.black); // square intakes
         s.box(-2.6, side * 6.5, 2.8, 0.7, 2, 1.2, C.gunmetal);
         missiles.rod(-3.7, 1.8, side * 6.5, 0.7, 5.6, C.white, { segments: 6 });
         missiles.rod(1.9, 1.8, side * 6.5, 0.7, 1.5, C.red, { segments: 6, endRadius: 0.1 });
         muzzles.push({ pos: [3.4 * k, 1.8 * k * 1.35, side * 6.5 * k], frame: 'body', ammoSlot: 0 });
     }
-    s.taper(-9.5, 0, 4.6, 0.7, 2.2, 0.5, 4.6, 4.4, 'team', -1.8);
+    s.taper(-9, 0, 5.6, 1, 3.2, 0.8, 4.6, 4.2, 'team', -1.8);
     s.gem(-10.8, 3.6, 0, 1.5, C.exhaust, [1.3, 0.9, 0.9]);
     // One ammo point (RULES harrier.ammo): both underwing missiles belong to slot 0
     return {

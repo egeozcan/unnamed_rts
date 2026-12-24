@@ -232,7 +232,7 @@ export function infantry(style: InfantryStyle): ModelDef {
         } else if (pads === 'cap') shoulderPlate(trunk, side, z + 0.4, 10.1, 3.8, 3.2, 1.1, 0.55, 'team');
     }
     trunk.cyl(0.7, 0, 1.15, 1.35, 10, 2, style.head ?? C.skin, 7);
-    if (trooper) trunk.cyl(0.5, 0, 1.75, 2.2, 10.2, 0.9, style.vest ?? C.armorLight, 8); // collar
+    if (trooper) trunk.cyl(0.5, 0, 1.75, 2.2, 10.2, 0.9, style.vest ?? C.armorLight, 7); // collar
 
     const head = new Shape();
     if (trooper) face(head, style.head ?? C.skin); // a mariner's is behind glass

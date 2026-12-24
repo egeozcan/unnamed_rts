@@ -69,7 +69,7 @@ const MODEL_HEIGHTS: Record<string, number> = {
     tuner: 27,
     lancer: 27,
     dredger: 19,
-    skipjack: 15,
+    skipjack: 17,
     manta: 12,
     veil: 14,
     breaker: 19,
@@ -89,7 +89,7 @@ const UNIT_OVERHANG: Partial<Record<UnitKey, number>> = {
     rifle: 15, rocket: 16, engineer: 15, sniper: 22, flamer: 9, grenadier: 11, commando: 14, harvester: 18,
     jeep: 18, apc: 15, light: 24, heavy: 23, flame_tank: 16, artillery: 28, mammoth: 22, heli: 28,
     harrier: 16, induction_rig: 22, skipper: 10, needle: 16, censer: 12, tuner: 20, lancer: 22,
-    dredger: 17, skipjack: 16, manta: 22, breaker: 23, petrel: 20,
+    dredger: 17, skipjack: 15, manta: 23, breaker: 23, petrel: 20,
 };
 
 export function unitBarExtent(unit: UnitEntity): number {
