@@ -90,6 +90,12 @@ function conyard(w: number, h: number): ModelDef {
     chimney(s, -31, -17, 22, 2, 8);
     chimney(s, -24, -17, 22, 2, 6);
     vents(s, 6, -16.6, 22, 4, 4);
+    // Buttressed west and south walls, a cable tray, and stair to the roof
+    for (const z of [-14, -3, 8, 19]) s.profile('xy', [[-38.4, 2], [-34.4, 2], [-34.4, 15], [-36, 15]], z - 1.6, 3.2, C.concreteDark);
+    for (const x of [-30.4, 6.4]) s.taper(x, 26.6, 5, 4, 4, 1.4, 2, 13, C.concreteDark);
+    s.rod(-33, 24.6, 26, 0.9, 38, C.steelDark, { segments: 6 }).box(-26, 25.6, 5, 1, 12, 4, C.lamp);
+    s.box(12.6, 2, 3, 24, 22, 2.6, C.steelDark);
+    for (const z of [-6, 2, 10]) s.box(12.6, z, 3.6, 3, 22, 3.2, C.hazard);
     // Site office
     block(s, 29, 18, 21, 26, 2, 12, 'teamDark', C.armor);
     fan(s, 29, 12, 14, 9);
@@ -170,6 +176,11 @@ function refinery(w: number, h: number): ModelDef {
         for (const z of [-17, -8, 1]) s.box(x, z, 5, 7, 23.3, 0.2, C.amber);
     }
     fan(s, -21, -21, 19, 5);
+    // Pipe bridge along the south wall, wall piers, a flare stack's worth of valves
+    for (const px of [-40, -30, -10, 0]) s.taper(px, 14, 4, 4.4, 3, 2, 2, 13, C.concreteDark);
+    for (const [y, paint] of [[8, C.steel], [11.4, C.hazard]] as const) s.rod(-44, y, 14.8, 1.2, 46, paint, { segments: 8 });
+    for (const px of [-36, -20, -4]) s.box(px, 15, 2.4, 3.4, 6.6, 6.6, C.armorDark);
+    s.box(-21, -1, 3.4, 18, 19.2, 1.6, C.steelDark).box(-21, 9, 5, 4, 19.2, 3.4, C.armorLight);
     // Storage silos with amber sight glasses
     for (const z of [-21, 5]) {
         s.cyl(29, z, 11.4, 11.8, 2, 3, C.concreteDark, 20);
@@ -639,17 +650,17 @@ function obelisk(): ModelDef {
     block(9, 2, 13.2, 12.8, 'team', z);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) s.taper(sx * 12, z + sz * 11.4, 6, 6, 4.4, 4.4, 2.6, 7.4, C.concreteDark);
     rollerDoor(s, 0, z + 13.6, 2.6, 6, 4.6);
-    // Tower: one solid tapering block of armour on concrete, a burning slot let into each face
+    // Tower: one solid tapering block of armour on concrete, glowing louvres let into each face
     block(12.6, 14, 11.4, 9.4, C.concrete);
     block(26.6, 1.8, 10.6, 10.6, C.armorDark);
     block(28.4, 14, 9.2, 7.2, C.armor);
     block(42.4, 2, 9.4, 9.4, C.armorDark);
     for (const [y0, y1, a, b] of [[14, 25, 11.4, 9.7], [29.6, 41, 9.2, 7.4]]) {
-        const length = y1 - y0, lean = Math.atan2(a - b, length);
-        for (const [yaw, dx, dz] of [[0, 1, 0], [Math.PI, -1, 0], [-Math.PI / 2, 0, 1]]) {
-            const at = (r: number, y: number): Vec3 => [dx * r, y, mast + dz * r];
-            s.rod(...at(a - 1.2, y0), 2.6, length, C.black, { pitch: Math.PI / 2 + lean, yaw, segments: 4 });
-            s.rod(...at(a + 0.5, y0 + 1), 1.6, length - 2, C.energyRed, { pitch: Math.PI / 2 + lean, yaw, segments: 4 });
+        // Louvred capacitor banks: a dark frame and four glowing slats on every face
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1]]) for (let i = 0; i < 4; i++) {
+            const y = y0 + 1 + i * (y1 - y0 - 1) / 4, r = a + (b - a) * (y - y0) / (y1 - y0), wide = r * 0.86;
+            s.box(dx * r, mast + dz * r, dx ? 0.9 : wide, dx ? wide : 0.9, y - 0.5, 2.7, C.black);
+            s.box(dx * (r + 0.4), mast + dz * (r + 0.4), dx ? 0.8 : wide - 1.4, dx ? wide - 1.4 : 0.8, y + 0.2, 1.3, C.energyRed);
         }
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) limb(s, [sx * a * 0.8, y0 - 1, mast + sz * a * 0.8], [sx * b * 0.8, y1 + 1, mast + sz * b * 0.8], 1.6, 1.4, 'team');
     }

@@ -34,7 +34,7 @@ export const C = {
     camo: surface(0xa39a66, Surface.Cloth),
     pants: surface(0xc6c0a8, Surface.Cloth),
     boot: surface(0x5a4a36, Surface.Cloth),
-    glove: surface(0x4c4338, Surface.Cloth),
+    glove: surface(0x7d6a4c, Surface.Cloth),
     webbing: surface(0x8d8160, Surface.Cloth),
     sand: surface(0xbca678, Surface.Cloth),
     dirt: surface(0x745f42, Surface.Stone),

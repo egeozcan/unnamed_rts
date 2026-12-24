@@ -49,7 +49,7 @@ const FINISHES: Record<Finish, FinishSettings> = {
 };
 
 /** Direction the sun shines from. Over the viewer's left shoulder, so the faces the camera sees are lit. */
-export const SUN_DIRECTION = new THREE.Vector3(-0.68, 0.78, 0.28).normalize();
+export const SUN_DIRECTION = new THREE.Vector3(-0.76, 0.64, 0.31).normalize();
 
 const VERTEX_PARS = /* glsl */ `
 #include <color_pars_vertex>
@@ -371,7 +371,7 @@ const FRAGMENT_REFLECTION = /* glsl */ `
         float depth = min( edgeDistance, 4.0 );
         // Light swims inside the glass, as in deep water
         float swirl = sin( vSurf.x * 1.1 + sin( vSurf.z * 0.9 + vSurf.y ) * 1.4 ) * sin( vSurf.z * 1.0 - vSurf.y * 1.2 );
-        float heart = clamp( smoothstep( -0.5, 3.2, depth ) * mix( 0.45, 1.0, smoothstep( 0.3, 0.98, normal.z ) ) + swirl * 0.12, 0.0, 1.0 );
+        float heart = clamp( smoothstep( -0.5, 3.2, depth ) * mix( 0.12, 1.0, smoothstep( 0.35, 0.99, normal.z ) ) + swirl * 0.12, 0.0, 1.0 );
         vec3 deep = diffuseColor.rgb * mix( diffuseColor.rgb, vec3( 1.0 ), 0.2 ) * 0.42;
         vec3 ember = mix( deep, diffuseColor.rgb * 1.1, smoothstep( 0.0, 0.7, heart ) ) + ( diffuseColor.rgb * 0.5 + 0.12 ) * pow( heart, 4.0 );
         float glint = smoothstep( 0.955, 0.975, dot( normal, normalize( vec3( -0.42, 0.5, 0.76 ) ) ) );
@@ -396,7 +396,7 @@ const FRAGMENT_REFLECTION = /* glsl */ `
         // Not on what lies in the shade below the lamp
         vec2 thrown = above.ba * vec2( 1.0 - smoothstep( 1.5, 5.0, above.r * vFrame.w - vSurf.y ), 1.0 );
         vec3 hue = clamp( abs( mod( thrown.y * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 );
-        outgoingLight += ( diffuseColor.rgb + 0.06 ) * hue * smoothstep( 0.02, 0.6, thrown.x ) * ( isMetal ? 0.7 : 2.1 ) * ( 1.0 - vBurnt );
+        outgoingLight += ( diffuseColor.rgb + 0.06 ) * hue * smoothstep( 0.02, 0.6, thrown.x ) * ( isMetal ? 0.9 : 2.8 ) * ( 1.0 - vBurnt );
     }
     // Keep single-pixel glare from burning out
     if ( ! isLamp ) outgoingLight = min( outgoingLight, diffuseColor.rgb * 1.5 + 0.35 );

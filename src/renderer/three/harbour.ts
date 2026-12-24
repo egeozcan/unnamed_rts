@@ -10,7 +10,7 @@ import { TIDE } from './tidebound.js';
  * structures.ts, but a harbour instead of a barracks town: rounded quays, pearl shells, brass ribs, basins of
  * sea water and sails. No right angle that a Vanguard engineer would recognise.
  */
-const { keel, slate, ivory, ivoryShade, quay: stone, brass, silk, sea, water, ember } = TIDE;
+const { keel, slate, ivory, ivoryShade, quay: stone, brass, silk, sea, shallows, water, deep, ember } = TIDE;
 
 /** Rounded stone quay with a dark kerb and mooring lamps at the corners. */
 function quay(s: Shape, w: number, h: number, radius: number, lamps = true): void {
@@ -34,7 +34,8 @@ function bollard(s: Shape, x: number, z: number, y: number): void {
 function basin(s: Shape, outline: Outline, y: number): void {
     course(s, outline, y, 1.2, 0, 0.3, ivory);
     course(s, outline, y + 0.5, 0.8, 1, 1, sea);
-    course(s, outline, y + 0.7, 0.7, 1.6, 1.6, water);
+    course(s, outline, y + 0.7, 0.6, 1.6, 1.6, shallows);
+    course(s, outline, y + 0.7, 0.7, 4.2, 4.2, water);
 }
 
 /** Triangular sail between a mast head and two sheets, bellying to one side. */
@@ -375,7 +376,9 @@ function airforceCommand(w: number, h: number): ModelDef {
     course(s, mole, deck - 1, 0.9, 0.6, 0.8, ivory);
     course(s, mole, deck - 1, 1, 2.8, 2.8, brass);
     // A lagoon with the landing discs standing in it, joined by causeways
-    course(s, mole, deck - 1, 1.1, 3.6, 3.6, water);
+    course(s, mole, deck - 1, 1.02, 3.6, 3.6, shallows);
+    course(s, mole, deck - 1, 1.08, 6.4, 6.4, water);
+    course(s, mole, deck - 1, 1.14, 16, 16, deep);
     for (const z of [-20, 10]) s.box(0, z, 74, 5, deck, 0.35, stone);
     for (const x of [-30, 0, 30]) s.box(x, 5, 5, 56, deck, 0.35, stone);
     for (const slot of AIRBASE_SLOT_OFFSETS) {

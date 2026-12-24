@@ -442,7 +442,7 @@ export class Scene3D {
     /** Trodden earth that beds a building into the turf. */
     private readonly foundationTexture = makeFoundationTexture();
     private readonly foundationMaterial = new THREE.MeshBasicMaterial({
-        map: this.foundationTexture, color: 0x57442f, transparent: true, opacity: 0.82, depthWrite: false,
+        map: this.foundationTexture, color: 0x57442f, transparent: true, opacity: 0.6, depthWrite: false,
     });
     private foundations: InstanceBucket | null = null;
     private contacts: InstanceBucket | null = null;
