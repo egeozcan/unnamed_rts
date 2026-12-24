@@ -603,16 +603,21 @@ function pillbox(): ModelDef {
     for (const side of [-1, 1]) s.box(side * 7, 13.4, 4.4, 0.7, 6, 1.2, C.hazard);
     for (let i = 0; i < 9; i++) for (const side of [-1, 1]) s.box((i - 4) * 3.5, side * 15.4, 3.2, 2.6, 0, i % 2 ? 1.7 : 2, i % 2 ? C.sand : C.webbing);
     const pivot: Vec3 = [0, 11.9, 0];
-    // A cast bell with a firing slit, not a tank's turret
-    const t = new Shape().cyl(0, 0, 5, 5.4, 0, 1, C.armorDark, 12).dome(0, 0, 1, 4.7, 'team', 0.56, 12);
-    t.box(3.4, 0, 3, 6, 1, 1.2, C.black).cyl(0, 0, 1.2, 1.5, 3.4, 0.6, C.armorLight, 8);
+    // An open mount behind a wide folded shield, where the gun tower's guns sit in a closed turret
+    const t = new Shape().cyl(0, 0, 4.6, 5, 0, 0.9, C.armorDark, 12).box(0.6, 0, 4.6, 3.4, 0.9, 1.4, C.gunmetal);
+    t.obox(3, 1.9, 0, 0.8, 3.8, 5.2, 'team', -0.3);
+    for (const side of [-1, 1]) {
+        t.obox(1.8, 1.9, side * 4.3, 0.8, 3.8, 4.4, 'team', -0.3, side * -0.6);
+        t.box(-0.6, side * 2.9, 2.8, 1.8, 0.9, 1.7, C.olive);
+    }
+    t.obox(3.2, 3.8, 0, 0.9, 0.5, 5.2, C.armorLight, -0.3).box(-2.6, 0, 1.8, 2.4, 0.9, 1.2, C.webbing);
     t.scale(1.5);
     const barrel = new Shape();
-    for (const z of [-1.3, 1.3]) barrel.rod(5, 1.3, z, 0.75, 6.4, C.gunmetal, { segments: 8 }).rod(10.6, 1.3, z, 1, 1.4, C.steel, { segments: 8 });
+    for (const z of [-1.1, 1.1]) barrel.rod(-1.6, 2.1, z, 0.95, 3.6, C.steelDark, { segments: 6 }).rod(2, 2.1, z, 0.7, 8, C.steel, { segments: 8 }).rod(9.6, 2.1, z, 1, 2, C.black, { segments: 8 });
     barrel.scale(1.5);
     return {
         parts: [part(s), part(t, 'turret', 'lit', pivot), part(barrel, 'turret', 'lit', pivot, undefined, { recoil: 0.8 })],
-        muzzles: turretMuzzles(pivot, [[18, 1.95, -1.95], [18, 1.95, 1.95]]),
+        muzzles: turretMuzzles(pivot, [[17.4, 3.15, -1.65], [17.4, 3.15, 1.65]]),
     };
 }
 
@@ -647,6 +652,13 @@ function obelisk(): ModelDef {
             s.rod(...at(a + 0.5, y0 + 1), 1.6, length - 2, C.energyRed, { pitch: Math.PI / 2 + lean, yaw, segments: 4 });
         }
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) limb(s, [sx * a * 0.8, y0 - 1, mast + sz * a * 0.8], [sx * b * 0.8, y1 + 1, mast + sz * b * 0.8], 1.6, 1.4, 'team');
+    }
+    // Gangways and power cables: a machine that men look after
+    for (const [y, r] of [[26.4, 11.4], [42.2, 10]]) for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) s.box(dx * r, mast + dz * r, dx ? 1.6 : r * 1.5, dx ? r * 1.5 : 1.6, y, 2.2, C.hazard);
+    for (const side of [-1, 1]) {
+        limb(s, [side * 14.6, 5, z + 6], [side * 10.4, 27, mast + 4], 1, 1, C.black);
+        s.box(side * 14.6, z + 5, 4, 7, 2.6, 5.4, C.steelDark);
+        for (let i = 0; i < 3; i++) s.box(side * 14.6, z + 3 + i * 2.2, 4.6, 0.9, 3, 5.6, C.steel);
     }
     // Head: an armoured hood open to the front and top, the lens burning inside
     block(44.4, 3, 7.4, 8.4, 'team');

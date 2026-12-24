@@ -45,13 +45,13 @@ const MODEL_HEIGHTS: Record<string, number> = {
     induction_rig_deployed: 41,
     // Vehicles
     harvester: 21,
-    jeep: 12,
+    jeep: 15,
     apc: 19,
     light: 14,
     heavy: 20,
     flame_tank: 16,
     stealth: 20,
-    artillery: 26,
+    artillery: 32,
     mlrs: 24,
     mammoth: 23,
     mcv: 19,
@@ -63,12 +63,12 @@ const MODEL_HEIGHTS: Record<string, number> = {
     rocket: 23,
     sniper: 19,
     // Tidebound crews and skimmers, including sails and elevated equipment
-    skipper: 32,
+    skipper: 25,
     needle: 30,
     censer: 23,
     tuner: 27,
     lancer: 27,
-    dredger: 16,
+    dredger: 19,
     skipjack: 14,
     manta: 12,
     veil: 14,
@@ -86,10 +86,10 @@ const INFANTRY_HEIGHT = 23;
 // Only needed where a model can overhang its radius. Verified against the vertices
 // in three-view.test.ts so the overlay doesn't have to measure geometry during play.
 const UNIT_OVERHANG: Partial<Record<UnitKey, number>> = {
-    rifle: 15, rocket: 14, engineer: 15, sniper: 23, flamer: 9, grenadier: 12, commando: 14, jeep: 16,
-    apc: 15, light: 24, heavy: 23, flame_tank: 16, artillery: 29, mammoth: 22, heli: 28, harrier: 16,
-    induction_rig: 22, hijacker: 9, skipper: 8, needle: 16, censer: 12, tuner: 20, lancer: 22, dredger: 18,
-    skipjack: 16, manta: 22, breaker: 23, petrel: 20,
+    rifle: 15, rocket: 14, engineer: 15, sniper: 23, flamer: 9, grenadier: 12, commando: 14, jeep: 17,
+    apc: 15, light: 24, heavy: 23, flame_tank: 16, artillery: 28, mammoth: 22, heli: 28, harrier: 16,
+    induction_rig: 22, hijacker: 9, skipper: 10, needle: 16, censer: 12, tuner: 20, lancer: 22,
+    dredger: 17, skipjack: 16, manta: 22, breaker: 23, petrel: 20,
 };
 
 export function unitBarExtent(unit: UnitEntity): number {

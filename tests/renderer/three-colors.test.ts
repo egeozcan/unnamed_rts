@@ -46,8 +46,9 @@ function renderYards(maxAttributes: number): THREE.InstancedMesh[] {
             fogGrid: undefined, localPlayerId: null, placement: null
         });
         const scene: THREE.Scene = gpu.render.mock.calls[0][0];
+        // Model colours carry the surface in a fourth channel. The bushes on the map have plain RGB
         return scene.children.filter((mesh): mesh is THREE.InstancedMesh =>
-            mesh instanceof THREE.InstancedMesh && mesh.count > 0 && mesh.geometry.hasAttribute('color'));
+            mesh instanceof THREE.InstancedMesh && mesh.count > 0 && mesh.geometry.getAttribute('color')?.itemSize === 4);
     } finally {
         view.dispose();
     }

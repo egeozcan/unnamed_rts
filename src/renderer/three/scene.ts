@@ -437,7 +437,7 @@ export class Scene3D {
     private readonly hullSizes = new Map<string, readonly [number, number]>();
     private readonly hoverTexture = makeHoverTexture();
     private readonly hoverMaterial = new THREE.MeshBasicMaterial({
-        map: this.hoverTexture, color: 0x5fe0cf, transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending,
+        map: this.hoverTexture, color: 0x86dccf, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     /** Trodden earth that beds a building into the turf. */
     private readonly foundationTexture = makeFoundationTexture();
@@ -500,6 +500,7 @@ export class Scene3D {
         this.sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
         this.sun.shadow.bias = -0.0006;
         this.sun.shadow.normalBias = 0.6;
+        this.sun.shadow.intensity = 0.8; // open shade, not a hole in the ground
         this.sun.shadow.camera.near = 1;
         this.sun.shadow.camera.far = 4000;
         this.fill.position.set(0.45, 0.6, 1);

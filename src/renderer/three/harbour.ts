@@ -388,6 +388,23 @@ function airforceCommand(w: number, h: number): ModelDef {
         }
         s.cyl(slot.x, slot.y, 1.4, 1.4, deck + 0.2, 0.6, sea, 10);
     }
+    // Shallows around the discs, a tender at either end of the lagoon, and awnings over the jetty between the rows
+    for (const slot of AIRBASE_SLOT_OFFSETS) s.cyl(slot.x, slot.y, 13.4, 13.4, deck - 0.1, 0.25, sea, 26).cyl(slot.x, slot.y, 12.8, 12.8, deck - 0.1, 0.32, water, 26);
+    for (const [x, z, turn] of [[-15, -20, 0], [15, 10, Math.PI]] as const) {
+        const boat = new Shape();
+        const hull = plan([[-6, 0], [-5, 2.2], [1, 2.6], [7, 0]]);
+        course(boat, hull, 0, 1.6, 0.6, 0, ivory);
+        course(boat, hull, 1.6, 0.3, 0.2, 0.3, brass);
+        course(boat, hull, 1.6, 0.5, 0.8, 1, slate);
+        boat.box(-2, 0, 3.4, 3, 2, 1.8, 'team').box(-0.1, 0, 0.5, 2.4, 2.4, 1.1, sea);
+        s.absorb(boat.turn(turn + Math.PI / 2).move(x, deck + 0.1, z));
+    }
+    for (const x of [-15, 15]) {
+        for (const side of [-1, 1]) s.rod(x + side * 7, deck, -5, 0.5, 6, ivory, { pitch: Math.PI / 2, segments: 6 });
+        const eave = (z: number): Vec3[] => [[x - 8, deck + 4.6, z], [x, deck + 6.6, z], [x + 8, deck + 4.6, z]];
+        s.ribbon(eave(-10), eave(-5).map(([a, b, c]): Vec3 => [a, b + 1.4, c]), silk).ribbon(eave(-5).map(([a, b, c]): Vec3 => [a, b + 1.4, c]), eave(0), 'teamCloth');
+        s.box(x, -5, 14, 4, deck, 0.5, stone);
+    }
     // Curved promenade and mooring lights along the south
     course(s, shifted(roundedRect(80, 7, 3.4), 0, 31), deck, 0.4, 0, 0, stone);
     for (let x = -34; x <= 34; x += 8.5) s.cyl(x, 31, 1, 1, deck + 0.3, 0.4, sea, 8);

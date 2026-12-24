@@ -237,7 +237,9 @@ export function makeHoverTexture(): THREE.Texture {
             const angle = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
             const spray = fractalNoise(angle, r * 0.3, 24, 2);
             const ripple = 0.7 + 0.3 * Math.sin(r * 34 + spray * 5);
-            data[(y * size + x) * 4 + 3] = 255 * step(0.42, 0.62, r) * (1 - step(0.6, 0.86 + spray * 0.14, r)) * ripple * (0.55 + spray * 0.6);
+            // Thrown back by the hull's way: a clean bow, and torn wisps streaming off the stern
+            const aft = 0.3 + 0.7 * step(-0.75, 0.55, -dx), wisps = 0.25 + 0.75 * step(0.36, 0.62, fractalNoise(dx * 0.22 + 0.5, dy * 0.5 + 0.5, 9, 3));
+            data[(y * size + x) * 4 + 3] = 255 * step(0.42, 0.62, r) * (1 - step(0.6, 0.86 + spray * 0.14, r)) * ripple * (0.55 + spray * 0.6) * aft * wisps;
         }
     }
     const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
@@ -304,16 +306,16 @@ export function makeScatter(mapWidth: number, mapHeight: number): THREE.Instance
     return [
         decals(40, 18, makeRutTexture(), ruts),
         decals(44, 44, makeCraterTexture(), craters),
-        strew(lumps(13, 5.6, 2, 1), shrubs, [0x4b5a2c, 0x748043]),
+        strew(foliage(64, 6.4, 1.3, 1), shrubs, [0x475a29, 0x6b7a3c]),
         strew(lumps(3, 3.6, 3.4, 40, 0.42), slabs, [0x655e54, 0x90867a]),
         strew(tuftGeometry(), tufts, [0x5f6b34, 0x8f8f4c]),
-        strew(lumps(5, 2.9, 1.5, 20), scrub, [0x485728, 0x667539]),
+        strew(foliage(30, 3.4, 1.1, 20), scrub, [0x435426, 0x616f35]),
         strew(new THREE.IcosahedronGeometry(1.5, 0).scale(1.2, 0.62, 0.9), stones, [0x6f685c, 0x9c9180]),
     ];
 }
 
 function strew(geometry: THREE.BufferGeometry, spots: readonly number[][], [dark, light]: [number, number]): THREE.InstancedMesh {
-    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial(), Math.max(1, spots.length));
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: geometry.hasAttribute('color') }), Math.max(1, spots.length));
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const color = new THREE.Color(), low = new THREE.Color(dark), high = new THREE.Color(light);
     spots.forEach(([x, z, yaw, scale, tone], i) => {
@@ -391,6 +393,34 @@ function lumps(count: number, spread: number, size: number, seed: number, flatne
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.computeVertexNormals();
+    return geometry;
+}
+
+/** A leafy bush: pointed leaves laid over a low mound like tiles, dark at the skirt and pale on top. */
+function foliage(count: number, spread: number, height: number, seed: number): THREE.BufferGeometry {
+    const positions: number[] = [], normals: number[] = [], colors: number[] = [];
+    const point = new THREE.Vector3(), out = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < count; i++) {
+        // Lowest leaves first, on a lopsided mound
+        const t = 1 - i / count, angle = i * 2.4 + seed, r = Math.sqrt(t) * spread * (0.78 + hash2(i % 7, seed) * 0.34);
+        point.set(Math.cos(angle) * r, height * (1 - t) ** 0.8 * (0.8 + hash2(i, seed + 2) * 0.4), Math.sin(angle) * r * 0.86);
+        const turn = angle + (hash2(i, seed + 9) - 0.5) * 1.6, length = 1.5 + hash2(seed, i) * 1.1;
+        out.set(Math.cos(turn), -0.25 - t * 0.35, Math.sin(turn)).normalize().multiplyScalar(length);
+        side.crossVectors(out, up).normalize().multiplyScalar(length * 0.42);
+        const tip = point.clone().add(out), middle = point.clone().addScaledVector(out, 0.4), root = point.clone().addScaledVector(out, -0.35);
+        const left = middle.clone().sub(side), right = middle.clone().add(side);
+        middle.y += 0.2;
+        const tone = (0.42 + 0.75 * (1 - t)) * (0.82 + hash2(i, seed + 4) * 0.36);
+        for (const [corner, shade] of [[root, 0.75], [right, 1], [middle, 1.05], [right, 1], [tip, 1.15], [middle, 1.05], [root, 0.75], [middle, 0.9], [left, 0.85], [middle, 0.9], [tip, 1], [left, 0.85]] as const) {
+            positions.push(corner.x, corner.y, corner.z);
+            colors.push(tone * shade, tone * shade, tone * shade * 0.92);
+            normals.push(Math.cos(angle) * t * 0.5, 1, Math.sin(angle) * t * 0.5);
+        }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     return geometry;
 }
 

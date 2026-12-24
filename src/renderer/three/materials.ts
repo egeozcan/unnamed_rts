@@ -241,6 +241,19 @@ diffuseColor.rgb *= isLamp ? 1.0 : mix( 0.86, 1.24, smoothstep( 0.0, uGrounding 
 // The sky is brighter toward the sun: no roof or deck is one even tone from end to end
 if ( ! isLamp ) diffuseColor.rgb *= 1.0 + 0.6 * vSunward * smoothstep( 0.3, 0.9, vSurfNormal.y );
 
+// Paint has bleached where the sun lies on it and kept its depth down the flanks, and no two plates were
+// sprayed from the same tin
+if ( isPaint ) {
+    vec3 fresh = diffuseColor.rgb;
+    float shade = dot( fresh, vec3( 0.3, 0.6, 0.1 ) );
+    vec3 bleached = mix( fresh, vec3( shade * 1.25 + 0.03 ), 0.2 ) * 1.2;
+    vec3 deep = fresh * mix( vec3( 0.62 ), fresh / ( max( fresh.r, max( fresh.g, fresh.b ) ) + 0.001 ), 0.35 );
+    float open = smoothstep( 0.1, 0.9, vSurfNormal.y );
+    diffuseColor.rgb = mix( deep, mix( fresh, bleached, smoothstep( 0.34, 0.66, blotch ) ), 0.25 + 0.75 * open );
+    diffuseColor.rgb *= mix( 1.0, detail.b * 2.0, 0.7 );
+    if ( vLayer > 0.5 ) diffuseColor.rgb *= 1.0 + 0.3 * ( vSurf.x - vFrame.x ) * vFrame.z;
+}
+
 if ( isWater ) {
     // Ripples crossing at odd angles, bright where they meet
     vec2 w = vSurf.xz * 0.36;
